@@ -55,10 +55,7 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
-import java.text.SimpleDateFormat
 import java.util.Collections
-import java.util.Date
-import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -128,59 +125,21 @@ class UploadEngine(
         val cfg = settings.current
         var created = 0
         for (file in files) {
-            if (file.size <= 0L) {
-                logger.warn("enqueue", "Skipping ${file.displayName}: size unknown")
-                continue
-            }
-            val plan = StrategySelector.select(
-                size = file.size,
+            val planned = TaskFactory.create(
+                file = file,
+                destination = destination,
                 requested = requested,
+                manualPartSize = manualPartSize,
                 preferLfs = cfg.preferLfs,
-                releaseRequested = !destination.releaseTag.isNullOrBlank(),
-                manualPartSize = manualPartSize
+                commitMessage = commitMessage,
+                now = now()
             )
-            val named = StrategySelector.withNames(plan, file.displayName)
-            val id = UUID.randomUUID().toString()
-            val tag = destination.releaseTag?.takeIf { it.isNotBlank() }
-                ?: if (plan.strategy.isReleaseFamily) defaultTag() else null
-            val task = UploadTaskEntity(
-                id = id,
-                createdAt = now(),
-                updatedAt = now(),
-                fileName = file.displayName,
-                sourceUri = file.uri,
-                fileSize = file.size,
-                mimeType = file.mimeType,
-                strategy = plan.strategy.name,
-                strategyReason = plan.reason.name,
-                owner = destination.owner,
-                repo = destination.repo,
-                branch = destination.branch,
-                releaseTag = tag,
-                remotePath = destination.path.ifBlank { file.displayName },
-                partSize = plan.chunkSize,
-                totalParts = named.parts.size,
-                status = TaskStatus.QUEUED.name,
-                commitMessage = commitMessage
-            )
-            dao.upsert(task)
-            dao.upsertParts(
-                named.parts.map { spec ->
-                    PartEntity(
-                        taskId = id,
-                        idx = spec.index,
-                        name = spec.name,
-                        offset = spec.offset,
-                        size = spec.size,
-                        sha256 = null,
-                        status = PartStatus.PENDING.name
-                    )
-                }
-            )
+            dao.upsert(planned.task)
+            if (planned.parts.isNotEmpty()) dao.upsertParts(planned.parts)
             created++
             logger.info(
                 "enqueue",
-                "Queued ${file.displayName} (${Formatting.bytes(file.size)}) → ${destination.fullName} via ${plan.strategy}"
+                "Queued ${file.displayName} (${Formatting.bytes(file.size)}) → ${destination.fullName} via ${planned.task.strategy}"
             )
         }
         if (created > 0) {
@@ -328,6 +287,7 @@ class UploadEngine(
             }
             source = opened
             if (opened is TrackedSource) opened.deleteOnClose = cfg.deleteChunks
+            if (opened.size <= 0L) throw IOException(context.getString(R.string.err_empty_file))
 
             if (opened.size != task.fileSize && opened.size > 0) {
                 task = replan(task, opened.size, cfg)
@@ -886,8 +846,7 @@ class UploadEngine(
     private fun strategyOf(task: UploadTaskEntity): UploadStrategy =
         runCatching { UploadStrategy.valueOf(task.strategy) }.getOrDefault(UploadStrategy.RELEASE_ASSET)
 
-    private fun defaultTag(): String =
-        "ultragit-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+    private fun defaultTag(): String = TaskFactory.defaultTag()
 
     companion object {
         const val ERROR_WAITING_NETWORK = "WAITING_NETWORK"

@@ -39,7 +39,9 @@ enum class StrategyReason {
     LFS_PREFERRED,
     EXCEEDS_LFS_LIMIT,
     RELEASE_REQUESTED,
-    USER_CHOSEN
+    USER_CHOSEN,
+    /** The provider did not report a size; the plan is chosen after the first read. */
+    SIZE_UNKNOWN
 }
 
 data class Destination(

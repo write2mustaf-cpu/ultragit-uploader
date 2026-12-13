@@ -80,4 +80,7 @@
     <string name="verify_ok_short">تم التحقق</string>
     <string name="part_of">الجزء %1$d</string>
     <string name="repos_count">%1$d مستودع</string>
+        <string name="reason_size_unknown">مزوّد الملفات لا يعلن الحجم، لذا تُختار طريقة الرفع بعد أول قراءة</string>
+    <string name="err_empty_file">الملف فارغ أو لا يمكن قراءته</string>
+    <string name="err_cache_copy_failed">تعذّر تجهيز الملف في ذاكرة التطبيق المؤقتة. أفرغ مساحة ثم أعد المحاولة.</string>
 </resources>

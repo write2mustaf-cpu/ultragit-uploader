@@ -67,6 +67,7 @@ fun reasonText(reason: String): String {
             StrategyReason.EXCEEDS_LFS_LIMIT -> R.string.reason_exceeds_lfs_limit
             StrategyReason.RELEASE_REQUESTED -> R.string.reason_release_requested
             StrategyReason.USER_CHOSEN -> R.string.reason_user_chosen
+            StrategyReason.SIZE_UNKNOWN -> R.string.reason_size_unknown
         }
     )
 }

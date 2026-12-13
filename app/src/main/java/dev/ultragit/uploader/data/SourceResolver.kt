@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.documentfile.provider.DocumentFile
+import dev.ultragit.uploader.R
 import dev.ultragit.uploader.core.BoundedInputStream
 import dev.ultragit.uploader.core.FileRandomAccessSource
 import dev.ultragit.uploader.core.RandomAccessSource
@@ -35,24 +36,47 @@ class SourceResolver(private val context: Context) {
         }
         var name: String? = null
         var size = -1L
-        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
-                if (nameIdx >= 0) name = cursor.getString(nameIdx)
-                if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) size = cursor.getLong(sizeIdx)
+        runCatching {
+            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (nameIdx >= 0) name = cursor.getString(nameIdx)
+                    if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) size = cursor.getLong(sizeIdx)
+                }
             }
         }
-        val doc = DocumentFile.fromSingleUri(context, uri)
+        val doc = runCatching { DocumentFile.fromSingleUri(context, uri) }.getOrNull()
         if (name == null) name = doc?.name ?: uri.lastPathSegment ?: "file"
-        if (size < 0) size = doc?.length() ?: 0L
+        if (size <= 0) {
+            val fromDoc = runCatching { doc?.length() ?: -1L }.getOrDefault(-1L)
+            if (fromDoc > 0) size = fromDoc
+        }
+        if (size <= 0) size = statSize(uri)
         return SourceFile(
             uri = uri.toString(),
             displayName = name ?: "file",
             size = size,
-            mimeType = context.contentResolver.getType(uri),
-            lastModified = doc?.lastModified() ?: 0L
+            mimeType = runCatching { context.contentResolver.getType(uri) }.getOrNull(),
+            lastModified = runCatching { doc?.lastModified() ?: 0L }.getOrDefault(0L)
         )
+    }
+
+    /**
+     * Size straight from the provider's file descriptor. Browsers, download managers and archive
+     * apps routinely publish documents without [OpenableColumns.SIZE], which used to make those
+     * picks look like zero-byte files.
+     */
+    private fun statSize(uri: Uri): Long {
+        val fromFd = runCatching {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize }
+        }.getOrNull()
+        if (fromFd != null && fromFd > 0) return fromFd
+        val fromAsset = runCatching {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
+        }.getOrNull()
+        if (fromAsset != null && fromAsset > 0) return fromAsset
+        return -1L
     }
 
     /** Lists every regular file below a SAF tree, breadth-first, without loading content. */
@@ -137,6 +161,9 @@ class SourceResolver(private val context: Context) {
                     }
                 }
             }
+        } catch (e: IOException) {
+            target.delete()
+            throw IOException(context.getString(R.string.err_cache_copy_failed), e)
         } catch (t: Throwable) {
             target.delete()
             throw t

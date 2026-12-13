@@ -80,4 +80,7 @@
     <string name="verify_ok_short">Проверено</string>
     <string name="part_of">Часть %1$d</string>
     <string name="repos_count">%1$d репозиториев</string>
+        <string name="reason_size_unknown">поставщик не сообщает размер, способ выбирается после первого чтения</string>
+    <string name="err_empty_file">Файл пуст или недоступен для чтения</string>
+    <string name="err_cache_copy_failed">Не удалось подготовить файл в кэше приложения. Освободите место и повторите.</string>
 </resources>

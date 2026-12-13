@@ -85,4 +85,7 @@
     <string name="verify_ok_short">Verified</string>
     <string name="part_of">Part %1$d</string>
     <string name="repos_count">%1$d repositories</string>
+        <string name="reason_size_unknown">the provider hides the file size, so the transport is chosen after the first read</string>
+    <string name="err_empty_file">The file is empty or unreadable</string>
+    <string name="err_cache_copy_failed">Could not stage the file in the app cache. Free up storage and try again.</string>
 </resources>

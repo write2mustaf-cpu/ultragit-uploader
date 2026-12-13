@@ -297,7 +297,7 @@ paste it in Settings; it is encrypted at rest.
 ## Tests
 
 ```bash
-./gradlew :app:testDebugUnitTest          # 43 JVM tests (+1 live test that skips itself)
+./gradlew :app:testDebugUnitTest          # 47 JVM tests (+1 live test that skips itself)
 ```
 
 The first run downloads Robolectric's Android runtime jars, so it needs network access once.

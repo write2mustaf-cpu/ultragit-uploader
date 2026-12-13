@@ -14,6 +14,7 @@ import dev.ultragit.uploader.core.Hashing
 import dev.ultragit.uploader.core.SourceFile
 import dev.ultragit.uploader.core.StrategySelector
 import dev.ultragit.uploader.core.TaskStatus
+import dev.ultragit.uploader.core.StrategyReason
 import dev.ultragit.uploader.core.UploadStrategy
 import dev.ultragit.uploader.data.AuthState
 import dev.ultragit.uploader.data.AppSettings
@@ -210,7 +211,9 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         if (uris.isEmpty()) return
         viewModelScope.launch {
             val added = withContext(Dispatchers.IO) {
-                uris.mapNotNull { container.sourceResolver.metadata(it) }.filter { it.size > 0 }
+                // A missing size is not a reason to drop the pick: the provider may only reveal it
+                // when the file is opened, so such files are planned during preparation.
+                uris.mapNotNull { container.sourceResolver.metadata(it) }
             }
             selectedFiles.value = (selectedFiles.value + added).distinctBy { it.uri }
             recomputePlans()
@@ -259,20 +262,31 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         val cfg = settings.value
         val files = selectedFiles.value
         planPreviews.value = files.map { file ->
-            val plan = StrategySelector.select(
-                size = file.size,
-                requested = strategyChoice.value,
-                preferLfs = cfg.preferLfs,
-                releaseRequested = releaseTag.value.isNotBlank(),
-                manualPartSize = manualPartMiB.value.takeIf { it > 0 }?.toLong()?.times(1024L * 1024L)
-            )
-            PlanPreview(
-                file = file,
-                strategy = plan.strategy,
-                reason = plan.reason.name,
-                partCount = ChunkPlanner.partCount(file.size, plan.chunkSize),
-                partSize = plan.chunkSize
-            )
+            val requested = strategyChoice.value
+            if (file.size <= 0L) {
+                PlanPreview(
+                    file = file,
+                    strategy = requested.takeIf { it != UploadStrategy.AUTO } ?: UploadStrategy.AUTO,
+                    reason = StrategyReason.SIZE_UNKNOWN.name,
+                    partCount = 0,
+                    partSize = 0
+                )
+            } else {
+                val plan = StrategySelector.select(
+                    size = file.size,
+                    requested = requested,
+                    preferLfs = cfg.preferLfs,
+                    releaseRequested = releaseTag.value.isNotBlank(),
+                    manualPartSize = manualPartMiB.value.takeIf { it > 0 }?.toLong()?.times(1024L * 1024L)
+                )
+                PlanPreview(
+                    file = file,
+                    strategy = plan.strategy,
+                    reason = plan.reason.name,
+                    partCount = ChunkPlanner.partCount(file.size, plan.chunkSize),
+                    partSize = plan.chunkSize
+                )
+            }
         }
     }
 
