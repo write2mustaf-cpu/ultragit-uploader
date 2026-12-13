@@ -1,0 +1,110 @@
+# Changelog
+
+All notable changes to UltraGit Uploader. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[semantic versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.3] — 2026-12-13
+
+Hardening pass for long transfers: fail before wasting bandwidth, resume without a tap, waste less
+when a connection drops.
+
+### Added
+
+- Destination preflight: the engine calls `GET /repos/{owner}/{repo}` and checks `permissions.push`
+  **before** staging, hashing or uploading anything. A wrong repository name or a read-only token now
+  fails in about a second instead of after a multi-gigabyte transfer.
+- `StrategyReason.EXCEEDS_API_PAYLOAD` with a localized explanation, so the reason a 60 MiB file
+  became a release asset is visible in the UI.
+- `NetworkMonitor.awaitUnmetered` / `awaitOnline`: a suspend helper that waits for a suitable network
+  using a `NetworkCallback`, with a 30 s polling fallback if registration is refused.
+- Free-space guard when staging a file into the app cache, with 32 MiB of headroom, plus a readable
+  `err_no_space` message.
+- `CHANGELOG.md`, a Download section in the README and a GitHub release with signed artifacts.
+
+### Changed
+
+- Automatic strategy selection no longer routes files between 50 MiB and 100 MiB through a normal
+  commit: the base64 request body would be roughly 67–133 MB. They now become release assets. An
+  explicit `REPO_COMMIT` choice is still honoured inside the 100 MiB repository limit.
+- Automatic part size is 512 MiB instead of 1 GiB. A dropped connection now wastes at most half a
+  gigabyte per part and resume granularity stays useful on mobile networks.
+- Wi-Fi-only queues resume themselves when an unmetered network appears instead of staying paused
+  until the user taps Resume.
+
+### Fixed
+
+- Queue stayed paused forever after `wifiOnly` stopped a transfer on a metered connection.
+
+### Tests
+
+50 JVM tests (+1 live test that skips itself), 0 failures. New coverage: payload-band selection,
+explicit commit requests, part-size cap.
+
+## [1.0.2] — 2026-12-13
+
+### Fixed
+
+- **Compressed archives could not be uploaded.** Browsers, download managers and archive apps hand
+  SAF documents without `OpenableColumns.SIZE`; those picks resolved to `0` bytes, were filtered out
+  of the selection and skipped by the queue, so choosing a `.zip` appeared to do nothing.
+  - `SourceResolver.metadata()` now falls back to `DocumentFile.length()`, then
+    `openFileDescriptor().statSize`, then `openAssetFileDescriptor().length`, and reports `-1` when
+    the size is genuinely unknown.
+  - The view model keeps unknown-size picks and shows `SIZE_UNKNOWN` instead of dropping them.
+  - `TaskFactory` queues them as provisional `AUTO` tasks that the engine re-plans after the first
+    read reveals the real size.
+- Truly empty or unreadable files fail with `err_empty_file` instead of a raw errno.
+- Cache staging failures explain themselves (`err_cache_copy_failed`).
+
+### Tests
+
+48 JVM tests, 0 failures. New: hidden-size archive, explicit release destination, small archive
+commit, 6 GiB split.
+
+## [1.0.1] — 2026-12-13
+
+### Fixed
+
+- **Fatal crash on launch.** `MainActivity` extends `AppCompatActivity` while the app theme inherited
+  from `android:Theme.Material.*`, which throws "You need to use a Theme.AppCompat theme".
+  `Theme.UltraGit` now derives from `Theme.AppCompat.Light.NoActionBar` (and `values-night` from
+  `Theme.AppCompat.NoActionBar`) with matching window backgrounds.
+
+### Added
+
+- `MainActivityLaunchTest`, `MainActivityUiTest` (Robolectric + Compose UI test, exercises every tab)
+  and `DashboardScreenshotTest`, so an entry-point regression fails the build.
+- `scripts/publish-release.sh` for local artifact publishing.
+- 44 JVM tests.
+
+## [1.0.0] — 2026-12-12
+
+First complete release.
+
+### Added
+
+- Upload engines: repository commit, single release asset, chunked release assets, Git LFS, plus
+  automatic selection with a visible reason and manual override.
+- Chunk planner with manual or automatic part sizes, a SHA-256 manifest
+  (`<name>.ultragit-manifest.json`) and byte-exact restore on the phone.
+- Real resume: parts already present on GitHub are adopted by name, size and server digest; the
+  manifest is only rewritten at the end.
+- Per-part verification against the server digest with delete-and-retry on mismatch, exponential
+  backoff with jitter, and 429 `Retry-After` handling.
+- Streaming everywhere: files are never loaded into RAM as a whole, `content://` sources are read
+  through bounded streams, and pipe-only providers are staged in the cache.
+- WorkManager worker with a foreground notification, speed limiting, parallel parts, pause/resume/
+  cancel, and crash recovery for interrupted tasks.
+- GitHub: OAuth device flow and PAT sign-in, repository listing and creation, release/tag management,
+  file management, private and public repositories.
+- Compose UI with an iOS Liquid Glass look, light/dark themes, Arabic RTL, English and Russian.
+- Dashboard with live speed, per-part progress, remaining time, queue, history and error log.
+- Credentials in `EncryptedSharedPreferences` backed by the Android Keystore; tokens are never
+  logged.
+- Optional Shizuku support for privileged folder access, always with explicit consent.
+
+[1.0.3]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.3
+[1.0.2]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.2
+[1.0.1]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.1
+[1.0.0]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.0

@@ -35,6 +35,8 @@ retries, bandwidth caps and verification are all explicit and visible.
 - [User interface](#user-interface)
 - [Security and privacy](#security-and-privacy)
 - [Performance notes](#performance-notes)
+- [Download](#download)
+- [Changelog](CHANGELOG.md)
 - [Build and install](#build-and-install)
 - [Signing and `dist/` artifacts](#signing-and-dist-artifacts)
 - [Tests](#tests)
@@ -243,6 +245,24 @@ layout mirrors correctly under RTL.
 - WorkManager constraints (`NetworkType.CONNECTED`, optional unmetered-only) avoid waking the radio
   for nothing.
 
+## Download
+
+Latest signed build: **[v1.0.3](https://github.com/write2mustaf-cpu/ultragit-uploader/releases/latest)**
+
+| File | Purpose |
+| --- | --- |
+| `UltraGit-Uploader-1.0.3-release.apk` | signed, installable on Android 7+ |
+| `UltraGit-Uploader-1.0.3-debug.apk` | debug-signed, for logcat |
+| `ultragit-uploader-1.0.3-source.tar.gz` | source snapshot |
+| `SHA256SUMS` | checksums for all of the above |
+
+Verify before installing:
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+apksigner verify --print-certs UltraGit-Uploader-1.0.3-release.apk
+```
+
 ## Build and install
 
 Requirements:
@@ -281,8 +301,8 @@ bash scripts/build-dist.sh            # tests, builds release+debug, verifies si
 `scripts/build-dist.sh` produces:
 
 ```
-dist/UltraGit-Uploader-1.0.1-release.apk   signed, installable
-dist/UltraGit-Uploader-1.0.1-debug.apk     debug-signed
+dist/UltraGit-Uploader-1.0.3-release.apk   signed, installable
+dist/UltraGit-Uploader-1.0.3-debug.apk     debug-signed
 dist/SHA256SUMS                            checksums
 ```
 
