@@ -151,9 +151,14 @@ The manifest is self-describing and deliberately boring:
 
 Restore inside the app downloads each asset (resuming with HTTP `Range` when the server honours it),
 checks the part digest, concatenates into a temporary file, verifies the whole-file SHA-256 and only
-then copies the bytes into the user-selected destination. You can also do it by hand:
+then copies the bytes into the user-selected destination. The manifest is enough to restore the file
+without the app:
 
 ```bash
+# verifies every part, the total size and the final SHA-256, then writes the file
+scripts/restore-parts.sh archive.zip.ultragit-manifest.json ./parts ./archive.zip
+
+# or by hand
 sha256sum -c <<'EOF'
 9a3b…  archive.zip.part001
 77cd…  archive.zip.part012
@@ -291,7 +296,7 @@ paste it in Settings; it is encrypted at rest.
 ## Tests
 
 ```bash
-./gradlew :app:testDebugUnitTest          # 37 JVM tests
+./gradlew :app:testDebugUnitTest          # 37 JVM tests (+1 live test that skips itself)
 ```
 
 The live test is opt-in and creates (then deletes) a temporary release in a repository you control:
