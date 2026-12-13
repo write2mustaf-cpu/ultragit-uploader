@@ -53,6 +53,7 @@ Being explicit here is more useful than a feature list:
 | Per-part SHA-256, manifest round-trip, reassembly, corruption detection | `FileHasherAndManifestTest` (JVM) |
 | Retry/backoff policy, rate-limit handling, speed limiter | `RetryTest`, `SpeedLimiterTest` (JVM) |
 | GitHub API request shapes (release, asset, blob, LFS batch) | `GitHubApiTest` with MockWebServer |
+| **App boots: container, Room schema, DataStore, resources** | `AppStartupTest` with Robolectric (SDK 34) |
 | **Real upload → download → reassembly against github.com** | `GitHubLiveTest` (opt-in, see [Tests](#tests)) |
 | Release APK builds, is signed and installs (manifest/badging inspected) | `scripts/build-dist.sh`, `apksigner verify` |
 
@@ -296,8 +297,12 @@ paste it in Settings; it is encrypted at rest.
 ## Tests
 
 ```bash
-./gradlew :app:testDebugUnitTest          # 37 JVM tests (+1 live test that skips itself)
+./gradlew :app:testDebugUnitTest          # 40 JVM tests (+1 live test that skips itself)
 ```
+
+The first run downloads Robolectric's Android runtime jars, so it needs network access once.
+`AppStartupTest` boots the real `Application` on the JVM and checks the Room schema, DataStore and
+string resources — the closest thing to "the app starts" without a device.
 
 The live test is opt-in and creates (then deletes) a temporary release in a repository you control:
 
