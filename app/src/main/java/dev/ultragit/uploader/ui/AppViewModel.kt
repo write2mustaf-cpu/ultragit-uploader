@@ -1,0 +1,629 @@
+package dev.ultragit.uploader.ui
+
+import android.net.Uri
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dev.ultragit.uploader.AppContainer
+import dev.ultragit.uploader.core.ChunkPlanner
+import dev.ultragit.uploader.core.Destination
+import dev.ultragit.uploader.core.FileHasher
+import dev.ultragit.uploader.core.GitHubLimits
+import dev.ultragit.uploader.core.Hashing
+import dev.ultragit.uploader.core.SourceFile
+import dev.ultragit.uploader.core.StrategySelector
+import dev.ultragit.uploader.core.TaskStatus
+import dev.ultragit.uploader.core.UploadStrategy
+import dev.ultragit.uploader.data.AuthState
+import dev.ultragit.uploader.data.AppSettings
+import dev.ultragit.uploader.data.db.LogEntity
+import dev.ultragit.uploader.data.db.PartEntity
+import dev.ultragit.uploader.data.db.UploadTaskEntity
+import dev.ultragit.uploader.net.GhAsset
+import dev.ultragit.uploader.net.GhBranch
+import dev.ultragit.uploader.net.GhRateResource
+import dev.ultragit.uploader.net.GhRelease
+import dev.ultragit.uploader.net.GhRepo
+import dev.ultragit.uploader.net.GitHubException
+import dev.ultragit.uploader.upload.TaskProgress
+import dev.ultragit.uploader.util.ShizukuBridge
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+
+data class PlanPreview(
+    val file: SourceFile,
+    val strategy: UploadStrategy,
+    val reason: String,
+    val partCount: Int,
+    val partSize: Long
+)
+
+data class RestoreState(
+    val running: Boolean = false,
+    val phase: String = "",
+    val done: Long = 0,
+    val total: Long = 0,
+    val message: String? = null,
+    val finished: Boolean = false
+)
+
+class AppViewModel(private val container: AppContainer) : ViewModel() {
+
+    private val dao = container.database.uploadDao()
+    private val logDao = container.database.logDao()
+    private val engine = container.engine
+
+    val auth: StateFlow<AuthState> = container.auth.state
+    val settings: StateFlow<AppSettings> = container.settings.state
+    val tasks: StateFlow<List<UploadTaskEntity>> =
+        dao.observeTasks().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val progress: StateFlow<Map<String, TaskProgress>> = engine.progress
+    val running: StateFlow<Boolean> = engine.running
+    val logs: StateFlow<List<LogEntity>> =
+        logDao.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val uploadedBytes: StateFlow<Long> =
+        dao.observeUploadedBytes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
+    val completedCount: StateFlow<Int> =
+        dao.observeCompletedCount().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+    val failedCount: StateFlow<Int> =
+        dao.observeFailedCount().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+    val remainingParts: StateFlow<Int> =
+        dao.observeRemainingParts().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    // ---------------------------------------------------------------- selection state
+
+    val selectedFiles = MutableStateFlow<List<SourceFile>>(emptyList())
+    val fileHashes = MutableStateFlow<Map<String, String>>(emptyMap())
+    val hashingUris = MutableStateFlow<Set<String>>(emptySet())
+    val selectedRepo = MutableStateFlow<GhRepo?>(null)
+    val branches = MutableStateFlow<List<String>>(emptyList())
+    val selectedBranch = MutableStateFlow("main")
+    val releaseTag = MutableStateFlow("")
+    val remotePath = MutableStateFlow("")
+    val strategyChoice = MutableStateFlow(UploadStrategy.AUTO)
+    val manualPartMiB = MutableStateFlow(0)
+    val planPreviews = MutableStateFlow<List<PlanPreview>>(emptyList())
+    val busy = MutableStateFlow(false)
+    val message = MutableStateFlow<String?>(null)
+    val scanning = MutableStateFlow(false)
+
+    // ---------------------------------------------------------------- remote state
+
+    val repos = MutableStateFlow<List<GhRepo>>(emptyList())
+    val loadingRepos = MutableStateFlow(false)
+    val rateLimit = MutableStateFlow<GhRateResource?>(null)
+    val remoteError = MutableStateFlow<String?>(null)
+
+    val detailRepo = MutableStateFlow<GhRepo?>(null)
+    val detailBranches = MutableStateFlow<List<GhBranch>>(emptyList())
+    val detailReleases = MutableStateFlow<List<GhRelease>>(emptyList())
+    val detailAssets = MutableStateFlow<Map<Long, List<GhAsset>>>(emptyMap())
+    val detailBusy = MutableStateFlow(false)
+    val detailError = MutableStateFlow<String?>(null)
+    val detailMessage = MutableStateFlow<String?>(null)
+
+    val restoreState = MutableStateFlow(RestoreState())
+    val verifyingReleaseId = MutableStateFlow<Long?>(null)
+    val verifiedReleaseId = MutableStateFlow<Long?>(null)
+
+    // ---------------------------------------------------------------- shizuku
+
+    val shizukuAvailable = MutableStateFlow(false)
+    val shizukuGranted = MutableStateFlow(false)
+
+    val speedSamples = MutableStateFlow<List<Float>>(emptyList())
+
+    init {
+        viewModelScope.launch {
+            engine.progress.collect { map ->
+                val totalSpeed = map.values
+                    .filter { it.phase == TaskStatus.UPLOADING.name }
+                    .sumOf { it.speedBps }
+                speedSamples.value = (speedSamples.value + totalSpeed.toFloat()).takeLast(60)
+            }
+        }
+        viewModelScope.launch {
+            auth.collect { state -> if (state.isConnected && repos.value.isEmpty()) refreshRepos() }
+        }
+        refreshShizuku()
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private fun friendly(t: Throwable): String = when {
+        t is GitHubException && t.status == 401 -> "AUTH_INVALID"
+        t is GitHubException && (t.status == 403 || t.status == 429) -> "RATE_LIMIT"
+        t is IOException -> t.message ?: "NETWORK"
+        else -> t.message ?: t::class.java.simpleName
+    }
+
+    fun consumeMessage() {
+        message.value = null
+    }
+
+    fun consumeRemoteError() {
+        remoteError.value = null
+    }
+
+    fun consumeDetailMessage() {
+        detailMessage.value = null
+    }
+
+    fun consumeDetailError() {
+        detailError.value = null
+    }
+
+    // ---------------------------------------------------------------- auth
+
+    fun refreshAuth() {
+        viewModelScope.launch { container.auth.refresh() }
+    }
+
+    fun signInWithToken(token: String) {
+        viewModelScope.launch {
+            busy.value = true
+            runCatching { container.auth.signInWithToken(token) }
+                .onSuccess {
+                    message.value = "SIGNED_IN"
+                    refreshRepos()
+                }
+                .onFailure { message.value = friendly(it) }
+            busy.value = false
+        }
+    }
+
+    fun signInWithDeviceFlow(clientId: String, onCode: (String, String, String) -> Unit) {
+        viewModelScope.launch {
+            busy.value = true
+            runCatching {
+                container.auth.signInWithDeviceFlow(clientId) { code ->
+                    onCode(code.userCode, code.verificationUri, code.deviceCode)
+                }
+            }.onSuccess {
+                message.value = "SIGNED_IN"
+                refreshRepos()
+            }.onFailure { message.value = friendly(it) }
+            busy.value = false
+        }
+    }
+
+    fun signOut() {
+        container.auth.signOut()
+        repos.value = emptyList()
+        selectedRepo.value = null
+    }
+
+    // ---------------------------------------------------------------- files
+
+    fun addFiles(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            val added = withContext(Dispatchers.IO) {
+                uris.mapNotNull { container.sourceResolver.metadata(it) }.filter { it.size > 0 }
+            }
+            selectedFiles.value = (selectedFiles.value + added).distinctBy { it.uri }
+            recomputePlans()
+        }
+    }
+
+    fun addFolder(treeUri: Uri) {
+        viewModelScope.launch {
+            scanning.value = true
+            val files = withContext(Dispatchers.IO) { container.sourceResolver.listTree(treeUri) }
+            selectedFiles.value = (selectedFiles.value + files).distinctBy { it.uri }
+            scanning.value = false
+            message.value = if (files.isEmpty()) "EMPTY_FOLDER" else "FILES_FOUND:${files.size}"
+            recomputePlans()
+        }
+    }
+
+    fun removeFile(uri: String) {
+        selectedFiles.value = selectedFiles.value.filterNot { it.uri == uri }
+        recomputePlans()
+    }
+
+    fun clearFiles() {
+        selectedFiles.value = emptyList()
+        planPreviews.value = emptyList()
+    }
+
+    fun hashFile(file: SourceFile) {
+        if (hashingUris.value.contains(file.uri)) return
+        hashingUris.value = hashingUris.value + file.uri
+        viewModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    container.sourceResolver.openSource(Uri.parse(file.uri), file.size).use { source ->
+                        Hashing.sha256(source.openStream(0, source.size))
+                    }
+                }
+            }
+            result.onSuccess { sha -> fileHashes.value = fileHashes.value + (file.uri to sha) }
+                .onFailure { message.value = friendly(it) }
+            hashingUris.value = hashingUris.value - file.uri
+        }
+    }
+
+    fun recomputePlans() {
+        val cfg = settings.value
+        val files = selectedFiles.value
+        planPreviews.value = files.map { file ->
+            val plan = StrategySelector.select(
+                size = file.size,
+                requested = strategyChoice.value,
+                preferLfs = cfg.preferLfs,
+                releaseRequested = releaseTag.value.isNotBlank(),
+                manualPartSize = manualPartMiB.value.takeIf { it > 0 }?.toLong()?.times(1024L * 1024L)
+            )
+            PlanPreview(
+                file = file,
+                strategy = plan.strategy,
+                reason = plan.reason.name,
+                partCount = ChunkPlanner.partCount(file.size, plan.chunkSize),
+                partSize = plan.chunkSize
+            )
+        }
+    }
+
+    fun setStrategy(strategy: UploadStrategy) {
+        strategyChoice.value = strategy
+        recomputePlans()
+    }
+
+    fun setManualPartMiB(value: Int) {
+        manualPartMiB.value = value
+        recomputePlans()
+    }
+
+    fun setReleaseTag(value: String) {
+        releaseTag.value = value
+        recomputePlans()
+    }
+
+    // ---------------------------------------------------------------- repositories
+
+    fun refreshRepos() {
+        if (!auth.value.isConnected) return
+        viewModelScope.launch {
+            loadingRepos.value = true
+            runCatching { container.api.listRepos() }
+                .onSuccess {
+                    repos.value = it
+                    remoteError.value = null
+                }
+                .onFailure { remoteError.value = friendly(it) }
+            runCatching { container.api.rateLimit() }.onSuccess { rateLimit.value = it }
+            loadingRepos.value = false
+        }
+    }
+
+    fun chooseRepo(repo: GhRepo) {
+        selectedRepo.value = repo
+        selectedBranch.value = repo.defaultBranch
+        branches.value = emptyList()
+        loadBranches(repo)
+    }
+
+    private fun loadBranches(repo: GhRepo) {
+        viewModelScope.launch {
+            val owner = ownerOf(repo)
+            runCatching { container.api.listBranches(owner, repo.name) }
+                .onSuccess { list ->
+                    branches.value = list.map { it.name }
+                    if (list.none { it.name == selectedBranch.value }) {
+                        selectedBranch.value = list.firstOrNull()?.name ?: repo.defaultBranch
+                    }
+                }
+                .onFailure { remoteError.value = friendly(it) }
+        }
+    }
+
+    fun createRepo(name: String, description: String, private: Boolean, onDone: (GhRepo) -> Unit = {}) {
+        viewModelScope.launch {
+            busy.value = true
+            runCatching { container.api.createRepo(name.trim(), description.trim().ifBlank { null }, private) }
+                .onSuccess { repo ->
+                    repos.value = listOf(repo) + repos.value
+                    message.value = "REPO_CREATED"
+                    onDone(repo)
+                }
+                .onFailure { message.value = friendly(it) }
+            busy.value = false
+        }
+    }
+
+    private fun ownerOf(repo: GhRepo): String =
+        repo.owner?.login ?: repo.fullName.substringBefore('/')
+
+    // ---------------------------------------------------------------- uploads
+
+    fun startUpload() {
+        val files = selectedFiles.value
+        val repo = selectedRepo.value
+        if (files.isEmpty()) {
+            message.value = "NO_FILES"
+            return
+        }
+        if (repo == null) {
+            message.value = "NO_DESTINATION"
+            return
+        }
+        val destination = Destination(
+            owner = ownerOf(repo),
+            repo = repo.name,
+            branch = selectedBranch.value.ifBlank { repo.defaultBranch },
+            releaseTag = releaseTag.value.trim().ifBlank { null },
+            path = remotePath.value.trim()
+        )
+        val partSize = manualPartMiB.value.takeIf { it > 0 }?.toLong()?.times(1024L * 1024L)
+        viewModelScope.launch {
+            busy.value = true
+            runCatching {
+                engine.enqueue(files, destination, strategyChoice.value, partSize, null)
+            }.onSuccess { count ->
+                message.value = "QUEUED:$count"
+                clearFiles()
+            }.onFailure { message.value = friendly(it) }
+            busy.value = false
+        }
+    }
+
+    fun pause(taskId: String) = engine.pause(taskId)
+    fun resume(taskId: String) = engine.resume(taskId)
+    fun cancel(taskId: String) = engine.cancel(taskId)
+    fun retry(taskId: String) = engine.resume(taskId)
+
+    fun removeTask(taskId: String) {
+        viewModelScope.launch { engine.remove(taskId) }
+    }
+
+    fun partsOf(taskId: String): StateFlow<List<PartEntity>> =
+        allParts.map { list -> list.filter { it.taskId == taskId } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(3_000), emptyList())
+
+    val allParts: StateFlow<List<PartEntity>> =
+        dao.observeAllParts().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    // ---------------------------------------------------------------- releases
+
+    fun openRepoDetail(repo: GhRepo) {
+        detailRepo.value = repo
+        detailReleases.value = emptyList()
+        detailAssets.value = emptyMap()
+        detailError.value = null
+        detailBusy.value = true
+        viewModelScope.launch {
+            val owner = ownerOf(repo)
+            runCatching { container.api.listBranches(owner, repo.name) }
+                .onSuccess { detailBranches.value = it }
+            runCatching { container.api.listReleases(owner, repo.name) }
+                .onSuccess { releases ->
+                    detailReleases.value = releases
+                    releases.forEach { release ->
+                        runCatching { container.api.listAssets(owner, repo.name, release.id) }
+                            .onSuccess { assets ->
+                                detailAssets.value = detailAssets.value + (release.id to assets)
+                            }
+                    }
+                }
+                .onFailure { detailError.value = friendly(it) }
+            detailBusy.value = false
+        }
+    }
+
+    fun refreshReleases(repo: GhRepo? = detailRepo.value) {
+        val target = repo ?: return
+        detailBusy.value = true
+        viewModelScope.launch {
+            val owner = ownerOf(target)
+            runCatching { container.api.listReleases(owner, target.name) }
+                .onSuccess { releases ->
+                    detailReleases.value = releases
+                    val assets = mutableMapOf<Long, List<GhAsset>>()
+                    releases.forEach { release ->
+                        runCatching { container.api.listAssets(owner, target.name, release.id) }
+                            .onSuccess { assets[release.id] = it }
+                    }
+                    detailAssets.value = assets
+                    detailError.value = null
+                }
+                .onFailure { detailError.value = friendly(it) }
+            detailBusy.value = false
+        }
+    }
+
+    fun createRelease(tag: String, title: String, notes: String) {
+        val repo = detailRepo.value ?: return
+        if (tag.isBlank()) {
+            detailError.value = "TAG_REQUIRED"
+            return
+        }
+        viewModelScope.launch {
+            detailBusy.value = true
+            val owner = ownerOf(repo)
+            runCatching {
+                container.api.createRelease(
+                    owner = owner,
+                    repo = repo.name,
+                    tag = tag.trim(),
+                    name = title.ifBlank { tag.trim() },
+                    body = notes,
+                    target = repo.defaultBranch
+                )
+            }.onSuccess {
+                detailMessage.value = "RELEASE_CREATED"
+                refreshReleases(repo)
+            }.onFailure { detailError.value = friendly(it) }
+            detailBusy.value = false
+        }
+    }
+
+    fun deleteRelease(release: GhRelease) {
+        val repo = detailRepo.value ?: return
+        viewModelScope.launch {
+            detailBusy.value = true
+            runCatching { container.api.deleteRelease(ownerOf(repo), repo.name, release.id) }
+                .onSuccess {
+                    detailMessage.value = "RELEASE_DELETED"
+                    refreshReleases(repo)
+                }
+                .onFailure { detailError.value = friendly(it) }
+            detailBusy.value = false
+        }
+    }
+
+    fun deleteAsset(release: GhRelease, asset: GhAsset) {
+        val repo = detailRepo.value ?: return
+        viewModelScope.launch {
+            runCatching { container.api.deleteAsset(ownerOf(repo), repo.name, asset.id) }
+                .onSuccess {
+                    detailMessage.value = "ASSET_DELETED"
+                    refreshReleases(repo)
+                }
+                .onFailure { detailError.value = friendly(it) }
+        }
+    }
+
+    fun verifyRelease(release: GhRelease) {
+        val repo = detailRepo.value ?: return
+        viewModelScope.launch {
+            verifyingReleaseId.value = release.id
+            verifiedReleaseId.value = null
+            val assets = detailAssets.value[release.id]
+                ?: runCatching { container.api.listAssets(ownerOf(repo), repo.name, release.id) }.getOrDefault(emptyList())
+            val manifestAsset = assets.firstOrNull { it.name.endsWith(".ultragit-manifest.json") }
+            if (manifestAsset == null) {
+                detailError.value = "MANIFEST_MISSING"
+                verifyingReleaseId.value = null
+                return@launch
+            }
+            runCatching {
+                val manifest = downloadManifest(manifestAsset)
+                val errors = manifest.validate()
+                if (errors.isNotEmpty()) throw IOException(errors.first())
+                val byName = assets.associateBy { it.name }
+                for (part in manifest.parts) {
+                    val asset = byName[part.name] ?: throw IOException("Missing part ${part.name}")
+                    if (asset.size != part.size) throw IOException("Part ${part.name} size mismatch")
+                    val digest = asset.digest?.removePrefix("sha256:")
+                    if (digest != null && !digest.equals(part.sha256, true)) {
+                        throw IOException("Part ${part.name} checksum mismatch")
+                    }
+                }
+                manifest
+            }.onSuccess {
+                verifiedReleaseId.value = release.id
+                detailMessage.value = "VERIFIED:${it.partCount}"
+            }.onFailure { detailError.value = friendly(it) }
+            verifyingReleaseId.value = null
+        }
+    }
+
+    private suspend fun downloadManifest(asset: GhAsset): dev.ultragit.uploader.core.UploadManifest {
+        val url = asset.downloadUrl ?: throw IOException("Manifest has no download URL")
+        val temp = File.createTempFile("manifest", ".json", container.context.cacheDir)
+        try {
+            File(temp.absolutePath).outputStream().use { out -> container.api.downloadTo(url, 0, out) }
+            return dev.ultragit.uploader.core.UploadManifest.decode(temp.readText())
+        } finally {
+            temp.delete()
+        }
+    }
+
+    fun restoreRelease(release: GhRelease, target: Uri) {
+        val repo = detailRepo.value ?: return
+        viewModelScope.launch {
+            restoreState.value = RestoreState(running = true, phase = "prepare")
+            val service = dev.ultragit.uploader.upload.ReleaseRestoreService(
+                context = container.context,
+                apiFactory = { container.api },
+                logger = container.logger,
+                limiter = container.limiter
+            )
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val stream = container.context.contentResolver.openOutputStream(target)
+                        ?: throw IOException("Cannot open destination")
+                    stream.use { out ->
+                        service.restoreAndWrite(
+                            owner = ownerOf(repo),
+                            repo = repo.name,
+                            release = release,
+                            output = out
+                        ) { progress ->
+                            restoreState.value = RestoreState(
+                                running = true,
+                                phase = progress.phase,
+                                done = progress.done,
+                                total = progress.total,
+                                message = progress.message
+                            )
+                        }
+                    }
+                }
+            }.onSuccess {
+                restoreState.value = restoreState.value.copy(running = false, finished = true)
+                detailMessage.value = "RESTORED"
+            }.onFailure {
+                restoreState.value = restoreState.value.copy(running = false, message = friendly(it))
+                detailError.value = friendly(it)
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- settings
+
+    fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        viewModelScope.launch { container.settings.update(transform) }
+    }
+
+    fun setLanguage(tag: String) {
+        viewModelScope.launch { container.settings.update { it.copy(language = tag) } }
+        val locales = if (tag == "system") LocaleListCompat.getEmptyLocaleList()
+        else LocaleListCompat.forLanguageTags(tag)
+        AppCompatDelegate.setApplicationLocales(locales)
+    }
+
+    // ---------------------------------------------------------------- logs & shizuku
+
+    fun clearLogs() {
+        viewModelScope.launch { logDao.clear() }
+    }
+
+    suspend fun exportLogs(): String = withContext(Dispatchers.IO) {
+        logDao.all().joinToString("\n") { entry ->
+            val time = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+                .format(java.util.Date(entry.ts))
+            "$time [${entry.level}] ${entry.tag}: ${entry.message}"
+        }
+    }
+
+    fun refreshShizuku() {
+        shizukuAvailable.value = ShizukuBridge.isAvailable()
+        shizukuGranted.value = ShizukuBridge.hasPermission()
+    }
+
+    fun requestShizuku() {
+        ShizukuBridge.requestPermission { granted ->
+            shizukuGranted.value = granted
+            shizukuAvailable.value = ShizukuBridge.isAvailable()
+            if (!granted) message.value = "SHIZUKU_DENIED"
+        }
+    }
+
+    fun limitsSummary(): String =
+        "repo ${GitHubLimits.REPO_FILE_LIMIT / (1024 * 1024)} MiB · " +
+            "release asset ${GitHubLimits.RELEASE_ASSET_LIMIT / (1024 * 1024 * 1024)} GiB · " +
+            "LFS ${GitHubLimits.LFS_OBJECT_LIMIT / (1024 * 1024 * 1024)} GiB"
+}

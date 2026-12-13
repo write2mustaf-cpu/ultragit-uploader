@@ -1,0 +1,191 @@
+package dev.ultragit.uploader.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudQueue
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.ultragit.uploader.R
+import dev.ultragit.uploader.core.Formatting
+import dev.ultragit.uploader.core.TaskStatus
+import dev.ultragit.uploader.ui.AppViewModel
+import dev.ultragit.uploader.ui.components.EmptyState
+import dev.ultragit.uploader.ui.components.GlassCard
+import dev.ultragit.uploader.ui.components.KeyValueRow
+import dev.ultragit.uploader.ui.components.TaskCard
+import dev.ultragit.uploader.ui.components.StatusPill
+import dev.ultragit.uploader.ui.errorText
+import dev.ultragit.uploader.ui.strategyText
+import dev.ultragit.uploader.ui.theme.glass
+
+private enum class QueueFilter { All, Active, Done, Failed }
+
+@Composable
+fun QueueScreen(vm: AppViewModel) {
+    val tasks by vm.tasks.collectAsStateWithLifecycle()
+    val progress by vm.progress.collectAsStateWithLifecycle()
+    val allParts by vm.allParts.collectAsStateWithLifecycle()
+    val running by vm.running.collectAsStateWithLifecycle()
+    var filter by remember { mutableStateOf(QueueFilter.All) }
+    var expanded by remember { mutableStateOf<String?>(null) }
+
+    val filtered = when (filter) {
+        QueueFilter.All -> tasks
+        QueueFilter.Active -> tasks.filter { !TaskStatus.valueOf(it.status).isTerminal }
+        QueueFilter.Done -> tasks.filter { it.status == TaskStatus.COMPLETED.name }
+        QueueFilter.Failed -> tasks.filter { it.status == TaskStatus.FAILED.name || it.status == TaskStatus.CANCELED.name }
+    }
+    val queued = tasks.count { it.status == TaskStatus.QUEUED.name }
+    val activeCount = tasks.count { TaskStatus.valueOf(it.status).isActive }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 110.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Column {
+                Text(stringResource(R.string.uploads_title), style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    text = stringResource(R.string.queue_summary, queued, activeCount) +
+                        if (running) " · " + stringResource(R.string.active_upload) else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                QueueChip(stringResource(R.string.all), filter == QueueFilter.All) { filter = QueueFilter.All }
+                QueueChip(stringResource(R.string.active_transfers), filter == QueueFilter.Active) { filter = QueueFilter.Active }
+                QueueChip(stringResource(R.string.status_completed), filter == QueueFilter.Done) { filter = QueueFilter.Done }
+                QueueChip(stringResource(R.string.status_failed), filter == QueueFilter.Failed) { filter = QueueFilter.Failed }
+            }
+        }
+
+        if (filtered.isEmpty()) {
+            item {
+                GlassCard {
+                    EmptyState(
+                        icon = Icons.Filled.CloudQueue,
+                        title = stringResource(R.string.empty_uploads),
+                        subtitle = stringResource(R.string.home_subtitle)
+                    )
+                }
+            }
+        } else {
+            items(filtered, key = { it.id }) { task ->
+                val live = progress[task.id]
+                Column {
+                    TaskCard(
+                        task = task,
+                        live = live,
+                        parts = allParts.filter { it.taskId == task.id },
+                        onPause = { vm.pause(task.id) },
+                        onResume = { vm.resume(task.id) },
+                        onCancel = { vm.cancel(task.id) },
+                        onRetry = { vm.retry(task.id) },
+                        onRemove = { vm.removeTask(task.id) }
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { expanded = if (expanded == task.id) null else task.id }
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (expanded == task.id) stringResource(R.string.hide_details) else stringResource(R.string.show_details),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Icon(
+                            if (expanded == task.id) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.weight(1f))
+                        if (task.verified) {
+                            StatusPill(stringResource(R.string.verified), dev.ultragit.uploader.ui.theme.Emerald)
+                        }
+                    }
+                    if (expanded == task.id) {
+                        GlassCard(contentPadding = PaddingValues(14.dp)) {
+                            KeyValueRow(stringResource(R.string.details_strategy), strategyText(task.strategy))
+                            KeyValueRow(stringResource(R.string.details_remote), "${task.owner}/${task.repo} · ${task.branch}")
+                            KeyValueRow(stringResource(R.string.remote_path), task.remotePath.ifBlank { task.fileName })
+                            task.releaseTag?.let { KeyValueRow(stringResource(R.string.release_tag), it) }
+                            KeyValueRow(stringResource(R.string.details_parts), "${task.completedParts}/${task.totalParts} · ${Formatting.bytes(task.partSize)}")
+                            task.fileSha256?.let {
+                                KeyValueRow(
+                                    stringResource(R.string.details_hash),
+                                    it.take(20) + "…",
+                                    valueColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            KeyValueRow(stringResource(R.string.attempts), task.attempts.toString())
+                            if (!task.error.isNullOrBlank()) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = errorText(task.error),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QueueChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+        )
+    )
+}

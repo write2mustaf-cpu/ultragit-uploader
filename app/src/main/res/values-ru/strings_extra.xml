@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reason_fits_repo_limit">файл меньше лимита 100 МиБ, достаточно обычного коммита</string>
+    <string name="reason_exceeds_repo_limit">больше лимита 100 МиБ; ассеты релиза допускают до 2 ГиБ на файл</string>
+    <string name="reason_exceeds_release_limit">больше лимита 2 ГиБ на ассет, поэтому файл делится на проверяемые части</string>
+    <string name="reason_lfs_preferred">Git LFS предпочтителен для больших файлов, объект укладывается в лимит</string>
+    <string name="reason_exceeds_lfs_limit">больше лимита 2 ГиБ для объекта LFS, поэтому файл делится на части</string>
+    <string name="reason_release_requested">указан тег релиза, файл станет ассетом релиза</string>
+    <string name="reason_user_chosen">выбрано вручную</string>
+
+    <string name="upload_started">В очередь добавлено: %1$d</string>
+    <string name="part_size_label">%1$d МиБ</string>
+    <string name="parts_summary">Частей: %1$d · по %2$s</string>
+    <string name="strategy_label">Способ</string>
+    <string name="select_destination_first">Сначала выберите репозиторий и ветку</string>
+    <string name="files_selected_count">Файлов: %1$d</string>
+    <string name="remove_file">Убрать</string>
+    <string name="scanning_folder">Сканирование папки…</string>
+    <string name="folder_files_found">Найдено файлов: %1$d</string>
+
+    <string name="sign_in_title">Вход в GitHub</string>
+    <string name="sign_in_subtitle">Используйте personal access token или device flow. Учётные данные шифруются Android Keystore.</string>
+    <string name="token_help">Классическим токенам нужен scope repo. Fine-grained — Contents (чтение/запись) и Administration (чтение/запись) для релизов.</string>
+    <string name="use_device_flow">Использовать device flow</string>
+    <string name="use_token">Использовать токен</string>
+    <string name="device_code_instructions">Откройте github.com/login/device на любом устройстве и введите код:</string>
+    <string name="copy_code">Копировать код</string>
+    <string name="open_browser">Открыть браузер</string>
+    <string name="waiting">Ожидание…</string>
+    <string name="oauth_scope_note">Запрашиваемый scope: repo</string>
+
+    <string name="select_repo">Выбрать репозиторий</string>
+    <string name="select_branch">Выбрать ветку</string>
+    <string name="no_branches">Нет веток</string>
+    <string name="search">Поиск</string>
+    <string name="repo_detail">Репозиторий</string>
+    <string name="name_required">Укажите имя</string>
+    <string name="tag_required">Укажите тег</string>
+    <string name="verify_release">Проверить и собрать части</string>
+    <string name="download_failed">Ошибка скачивания: %1$s</string>
+    <string name="reassembled_ok">Восстановлено %1$s (%2$s)</string>
+    <string name="no_assets">Нет ассетов</string>
+    <string name="last_updated">Обновлено %1$s</string>
+    <string name="loading_repos">Загрузка репозиториев…</string>
+    <string name="releases_for">Релизы %1$s</string>
+    <string name="create_release_hint">Теги должны быть уникальны. Оставьте название пустым, чтобы использовать тег.</string>
+    <string name="delete_release_short">Удалить</string>
+
+    <string name="notifications_denied">Уведомления отключены; прогресс будет виден только в приложении.</string>
+    <string name="permission_rationale">Разрешите уведомления, чтобы видеть прогресс и результат загрузки.</string>
+    <string name="rate_limit_remaining">%1$d / %2$d</string>
+    <string name="chunks_note">Части читаются напрямую из исходного файла. Временные копии создаются, только если провайдер не поддерживает произвольный доступ.</string>
+    <string name="waiting_network">Ожидание безлимитной сети</string>
+    <string name="details_hash">SHA-256</string>
+    <string name="details_parts">Части</string>
+    <string name="details_remote">Назначение</string>
+    <string name="details_strategy">Способ</string>
+    <string name="details_verified">Контрольная сумма проверена</string>
+    <string name="details_error">Последняя ошибка</string>
+    <string name="share_log">Поделиться журналом</string>
+    <string name="log_export_subject">Журнал Ultra Git Uploader</string>
+    <string name="app_tagline">Загрузка больших файлов в GitHub, созданная для телефонов.</string>
+    <string name="license_line">Открытый код · Apache-2.0</string>
+    <string name="shizuku_denied">Разрешение Shizuku не выдано</string>
+    <string name="shizuku_unavailable">Установите и запустите Shizuku для доступа через shell</string>
+    <string name="not_available">Недоступно</string>
+    <string name="confirm_delete">Удалить</string>
+    <string name="active_upload">Активная загрузка</string>
+    <string name="paused_upload">Загрузка на паузе</string>
+    <string name="files_queued">В очереди: %1$d</string>
+    <string name="upload_failed_short">Ошибка загрузки</string>
+    <string name="refresh_done">Обновлено</string>
+    <string name="select_folder_empty">В этой папке нет файлов</string>
+    <string name="storage_permission_note">Доступ к файлам идёт через Storage Access Framework; широкие разрешения на хранилище не запрашиваются.</string>
+    <string name="estimated_time">Осталось %1$s</string>
+    <string name="chunk_progress_short">%1$d/%2$d</string>
+    <string name="manifest_missing">В этом релизе нет манифеста UltraGit, автоматическая проверка частей невозможна.</string>
+    <string name="restore_target">Сохранить файл как…</string>
+    <string name="restored">Файл восстановлен</string>
+    <string name="verify_ok_short">Проверено</string>
+    <string name="part_of">Часть %1$d</string>
+    <string name="repos_count">%1$d репозиториев</string>
+</resources>

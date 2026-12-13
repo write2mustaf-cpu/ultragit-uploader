@@ -1,0 +1,279 @@
+package dev.ultragit.uploader
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.core.content.ContextCompat
+import androidx.core.os.LocaleListCompat
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import dev.ultragit.uploader.net.GhRelease
+import dev.ultragit.uploader.ui.AppBottomBar
+import dev.ultragit.uploader.ui.AppViewModel
+import dev.ultragit.uploader.ui.components.DeviceCodeDialog
+import dev.ultragit.uploader.ui.components.TokenDialog
+import dev.ultragit.uploader.ui.messageText
+import dev.ultragit.uploader.ui.screens.FilesScreen
+import dev.ultragit.uploader.ui.screens.HomeScreen
+import dev.ultragit.uploader.ui.screens.LogScreen
+import dev.ultragit.uploader.ui.screens.QueueScreen
+import dev.ultragit.uploader.ui.screens.ReposScreen
+import dev.ultragit.uploader.ui.screens.SettingsScreen
+import dev.ultragit.uploader.ui.theme.AuroraBackground
+import dev.ultragit.uploader.ui.theme.UltraGitTheme
+import dev.ultragit.uploader.util.ShizukuBridge
+import kotlinx.coroutines.launch
+
+class MainActivity : AppCompatActivity() {
+
+    private val container by lazy { (application as UltraGitApp).container }
+    private val viewModel: AppViewModel by viewModels {
+        viewModelFactory { initializer { AppViewModel(container) } }
+    }
+
+    private var pendingRestore: GhRelease? = null
+    private var openUploadsInitially = false
+
+    private val pickFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        uris.forEach { uri ->
+            runCatching {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }
+        viewModel.addFiles(uris)
+    }
+
+    private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            viewModel.addFolder(uri)
+        }
+    }
+
+    private val createRestoreTarget =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+            val release = pendingRestore
+            if (uri != null && release != null) viewModel.restoreRelease(release, uri)
+            pendingRestore = null
+        }
+
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        openUploadsInitially = intent?.getBooleanExtra(EXTRA_OPEN_UPLOADS, false) == true
+
+        applyLanguage()
+        requestNotificationPermission()
+
+        setContent {
+            val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val dark = when (settings.theme) {
+                "dark" -> true
+                "light" -> false
+                else -> androidx.compose.foundation.isSystemInDarkTheme()
+            }
+            UltraGitTheme(darkTheme = dark) {
+                AuroraBackground {
+                    AppRoot(
+                        viewModel = viewModel,
+                        startDestination = if (openUploadsInitially) "uploads" else "home",
+                        onPickFiles = { pickFiles.launch(arrayOf("*/*")) },
+                        onPickFolder = { pickFolder.launch(null) },
+                        onRestore = { release ->
+                            pendingRestore = release
+                            createRestoreTarget.launch(
+                                release.tagName.ifBlank { release.name ?: "" }.ifBlank { "restored.bin" }
+                            )
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_UPLOADS, false)) openUploadsInitially = true
+    }
+
+    private fun applyLanguage() {
+        lifecycleScope.launch {
+            container.settings.state.collect { settings ->
+                val desired = if (settings.language == "system") "" else settings.language
+                val current = AppCompatDelegate.getApplicationLocales().toLanguageTags()
+                if (desired != current) {
+                    val locales = if (desired.isEmpty()) LocaleListCompat.getEmptyLocaleList()
+                    else LocaleListCompat.forLanguageTags(desired)
+                    AppCompatDelegate.setApplicationLocales(locales)
+                }
+            }
+        }
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+            if (!granted) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (isFinishing) ShizukuBridge.unbind()
+    }
+
+    companion object {
+        const val EXTRA_OPEN_UPLOADS = "open_uploads"
+    }
+}
+
+@Composable
+private fun AppRoot(
+    viewModel: AppViewModel,
+    startDestination: String,
+    onPickFiles: () -> Unit,
+    onPickFolder: () -> Unit,
+    onRestore: (GhRelease) -> Unit
+) {
+    val navController = rememberNavController()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val message by viewModel.message.collectAsStateWithLifecycle()
+    val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+
+    var showToken by remember { mutableStateOf(false) }
+    var deviceCode by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+
+    LaunchedEffect(message) {
+        val text = message
+        if (!text.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(messageText(context, text))
+            viewModel.consumeMessage()
+        }
+    }
+
+    if (showToken) {
+        TokenDialog(
+            busy = busy,
+            onSignIn = { token ->
+                viewModel.signInWithToken(token)
+                showToken = false
+            },
+            onDeviceFlow = {
+                val clientId = settings.oauthClientId.ifBlank { BuildConfig.OAUTH_CLIENT_ID }
+                if (clientId.isBlank()) {
+                    scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.oauth_client_id_help)) }
+                } else {
+                    showToken = false
+                    viewModel.signInWithDeviceFlow(clientId) { code, uri, _ ->
+                        deviceCode = Triple(code, uri, clientId)
+                    }
+                }
+            },
+            onDismiss = { showToken = false }
+        )
+    }
+
+    deviceCode?.let { (code, uri, _) ->
+        DeviceCodeDialog(
+            code = code,
+            verificationUri = uri,
+            waiting = true,
+            onCopy = { clipboard.setText(AnnotatedString(code)) },
+            onOpenBrowser = {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri))) }
+            },
+            onDismiss = { deviceCode = null }
+        )
+    }
+
+    val backStack by navController.currentBackStackEntryAsState()
+    val route = backStack?.destination?.route ?: startDestination
+
+    Scaffold(
+        containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            AppBottomBar(current = route) { target ->
+                navController.navigate(target) {
+                    popUpTo("home") { inclusive = false }
+                    launchSingleTop = true
+                }
+            }
+        }
+    ) { padding ->
+        NavHost(
+            navController = navController,
+            startDestination = startDestination,
+            modifier = Modifier.padding(padding)
+        ) {
+            composable("home") {
+                HomeScreen(
+                    vm = viewModel,
+                    onPickFiles = onPickFiles,
+                    onPickFolder = onPickFolder,
+                    onNavigate = { navController.navigate(it) { launchSingleTop = true } },
+                    onSignIn = { showToken = true }
+                )
+            }
+            composable("files") {
+                FilesScreen(
+                    vm = viewModel,
+                    onPickFiles = onPickFiles,
+                    onPickFolder = onPickFolder,
+                    onQueued = { navController.navigate("uploads") { launchSingleTop = true } }
+                )
+            }
+            composable("uploads") { QueueScreen(viewModel) }
+            composable("repos") { ReposScreen(viewModel, onRestore) }
+            composable("logs") { LogScreen(viewModel) }
+            composable("settings") {
+                SettingsScreen(
+                    vm = viewModel,
+                    onSignIn = { showToken = true },
+                    onOpenLogs = { navController.navigate("logs") { launchSingleTop = true } }
+                )
+            }
+        }
+    }
+}

@@ -1,0 +1,357 @@
+<div align="center">
+
+<img src="dist/icon-preview.png" width="132" alt="UltraGit Uploader icon" />
+
+# UltraGit Uploader
+
+**Move multi-gigabyte files from an Android phone to GitHub — chunked, resumable and verifiable.**
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-4c4df5.svg)](LICENSE)
+![minSdk 24](https://img.shields.io/badge/minSdk-24%20(Android%207)-3ddc84.svg)
+![targetSdk 35](https://img.shields.io/badge/targetSdk-35-3ddc84.svg)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7f52ff.svg)
+![Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285f4.svg)
+
+</div>
+
+---
+
+UltraGit Uploader is an open-source Android client for pushing archives, APKs, ISO images and
+project bundles to GitHub **without unpacking or modifying them**. Files that exceed GitHub's
+per-asset limit are split into parts with a SHA-256 manifest, uploaded as release assets and can be
+reassembled byte-for-byte later — on the phone itself, or with any script that reads the manifest.
+
+The app is a queue manager, not a single "upload" button: strategies, part sizes, parallelism,
+retries, bandwidth caps and verification are all explicit and visible.
+
+## Table of contents
+
+- [What is verified, and what is not](#what-is-verified-and-what-is-not)
+- [Features](#features)
+- [Upload strategies and GitHub limits](#upload-strategies-and-github-limits)
+- [Chunking, manifest and restore](#chunking-manifest-and-restore)
+- [Resume semantics](#resume-semantics)
+- [Architecture](#architecture)
+- [User interface](#user-interface)
+- [Security and privacy](#security-and-privacy)
+- [Performance notes](#performance-notes)
+- [Build and install](#build-and-install)
+- [Signing and `dist/` artifacts](#signing-and-dist-artifacts)
+- [Tests](#tests)
+- [Known limits and non-goals](#known-limits-and-non-goals)
+- [Roadmap](#roadmap)
+- [العربية](#العربية)
+- [License](#license)
+
+## What is verified, and what is not
+
+Being explicit here is more useful than a feature list:
+
+| Verified in this repository | How |
+| --- | --- |
+| Chunk planning, part naming, size accounting | `ChunkPlannerTest`, `StrategySelectorTest` (JVM) |
+| Per-part SHA-256, manifest round-trip, reassembly, corruption detection | `FileHasherAndManifestTest` (JVM) |
+| Retry/backoff policy, rate-limit handling, speed limiter | `RetryTest`, `SpeedLimiterTest` (JVM) |
+| GitHub API request shapes (release, asset, blob, LFS batch) | `GitHubApiTest` with MockWebServer |
+| **Real upload → download → reassembly against github.com** | `GitHubLiveTest` (opt-in, see [Tests](#tests)) |
+| Release APK builds, is signed and installs (manifest/badging inspected) | `scripts/build-dist.sh`, `apksigner verify` |
+
+Not verified here, because it needs hardware or a special repository:
+
+- UI behaviour on a physical phone or emulator (the APK compiles and the manifest is valid, but no
+  instrumented UI test was run in this environment).
+- A real multi-gigabyte transfer over a mobile network. The code paths are the same as the 12 MiB
+  live test, and nothing is buffered in RAM, but a 5–50 GB run has not been executed end-to-end.
+- Git LFS end-to-end: it needs a repository with LFS enabled and LFS bandwidth quota.
+
+## Features
+
+**Upload engine**
+
+- Four transports: Git repository commit, release asset, chunked release, Git LFS — chosen
+  automatically or forced by the user, always with a visible reason.
+- Streaming everywhere: parts are read from a `RandomAccessSource` and written straight to the
+  socket. No full-file buffers, no temporary copies of the original file.
+- Part-level parallelism (1–4 concurrent parts), exponential backoff with jitter, `Retry-After`
+  and `X-RateLimit-*` aware throttling.
+- Bandwidth cap (KB/s) applied to both uploads and downloads.
+- Pause/cancel abort the socket within one 64 KiB buffer instead of waiting for the current part.
+- Verification after upload: GitHub's own asset digest when available, plus size checks and the
+  manifest cross-check; repository uploads compare the committed blob SHA.
+- Queue with pause / resume / cancel / retry / delete, persisted in Room so a process death or a
+  reboot does not lose the plan.
+
+**File handling**
+
+- ZIP, 7Z, RAR, TAR, APK, XAPK, APKS, AAB, ISO and arbitrary binaries, uploaded as-is.
+- Original files are never deleted, re-compressed or rewritten; only read.
+- Storage Access Framework picker, multi-select and whole-folder selection, `DocumentFile`
+  traversal, and streaming reads via `ContentResolver`.
+- Optional Shizuku integration for paths the SAF picker cannot reach; every command requires an
+  explicit Shizuku grant, nothing runs silently.
+
+**Restore**
+
+- Lists releases and their assets, downloads the manifest, verifies every part, reassembles and
+  writes the result to a destination you pick — the destination is only written after the final
+  SHA-256 matches.
+
+**Interface**
+
+- Compose UI with a "liquid glass" surface language, light/dark themes, RTL-aware layout.
+- English, Arabic and Russian, with `localeConfig` so per-app language selection works on
+  Android 13+.
+- Live speed chart, per-file and per-part progress, transferred/remaining bytes, ETA, queue view,
+  repository/release browser, log screen with error history.
+
+## Upload strategies and GitHub limits
+
+| Strategy | When it is used | GitHub limit | Notes |
+| --- | --- | --- | --- |
+| `REPO_COMMIT` | Small/medium files, or LFS disabled | 100 MiB per file (Git Data API) | Creates blob → tree → commit → ref update; verified by blob SHA |
+| `RELEASE_ASSET` | Files that do not fit a repo, or an explicit release tag | 2 GiB per asset | Single asset, no chunking |
+| `CHUNKED_RELEASE` | Files above the safe asset size, or a manual part size | 2 GiB per asset, parts kept at ≤ 1.94 GiB | Parts + `*.ultragit-manifest.json` |
+| `LFS` | User prefers LFS and the object fits | 2 GB per object (github.com) | Uploads the object, then commits the pointer file |
+
+The selector is in `core/StrategySelector.kt`. Each decision carries a `StrategyReason`
+(`FITS_REPO_LIMIT`, `EXCEEDS_REPO_LIMIT`, `EXCEEDS_LFS_LIMIT`, `RELEASE_REQUESTED`, `USER_CHOSEN`, …)
+which the UI renders as an explanation, so the choice is never a black box. Manual part sizes are
+clamped to `8 MiB … (2 GiB − 64 MiB)`.
+
+## Chunking, manifest and restore
+
+A 12 GiB file split with 1 GiB parts produces:
+
+```
+archive.zip.part001   archive.zip.part002   ...   archive.zip.part012
+archive.zip.ultragit-manifest.json
+```
+
+The manifest is self-describing and deliberately boring:
+
+```json
+{
+  "format_version": 1,
+  "tool": "ultra-git-uploader",
+  "toolVersion": "1.0.0",
+  "original_name": "archive.zip",
+  "size": 12884901888,
+  "sha256": "0f1c…",
+  "part_size": 1073741824,
+  "part_count": 12,
+  "parts": [
+    { "index": 0, "name": "archive.zip.part001", "size": 1073741824, "sha256": "9a3b…" },
+    { "index": 11, "name": "archive.zip.part012", "size": 536870912,  "sha256": "77cd…" }
+  ],
+  "created_at": 1765000000000,
+  "repository": "owner/repo",
+  "tag": "ultragit-20261212-120000"
+}
+```
+
+Restore inside the app downloads each asset (resuming with HTTP `Range` when the server honours it),
+checks the part digest, concatenates into a temporary file, verifies the whole-file SHA-256 and only
+then copies the bytes into the user-selected destination. You can also do it by hand:
+
+```bash
+sha256sum -c <<'EOF'
+9a3b…  archive.zip.part001
+77cd…  archive.zip.part012
+EOF
+cat archive.zip.part0* > archive.zip
+sha256sum archive.zip   # must equal the manifest's top-level sha256
+```
+
+## Resume semantics
+
+GitHub's release-asset endpoint accepts one request per asset and **does not support resumable
+single-request uploads**. UltraGit therefore resumes at part granularity and is explicit about it:
+
+- A finished part is recorded as `VERIFIED` with its asset id and never re-sent.
+- On restart, existing assets are matched by name, size and digest; a match is adopted instead of
+  re-uploaded, so an interrupted 50 GB job continues from the first unfinished part.
+- A part that dies mid-transfer is restarted from byte 0 of that part — never silently stitched,
+  because a partially written asset cannot be trusted.
+- Downloads do use `Range` and fall back to a full re-download when the server ignores it.
+- Tasks interrupted by a process kill are re-queued at startup (`recoverInterrupted`), and
+  WorkManager keeps the queue alive outside the UI.
+
+## Architecture
+
+```
+app/src/main/java/dev/ultragit/uploader/
+├── MainActivity.kt              Compose host + navigation
+├── UltraGitApp.kt               Manual DI container (DB, vault, HTTP, engine)
+├── core/                        Pure Kotlin, JVM-testable
+│   ├── ChunkPlanner.kt          Part sizing, naming, offsets
+│   ├── FileHasher.kt            Streaming SHA-256 / git blob SHA-1
+│   ├── Manifest.kt              Manifest model + Reassembler
+│   ├── Retry.kt                 Backoff, jitter, Retry-After, ThrottleException
+│   ├── SpeedLimiter.kt          Token-bucket throttle shared by all transfers
+│   └── StrategySelector.kt      Strategy + reason selection
+├── net/                         OkHttp + kotlinx.serialization, no Android APIs
+│   ├── GitHubApi.kt             REST: repos, releases, assets, blobs, trees, LFS
+│   ├── RequestBodies.kt         Streaming octet-stream and streaming base64 JSON
+│   └── GitHubModels.kt          Wire models
+├── data/                        Room entities/DAOs, DataStore settings, encrypted vault
+├── upload/                      UploadEngine, WorkManager worker, notifications, restore
+└── ui/                          ViewModel, screens, glass components, texts
+```
+
+The engine is the only writer of task state; the UI observes Room/StateFlow. `core` and `net` have
+no Android dependencies, which is why they can be exercised by plain JVM tests — including the live
+GitHub test.
+
+## User interface
+
+Six destinations: **Dashboard** (totals, live speed, success/failure counts), **Uploads** (queue and
+part detail), **Files** (picker + strategy preview), **Repositories** (repos, branches, releases,
+assets, restore), **Log** (levelled, filterable history) and **Settings** (theme, language, part
+size, parallelism, speed cap, retries, verification, LFS preference, Wi-Fi only, OAuth client id,
+Shizuku status, rate limit).
+
+Theme follows Material 3 with custom translucent surfaces; both light and dark are supported and the
+layout mirrors correctly under RTL.
+
+## Security and privacy
+
+- Tokens live in `EncryptedSharedPreferences` backed by the Android Keystore (AES-256-GCM), and are
+  never written to logs, the database or crash messages.
+- The app talks **only** to `api.github.com` / `uploads.github.com` (or the GitHub Enterprise host
+  you configure). There is no proxy, analytics or telemetry endpoint.
+- Files are opened read-only; the original is never modified or deleted. Chunk files created during
+  planning are deleted after success only if you enable that option.
+- Downloads of private-repo assets use the authenticated asset API; the token is not attached to
+  presigned CDN URLs.
+- Destructive actions (delete task, delete release asset) require confirmation.
+- Shizuku commands run only after the user grants the Shizuku permission; no root shell is used.
+
+## Performance notes
+
+- Constant memory: 64 KiB transfer buffers, streaming base64 for blob uploads, no `readBytes()` on
+  user files anywhere in the upload path.
+- Hashing is single-pass (SHA-256 + git SHA-1 in one read) and reports progress.
+- The throttle is a shared token bucket, so the cap applies to the sum of parallel parts.
+- Progress is emitted at most every 250 ms, persisted at most once per second and pushed to the
+  notification at most every 1.5 s, so a long transfer does not hammer the database or the UI.
+- WorkManager constraints (`NetworkType.CONNECTED`, optional unmetered-only) avoid waking the radio
+  for nothing.
+
+## Build and install
+
+Requirements:
+
+- JDK 17
+- Android SDK with platform 35 and build-tools 34+
+- Gradle 8.11.1 (the wrapper is included; `./gradlew` downloads it)
+
+```bash
+git clone https://github.com/<you>/ultragit-uploader.git
+cd ultragit-uploader
+
+export JAVA_HOME=/path/to/jdk-17
+export ANDROID_HOME=/path/to/android-sdk
+echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+./gradlew :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Release build (needs a keystore, see below):
+
+```bash
+./gradlew :app:assembleRelease
+```
+
+The debug build uses `applicationIdSuffix .debug`, so it can live next to the release build.
+
+## Signing and `dist/` artifacts
+
+```bash
+bash scripts/generate-keystore.sh     # creates signing/ultragit-release.jks + keystore.properties
+bash scripts/build-dist.sh            # tests, builds release+debug, verifies signatures, fills dist/
+```
+
+`scripts/build-dist.sh` produces:
+
+```
+dist/UltraGit-Uploader-1.0.0-release.apk   signed, installable
+dist/UltraGit-Uploader-1.0.0-debug.apk     debug-signed
+dist/SHA256SUMS                            checksums
+```
+
+The keystore and its password are git-ignored. Back them up — losing them means you cannot ship
+updates for an already-installed app. For CI, provide `ULTRAGIT_STORE_PASSWORD` /
+`ULTRAGIT_KEY_PASSWORD` and a base64-decoded keystore at `signing/ultragit-release.jks`.
+
+Optional: pass `-Pultragit.oauthClientId=Iv1.…` (or `ULTRAGIT_OAUTH_CLIENT_ID`) to bake in a GitHub
+OAuth App client id for the device-flow login. Without it, the app uses a Personal Access Token —
+paste it in Settings; it is encrypted at rest.
+
+## Tests
+
+```bash
+./gradlew :app:testDebugUnitTest          # 37 JVM tests
+```
+
+The live test is opt-in and creates (then deletes) a temporary release in a repository you control:
+
+```bash
+ULTRAGIT_LIVE_TESTS=1 \
+GITHUB_TOKEN=ghp_… \
+ULTRAGIT_TEST_REPO=owner/repo \
+./gradlew :app:testDebugUnitTest --tests '*GitHubLiveTest*'
+```
+
+It uploads a 12 MiB random payload as two assets (8 MiB + 4 MiB) plus a manifest, re-reads the
+digests GitHub reports, downloads both parts through the API, reassembles them and asserts the
+original SHA-256 and a byte-for-byte match. It works on private repositories, which is where the
+authenticated download path matters.
+
+Manual large-file check (recommended before shipping a build):
+
+```bash
+adb push big.iso /sdcard/Download/big.iso
+# upload through the app, then verify the release manifest:
+sha256sum big.iso   # must equal the manifest's top-level sha256
+```
+
+## Known limits and non-goals
+
+- GitHub itself is the limit: 100 MiB per file in a normal repository, 2 GiB per release asset,
+  2 GB per LFS object on github.com. UltraGit respects these instead of inventing smaller ones.
+- No server-side resumable upload exists for release assets; resume is part-level (see above).
+- GitHub Enterprise Server limits and LFS quota differ per installation — configure the API host in
+  Settings if you use GHES.
+- The app does not unpack archives, rewrite them, or delete the original.
+- R8/minification is disabled in the release build for now (keeps serialization and Room reflection
+  safe); enabling it is tracked in the roadmap.
+
+## Roadmap
+
+- Instrumented UI tests (Compose) and a device farm run.
+- Optional R8 configuration with serialization keep rules.
+- Background restore with WorkManager (currently restore runs while the app is in the foreground).
+- Repository file browser actions (rename/delete) using the Git Data API.
+- Resumable single-asset upload if GitHub ever exposes one.
+
+## العربية
+
+**UltraGit Uploader** تطبيق أندرويد مفتوح المصدر لرفع الملفات الكبيرة إلى GitHub من الهاتف دون فك
+ضغطها أو تعديلها.
+
+- رفع ZIP و7Z وRAR وTAR وAPK وXAPK وAPKS وAAB وISO والملفات الثنائية كما هي.
+- تقسيم تلقائي أو يدوي إلى أجزاء، مع ملف `manifest` يحوي ترتيب الأجزاء وأحجامها وبصمات SHA-256،
+  وإمكانية إعادة تجميع الملف الأصلي بايتًا ببايت داخل التطبيق.
+- أربع طرق رفع: مستودع Git، أصول الإصدارات (Releases)، التقسيم إلى أجزاء، وGit LFS — مع عرض سبب
+  الاختيار وإمكانية تغييره.
+- استكمال حقيقي على مستوى الأجزاء بعد انقطاع الشبكة، وإعادة المحاولة التلقائية، وطوابير، وإيقاف
+  واستئناف، وتحديد سرعة الرفع، وتحقق SHA-256 قبل وبعد الرفع.
+- واجهة عربية كاملة (RTL) مع الإنجليزية والروسية، ووضع فاتح/داكن، وسجل أخطاء ولوحة إحصاءات.
+- الأمان: تخزين الرمز مشفّرًا عبر Android Keystore، عدم كتابة الرموز في السجلات، وعدم إرسال
+  الملفات إلى أي خادم وسيط.
+- APK موقّع جاهز في `dist/`، مع سكربتات بناء وتوقيع وتوثيق كامل.
+
+## License
+
+[MIT](LICENSE) © 2026 UltraGit Uploader contributors.

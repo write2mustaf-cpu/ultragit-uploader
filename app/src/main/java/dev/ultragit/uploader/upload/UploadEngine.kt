@@ -1,0 +1,899 @@
+package dev.ultragit.uploader.upload
+
+import android.content.Context
+import android.net.Uri
+import dev.ultragit.uploader.R
+import dev.ultragit.uploader.core.ChunkPlanner
+import dev.ultragit.uploader.core.Destination
+import dev.ultragit.uploader.core.FileHasher
+import dev.ultragit.uploader.core.Formatting
+import dev.ultragit.uploader.core.GitHubLimits
+import dev.ultragit.uploader.core.Hashing
+import dev.ultragit.uploader.core.PartSpec
+import dev.ultragit.uploader.core.PartStatus
+import dev.ultragit.uploader.core.RandomAccessSource
+import dev.ultragit.uploader.core.RetryPolicy
+import dev.ultragit.uploader.core.RetryExhaustedException
+import dev.ultragit.uploader.core.SourceFile
+import dev.ultragit.uploader.core.SpeedLimiter
+import dev.ultragit.uploader.core.SpeedMeter
+import dev.ultragit.uploader.core.StrategyReason
+import dev.ultragit.uploader.core.StrategySelector
+import dev.ultragit.uploader.core.TaskStatus
+import dev.ultragit.uploader.core.ThrottleException
+import dev.ultragit.uploader.core.UploadManifest
+import dev.ultragit.uploader.core.UploadStrategy
+import dev.ultragit.uploader.core.retrying
+import dev.ultragit.uploader.data.AppSettings
+import dev.ultragit.uploader.data.SettingsStore
+import dev.ultragit.uploader.data.SourceResolver
+import dev.ultragit.uploader.data.TrackedSource
+import dev.ultragit.uploader.data.db.PartEntity
+import dev.ultragit.uploader.data.db.UploadDao
+import dev.ultragit.uploader.data.db.UploadTaskEntity
+import dev.ultragit.uploader.net.GhAsset
+import dev.ultragit.uploader.net.GhRelease
+import dev.ultragit.uploader.net.GhTreeEntry
+import dev.ultragit.uploader.net.GitHubApi
+import dev.ultragit.uploader.net.GitHubException
+import dev.ultragit.uploader.util.AppLogger
+import dev.ultragit.uploader.util.NetworkMonitor
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Collections
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+
+data class TaskProgress(
+    val taskId: String,
+    val phase: String,
+    val uploadedBytes: Long,
+    val totalBytes: Long,
+    val completedParts: Int,
+    val totalParts: Int,
+    val currentPart: Int,
+    val currentPartBytes: Long,
+    val currentPartSize: Long,
+    val speedBps: Double,
+    val message: String? = null
+)
+
+enum class StopKind { PAUSE, CANCEL }
+
+/**
+ * The upload engine. It owns the queue, the per-part state machine, retries, resumption and
+ * verification. Parts are streamed straight from the source into the socket, so a 50 GB file never
+ * needs 50 GB of free space or RAM.
+ */
+class UploadEngine(
+    private val context: Context,
+    private val dao: UploadDao,
+    private val settings: SettingsStore,
+    private val sourceResolver: SourceResolver,
+    private val apiFactory: () -> GitHubApi,
+    private val logger: AppLogger,
+    private val notifier: UploadNotifier,
+    private val limiter: SpeedLimiter,
+    private val versionName: String
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val jobs = ConcurrentHashMap<String, kotlinx.coroutines.Job>()
+    private val stopKinds = ConcurrentHashMap<String, StopKind>()
+    private val meters = ConcurrentHashMap<String, SpeedMeter>()
+    private val liveParts = ConcurrentHashMap<String, Long>()
+    private val lastEmit = ConcurrentHashMap<String, Long>()
+    private val lastDbWrite = ConcurrentHashMap<String, Long>()
+    private val lastNotif = ConcurrentHashMap<String, Long>()
+
+    private val _progress = MutableStateFlow<Map<String, TaskProgress>>(emptyMap())
+    val progress: StateFlow<Map<String, TaskProgress>> = _progress.asStateFlow()
+
+    private val _running = MutableStateFlow(false)
+    val running: StateFlow<Boolean> = _running.asStateFlow()
+
+    @Volatile
+    private var loop: kotlinx.coroutines.Job? = null
+
+    private fun now() = System.currentTimeMillis()
+
+    // ------------------------------------------------------------------ queue control
+
+    suspend fun enqueue(
+        files: List<SourceFile>,
+        destination: Destination,
+        requested: UploadStrategy,
+        manualPartSize: Long?,
+        commitMessage: String?
+    ): Int {
+        val cfg = settings.current
+        var created = 0
+        for (file in files) {
+            if (file.size <= 0L) {
+                logger.warn("enqueue", "Skipping ${file.displayName}: size unknown")
+                continue
+            }
+            val plan = StrategySelector.select(
+                size = file.size,
+                requested = requested,
+                preferLfs = cfg.preferLfs,
+                releaseRequested = !destination.releaseTag.isNullOrBlank(),
+                manualPartSize = manualPartSize
+            )
+            val named = StrategySelector.withNames(plan, file.displayName)
+            val id = UUID.randomUUID().toString()
+            val tag = destination.releaseTag?.takeIf { it.isNotBlank() }
+                ?: if (plan.strategy.isReleaseFamily) defaultTag() else null
+            val task = UploadTaskEntity(
+                id = id,
+                createdAt = now(),
+                updatedAt = now(),
+                fileName = file.displayName,
+                sourceUri = file.uri,
+                fileSize = file.size,
+                mimeType = file.mimeType,
+                strategy = plan.strategy.name,
+                strategyReason = plan.reason.name,
+                owner = destination.owner,
+                repo = destination.repo,
+                branch = destination.branch,
+                releaseTag = tag,
+                remotePath = destination.path.ifBlank { file.displayName },
+                partSize = plan.chunkSize,
+                totalParts = named.parts.size,
+                status = TaskStatus.QUEUED.name,
+                commitMessage = commitMessage
+            )
+            dao.upsert(task)
+            dao.upsertParts(
+                named.parts.map { spec ->
+                    PartEntity(
+                        taskId = id,
+                        idx = spec.index,
+                        name = spec.name,
+                        offset = spec.offset,
+                        size = spec.size,
+                        sha256 = null,
+                        status = PartStatus.PENDING.name
+                    )
+                }
+            )
+            created++
+            logger.info(
+                "enqueue",
+                "Queued ${file.displayName} (${Formatting.bytes(file.size)}) → ${destination.fullName} via ${plan.strategy}"
+            )
+        }
+        if (created > 0) {
+            kick()
+            UploadWorker.schedule(context)
+        }
+        return created
+    }
+
+    fun kick() {
+        if (loop?.isActive == true) return
+        synchronized(this) {
+            if (loop?.isActive == true) return
+            loop = scope.launch { drain() }
+        }
+    }
+
+    suspend fun awaitIdle() {
+        kick()
+        while (true) {
+            val active = jobs.values.count { it.isActive }
+            val queued = dao.nextQueued()
+            if (active == 0 && queued == null) break
+            delay(400)
+        }
+    }
+
+    fun pause(taskId: String) {
+        scope.launch {
+            val job = jobs[taskId]
+            if (job != null && job.isActive) {
+                stopKinds[taskId] = StopKind.PAUSE
+                job.cancel()
+            } else {
+                val task = dao.task(taskId) ?: return@launch
+                if (task.status == TaskStatus.QUEUED.name) {
+                    dao.update(task.copy(status = TaskStatus.PAUSED.name, updatedAt = now()))
+                }
+            }
+        }
+    }
+
+    fun cancel(taskId: String) {
+        scope.launch {
+            val job = jobs[taskId]
+            if (job != null && job.isActive) {
+                stopKinds[taskId] = StopKind.CANCEL
+                job.cancel()
+            } else {
+                val task = dao.task(taskId) ?: return@launch
+                if (!task.status.let { it == TaskStatus.COMPLETED.name }) {
+                    dao.update(task.copy(status = TaskStatus.CANCELED.name, speedBps = 0, updatedAt = now()))
+                }
+            }
+        }
+    }
+
+    fun resume(taskId: String) {
+        scope.launch {
+            val task = dao.task(taskId) ?: return@launch
+            if (task.status == TaskStatus.PAUSED.name || task.status == TaskStatus.FAILED.name ||
+                task.status == TaskStatus.CANCELED.name
+            ) {
+                dao.update(task.copy(status = TaskStatus.QUEUED.name, error = null, speedBps = 0, updatedAt = now()))
+                kick()
+                UploadWorker.schedule(context)
+            }
+        }
+    }
+
+    suspend fun remove(taskId: String) {
+        jobs[taskId]?.cancel()
+        dao.deleteParts(taskId)
+        dao.deleteTask(taskId)
+        _progress.update { it - taskId }
+    }
+
+    /** Re-queues tasks that were mid-flight when the process died. */
+    suspend fun recoverInterrupted() {
+        val interrupted = dao.interrupted()
+        for (task in interrupted) {
+            dao.update(task.copy(status = TaskStatus.QUEUED.name, speedBps = 0, updatedAt = now()))
+            logger.info("recover", "Re-queued ${task.fileName} after interruption")
+        }
+        if (interrupted.isNotEmpty()) {
+            kick()
+            UploadWorker.schedule(context)
+        }
+    }
+
+    // ------------------------------------------------------------------ loop
+
+    private suspend fun drain() {
+        _running.value = true
+        try {
+            while (true) {
+                val next = dao.nextQueued() ?: break
+                val cfg = settings.current
+                if (cfg.wifiOnly && !NetworkMonitor.isUnmetered(context)) {
+                    dao.update(
+                        next.copy(
+                            status = TaskStatus.PAUSED.name,
+                            error = ERROR_WAITING_NETWORK,
+                            updatedAt = now()
+                        )
+                    )
+                    logger.warn("queue", "Paused ${next.fileName}: waiting for an unmetered network")
+                    break
+                }
+                runOne(next.id)
+            }
+        } catch (c: CancellationException) {
+            // The queue loop itself was cancelled; individual tasks keep their own state.
+        } catch (t: Throwable) {
+            logger.error("queue", "Queue loop failed", t)
+        } finally {
+            _running.value = false
+            if (jobs.isEmpty()) notifier.clearProgress()
+        }
+    }
+
+    private suspend fun runOne(taskId: String) {
+        val job = scope.launch { executeTask(taskId) }
+        jobs[taskId] = job
+        job.join()
+        jobs.remove(taskId)
+    }
+
+    // ------------------------------------------------------------------ task execution
+
+    private suspend fun executeTask(taskId: String) {
+        var task = dao.task(taskId) ?: return
+        val cfg = settings.current
+        limiter.limitBytesPerSecond = cfg.speedLimitBytesPerSecond
+        meters[taskId] = SpeedMeter()
+        var source: RandomAccessSource? = null
+
+        try {
+            task = task.copy(status = TaskStatus.PREPARING.name, error = null, updatedAt = now())
+            dao.update(task)
+            report(task, TaskStatus.PREPARING.name, 0, 0, 0, 0, 0, force = true)
+
+            val opened = sourceResolver.openSource(Uri.parse(task.sourceUri), task.fileSize) { copied, total ->
+                report(task, TaskStatus.PREPARING.name, 0, 0, 0, copied, total)
+            }
+            source = opened
+            if (opened is TrackedSource) opened.deleteOnClose = cfg.deleteChunks
+
+            if (opened.size != task.fileSize && opened.size > 0) {
+                task = replan(task, opened.size, cfg)
+            }
+
+            if (task.fileSha256 == null) {
+                task = task.copy(status = TaskStatus.HASHING.name, updatedAt = now())
+                dao.update(task)
+                val specs = dao.parts(taskId).map { PartSpec(it.idx, it.name, it.offset, it.size, it.sha256) }
+                val hash = FileHasher.hashParts(opened, specs) { hashed, total ->
+                    report(task, TaskStatus.HASHING.name, 0, hashed, 0, hashed, total)
+                }
+                val stored = dao.parts(taskId)
+                dao.upsertParts(
+                    stored.mapIndexed { index, part ->
+                        part.copy(sha256 = hash.parts.getOrNull(index)?.sha256 ?: part.sha256)
+                    }
+                )
+                val manifest = UploadManifest.build(
+                    originalName = task.fileName,
+                    hash = hash,
+                    strategy = strategyOf(task),
+                    destination = Destination(task.owner, task.repo, task.branch, task.releaseTag, task.remotePath),
+                    toolVersion = versionName
+                )
+                task = task.copy(
+                    fileSha256 = hash.fileSha256,
+                    gitBlobSha1 = hash.gitBlobSha1,
+                    manifestJson = UploadManifest.encode(manifest),
+                    updatedAt = now()
+                )
+                dao.update(task)
+                logger.info("hash", "${task.fileName}: ${hash.fileSha256}")
+            }
+
+            task = task.copy(status = TaskStatus.UPLOADING.name, updatedAt = now())
+            dao.update(task)
+            report(task, TaskStatus.UPLOADING.name, task.completedParts, 0, 0, 0, 0, force = true)
+
+            val api = apiFactory()
+            when (strategyOf(task)) {
+                UploadStrategy.RELEASE_ASSET, UploadStrategy.CHUNKED_RELEASE -> uploadRelease(task, api, opened, cfg)
+                UploadStrategy.REPO_COMMIT -> uploadRepo(task, api, opened, cfg)
+                UploadStrategy.LFS -> uploadLfs(task, api, opened, cfg)
+                UploadStrategy.AUTO -> throw IllegalStateException("AUTO strategy reached the engine")
+            }
+
+            if (cfg.verifyAfterUpload) {
+                var latest = dao.task(taskId) ?: task
+                latest = latest.copy(status = TaskStatus.VERIFYING.name, updatedAt = now())
+                dao.update(latest)
+                report(latest, TaskStatus.VERIFYING.name, latest.totalParts, latest.fileSize, latest.totalParts, 0, 0, force = true)
+                verify(latest, api)
+            }
+
+            complete(taskId)
+        } catch (c: CancellationException) {
+            val kind = stopKinds.remove(taskId)
+            withContext(NonCancellable) {
+                val latest = dao.task(taskId)
+                if (latest != null && latest.status != TaskStatus.COMPLETED.name && latest.status != TaskStatus.FAILED.name) {
+                    if (kind == StopKind.CANCEL) {
+                        dao.update(latest.copy(status = TaskStatus.CANCELED.name, speedBps = 0, updatedAt = now()))
+                        logger.info("upload", "Canceled ${latest.fileName}")
+                    } else {
+                        dao.update(latest.copy(status = TaskStatus.PAUSED.name, speedBps = 0, updatedAt = now(), error = null))
+                        logger.info("upload", "Paused ${latest.fileName}")
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            fail(taskId, t)
+        } finally {
+            runCatching { source?.close() }
+            _progress.update { it - taskId }
+            meters.remove(taskId)
+            lastEmit.remove(taskId)
+            lastDbWrite.remove(taskId)
+            lastNotif.remove(taskId)
+            liveParts.keys.removeAll { it.startsWith("$taskId:") }
+        }
+    }
+
+    private suspend fun replan(task: UploadTaskEntity, size: Long, cfg: AppSettings): UploadTaskEntity {
+        val plan = StrategySelector.select(
+            size = size,
+            requested = strategyOf(task),
+            preferLfs = cfg.preferLfs,
+            releaseRequested = !task.releaseTag.isNullOrBlank(),
+            manualPartSize = task.partSize.takeIf { it > 0 && it < GitHubLimits.SAFE_PART_LIMIT }
+        )
+        val named = StrategySelector.withNames(plan, task.fileName)
+        dao.deleteParts(task.id)
+        dao.upsertParts(
+            named.parts.map {
+                PartEntity(
+                    taskId = task.id,
+                    idx = it.index,
+                    name = it.name,
+                    offset = it.offset,
+                    size = it.size,
+                    sha256 = null,
+                    status = PartStatus.PENDING.name
+                )
+            }
+        )
+        val updated = task.copy(
+            fileSize = size,
+            partSize = plan.chunkSize,
+            totalParts = named.parts.size,
+            strategy = plan.strategy.name,
+            strategyReason = plan.reason.name,
+            completedParts = 0,
+            uploadedBytes = 0,
+            fileSha256 = null,
+            gitBlobSha1 = null,
+            updatedAt = now()
+        )
+        dao.update(updated)
+        logger.warn("plan", "${task.fileName} size changed to ${Formatting.bytes(size)}; re-planned into ${named.parts.size} part(s)")
+        return updated
+    }
+
+    private suspend fun fail(taskId: String, t: Throwable) {
+        withContext(NonCancellable) {
+            val latest = dao.task(taskId) ?: return@withContext
+            val message = when (t) {
+                is ThrottleException -> "RATE_LIMIT:${t.waitSeconds}"
+                is GitHubException -> "HTTP ${t.status}: ${t.message}"
+                is RetryExhaustedException -> t.message ?: "Retries exhausted"
+                is IOException -> t.message ?: "Network error"
+                else -> t.message ?: t::class.java.simpleName
+            }
+            dao.update(latest.copy(status = TaskStatus.FAILED.name, error = message, speedBps = 0, updatedAt = now()))
+            logger.error("upload", "Failed ${latest.fileName}: $message", t)
+            notifier.failed(latest.fileName, message)
+            report(
+                latest.copy(status = TaskStatus.FAILED.name), TaskStatus.FAILED.name,
+                latest.completedParts, latest.uploadedBytes, 0, 0, 0, message = message, force = true
+            )
+        }
+    }
+
+    private suspend fun complete(taskId: String) {
+        val latest = dao.task(taskId) ?: return
+        val done = latest.copy(
+            status = TaskStatus.COMPLETED.name,
+            uploadedBytes = latest.fileSize,
+            completedParts = latest.totalParts,
+            speedBps = 0,
+            error = null,
+            updatedAt = now()
+        )
+        dao.update(done)
+        logger.info("upload", "Completed ${latest.fileName} → ${latest.owner}/${latest.repo}")
+        notifier.completed(latest.fileName)
+        report(done, TaskStatus.COMPLETED.name, done.totalParts, done.fileSize, done.totalParts, done.fileSize, done.fileSize, force = true)
+        val prepared = File(context.cacheDir, "prepared")
+        prepared.listFiles()?.forEach { if (it.lastModified() < now() - DAY_MILLIS) it.delete() }
+    }
+
+    // ------------------------------------------------------------------ transports
+
+    private suspend fun uploadRelease(
+        task: UploadTaskEntity,
+        api: GitHubApi,
+        source: RandomAccessSource,
+        cfg: AppSettings
+    ) {
+        val release = ensureRelease(task, api)
+        val current = dao.task(task.id) ?: task
+        val parts = dao.parts(task.id)
+        val existing = api.listAssets(current.owner, current.repo, release.id).associateBy { it.name }
+        uploadParts(current, api, source, cfg, parts, release, existing)
+        if (parts.size > 1) uploadManifest(current, api, release)
+    }
+
+    private suspend fun uploadParts(
+        task: UploadTaskEntity,
+        api: GitHubApi,
+        source: RandomAccessSource,
+        cfg: AppSettings,
+        parts: List<PartEntity>,
+        release: GhRelease,
+        existing: Map<String, GhAsset>
+    ) {
+        val completedBytes = AtomicLong(parts.filter { it.status == PartStatus.VERIFIED.name || it.status == PartStatus.UPLOADED.name }.sumOf { it.size })
+        val completedCount = AtomicInteger(parts.count { it.status == PartStatus.VERIFIED.name || it.status == PartStatus.UPLOADED.name })
+        val errors = Collections.synchronizedList(mutableListOf<Throwable>())
+        val policy = RetryPolicy(maxAttempts = cfg.maxRetries)
+        val semaphore = Semaphore(cfg.parallelParts.coerceIn(1, 4))
+
+        kotlinx.coroutines.coroutineScope {
+            parts.forEach { part ->
+                launch {
+                    semaphore.withPermit {
+                        try {
+                            if (part.status == PartStatus.VERIFIED.name || part.status == PartStatus.UPLOADED.name) {
+                                return@withPermit
+                            }
+                            val assetName = if (parts.size == 1) task.fileName else part.name
+                            val remote = existing[assetName]
+                            if (remote != null && remote.size == part.size && remote.state != "starter") {
+                                val digest = remote.digest?.removePrefix("sha256:")
+                                if (digest == null || part.sha256 == null || digest.equals(part.sha256, true)) {
+                                    dao.markPart(task.id, part.idx, PartStatus.VERIFIED.name, remote.id, part.size)
+                                    completedBytes.addAndGet(part.size)
+                                    completedCount.incrementAndGet()
+                                    report(
+                                        task, TaskStatus.UPLOADING.name, completedCount.get(), completedBytes.get(),
+                                        part.idx + 1, part.size, part.size, force = true
+                                    )
+                                    return@withPermit
+                                }
+                            }
+                            if (remote != null) runCatching { api.deleteAsset(task.owner, task.repo, remote.id) }
+
+                            retrying(policy) { attempt ->
+                                dao.updatePartProgress(task.id, part.idx, 0, attempt - 1)
+                                val asset = api.uploadReleaseAsset(
+                                    owner = task.owner,
+                                    repo = task.repo,
+                                    releaseId = release.id,
+                                    name = assetName,
+                                    length = part.size,
+                                    openStream = { source.openStream(part.offset, part.size) },
+                                    label = part.name.takeIf { parts.size > 1 },
+                                    onProgress = { sent ->
+                                        liveParts["${task.id}:${part.idx}"] = sent
+                                        report(
+                                            task, TaskStatus.UPLOADING.name, completedCount.get(),
+                                            completedBytes.get(), part.idx + 1, sent, part.size
+                                        )
+                                    }
+                                )
+                                val digest = asset.digest?.removePrefix("sha256:")
+                                if (digest != null && part.sha256 != null && !digest.equals(part.sha256, true)) {
+                                    runCatching { api.deleteAsset(task.owner, task.repo, asset.id) }
+                                    throw IOException("Checksum mismatch for $assetName (server $digest, local ${part.sha256})")
+                                }
+                                dao.markPart(task.id, part.idx, PartStatus.VERIFIED.name, asset.id, part.size)
+                                liveParts.remove("${task.id}:${part.idx}")
+                                completedBytes.addAndGet(part.size)
+                                completedCount.incrementAndGet()
+                                report(
+                                    task, TaskStatus.UPLOADING.name, completedCount.get(), completedBytes.get(),
+                                    part.idx + 1, part.size, part.size, force = true
+                                )
+                            }
+                        } catch (c: CancellationException) {
+                            throw c
+                        } catch (t: Throwable) {
+                            errors += t
+                            runCatching {
+                                dao.failPart(task.id, part.idx, PartStatus.FAILED.name, t.message, part.attempts + 1)
+                            }
+                            logger.error("upload", "Part ${part.name} failed: ${t.message}", t)
+                        }
+                    }
+                }
+            }
+        }
+        if (errors.isNotEmpty()) throw errors.first()
+    }
+
+    private suspend fun uploadManifest(task: UploadTaskEntity, api: GitHubApi, release: GhRelease) {
+        val json = task.manifestJson ?: return
+        val bytes = json.toByteArray(Charsets.UTF_8)
+        val name = UploadManifest.manifestAssetName(task.fileName)
+        val digest = "sha256:" + Hashing.sha256(bytes)
+        val existing = api.listAssets(task.owner, task.repo, release.id).firstOrNull { it.name == name }
+        if (existing != null) {
+            if (existing.size == bytes.size.toLong() && (existing.digest == null || existing.digest == digest)) return
+            runCatching { api.deleteAsset(task.owner, task.repo, existing.id) }
+        }
+        val policy = RetryPolicy(maxAttempts = settings.current.maxRetries)
+        retrying(policy) {
+            api.uploadReleaseAsset(
+                owner = task.owner,
+                repo = task.repo,
+                releaseId = release.id,
+                name = name,
+                length = bytes.size.toLong(),
+                openStream = { ByteArrayInputStream(bytes) },
+                label = "UltraGit manifest"
+            )
+        }
+        logger.info("manifest", "Published $name for ${task.fileName}")
+    }
+
+    private suspend fun uploadRepo(
+        task: UploadTaskEntity,
+        api: GitHubApi,
+        source: RandomAccessSource,
+        cfg: AppSettings
+    ) {
+        val parts = dao.parts(task.id)
+        val part = parts.firstOrNull() ?: throw IOException("No part planned")
+        val path = task.remotePath.ifBlank { task.fileName }
+        val branch = task.branch
+        var blobSha = task.gitBlobSha1
+
+        if (blobSha != null && api.blobExists(task.owner, task.repo, blobSha)) {
+            dao.markPart(task.id, part.idx, PartStatus.VERIFIED.name, null, part.size)
+            report(task, TaskStatus.UPLOADING.name, 1, part.size, 1, part.size, part.size, force = true)
+        } else {
+            val policy = RetryPolicy(maxAttempts = cfg.maxRetries)
+            val blob = retrying(policy) {
+                api.createBlob(
+                    owner = task.owner,
+                    repo = task.repo,
+                    length = part.size,
+                    openStream = { source.openStream(part.offset, part.size) },
+                    onProgress = { sent ->
+                        liveParts["${task.id}:${part.idx}"] = sent
+                        report(task, TaskStatus.UPLOADING.name, 0, sent, 1, sent, part.size)
+                    }
+                )
+            }
+            blobSha = blob.sha
+            dao.markPart(task.id, part.idx, PartStatus.VERIFIED.name, null, part.size)
+            report(task, TaskStatus.UPLOADING.name, 1, part.size, 1, part.size, part.size, force = true)
+        }
+        val sha = blobSha ?: throw IOException("GitHub did not return a blob id")
+
+        if (api.getFileSha(task.owner, task.repo, path, branch) == sha) {
+            logger.info("commit", "$path already points at $sha on $branch")
+            return
+        }
+
+        val message = task.commitMessage?.takeIf { it.isNotBlank() }
+            ?: "Upload ${task.fileName} via Ultra Git Uploader"
+        var attempt = 0
+        while (true) {
+            attempt++
+            try {
+                val ref = api.getRef(task.owner, task.repo, branch)
+                    ?: throw IOException("Branch $branch does not exist in ${task.owner}/${task.repo}")
+                val parent = api.getCommit(task.owner, task.repo, ref.target.sha)
+                val tree = api.createTree(
+                    task.owner, task.repo, parent.tree?.sha,
+                    listOf(GhTreeEntry(path = path, mode = "100644", type = "blob", sha = sha))
+                )
+                val commit = api.createCommit(task.owner, task.repo, message, tree.sha, ref.target.sha)
+                api.updateRef(task.owner, task.repo, branch, commit.sha)
+                logger.info("commit", "Committed $path to $branch (${commit.sha.take(8)})")
+                break
+            } catch (e: GitHubException) {
+                if ((e.isConflict || e.isUnprocessable) && attempt < 3) {
+                    delay(1200L * attempt)
+                    continue
+                }
+                throw e
+            }
+        }
+        dao.update((dao.task(task.id) ?: task).copy(gitBlobSha1 = sha))
+    }
+
+    private suspend fun uploadLfs(
+        task: UploadTaskEntity,
+        api: GitHubApi,
+        source: RandomAccessSource,
+        cfg: AppSettings
+    ) {
+        val part = dao.parts(task.id).firstOrNull() ?: throw IOException("No part planned")
+        val oid = task.fileSha256 ?: throw IOException("Missing SHA-256 for LFS object")
+        val batch = api.lfsBatch(task.owner, task.repo, oid, part.size)
+        val obj = batch.objects.firstOrNull() ?: throw IOException("LFS batch returned no object")
+        obj.error?.let { throw IOException("LFS error ${it.code}: ${it.message}") }
+
+        val upload = obj.actions["upload"]
+        if (upload != null) {
+            val policy = RetryPolicy(maxAttempts = cfg.maxRetries)
+            retrying(policy) {
+                api.uploadLfsObject(
+                    href = upload.href,
+                    headers = upload.header,
+                    length = part.size,
+                    openStream = { source.openStream(part.offset, part.size) },
+                    onProgress = { sent ->
+                        liveParts["${task.id}:${part.idx}"] = sent
+                        report(task, TaskStatus.UPLOADING.name, 0, sent, 1, sent, part.size)
+                    }
+                )
+            }
+            logger.info("lfs", "Uploaded LFS object ${oid.take(12)}… (${Formatting.bytes(part.size)})")
+        } else {
+            logger.info("lfs", "LFS object ${oid.take(12)}… already present, skipping upload")
+        }
+        dao.markPart(task.id, part.idx, PartStatus.VERIFIED.name, null, part.size)
+        report(task, TaskStatus.UPLOADING.name, 1, part.size, 1, part.size, part.size, force = true)
+
+        val path = task.remotePath.ifBlank { task.fileName }
+        val pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:$oid\nsize ${part.size}\n"
+        val pointerSha = Hashing.gitBlobSha1(pointer.toByteArray(Charsets.UTF_8))
+        val existingSha = api.getFileSha(task.owner, task.repo, path, task.branch)
+        if (existingSha == pointerSha) {
+            logger.info("lfs", "Pointer $path already up to date")
+            return
+        }
+        val base64 = android.util.Base64.encodeToString(pointer.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP)
+        val message = task.commitMessage?.takeIf { it.isNotBlank() }
+            ?: "Add ${task.fileName} via Git LFS (Ultra Git Uploader)"
+        api.putFile(task.owner, task.repo, path, base64, message, task.branch, existingSha)
+    }
+
+    // ------------------------------------------------------------------ releases & verification
+
+    private suspend fun ensureRelease(task: UploadTaskEntity, api: GitHubApi): GhRelease {
+        task.releaseId?.let { id ->
+            val existing = runCatching { api.listAssets(task.owner, task.repo, id) }.getOrNull()
+            if (existing != null) {
+                return GhRelease(id = id, tagName = task.releaseTag ?: "", assets = existing)
+            }
+        }
+        val tag = task.releaseTag?.takeIf { it.isNotBlank() } ?: defaultTag()
+        api.getReleaseByTag(task.owner, task.repo, tag)?.let { release ->
+            dao.update((dao.task(task.id) ?: task).copy(releaseId = release.id, releaseTag = tag))
+            return release
+        }
+        val release = api.createRelease(
+            owner = task.owner,
+            repo = task.repo,
+            tag = tag,
+            name = "Ultra Git Upload — ${task.fileName}",
+            body = buildString {
+                appendLine("Uploaded with Ultra Git Uploader.")
+                appendLine()
+                appendLine("- File: `${task.fileName}`")
+                appendLine("- Size: ${task.fileSize} bytes")
+                appendLine("- SHA-256: `${task.fileSha256}`")
+                if (task.totalParts > 1) {
+                    appendLine("- Parts: ${task.totalParts}")
+                    appendLine()
+                    appendLine("Download the `${UploadManifest.manifestAssetName(task.fileName)}` manifest to verify and reassemble the parts.")
+                }
+            },
+            target = task.branch
+        )
+        dao.update((dao.task(task.id) ?: task).copy(releaseId = release.id, releaseTag = tag))
+        logger.info("release", "Created release $tag in ${task.owner}/${task.repo}")
+        return release
+    }
+
+    private suspend fun verify(task: UploadTaskEntity, api: GitHubApi) {
+        when (strategyOf(task)) {
+            UploadStrategy.RELEASE_ASSET, UploadStrategy.CHUNKED_RELEASE -> {
+                val release = ensureRelease(task, api)
+                val assets = api.listAssets(task.owner, task.repo, release.id).associateBy { it.name }
+                val parts = dao.parts(task.id)
+                for (part in parts) {
+                    val name = if (parts.size == 1) task.fileName else part.name
+                    val asset = assets[name] ?: throw IOException("Asset $name is missing on GitHub")
+                    if (asset.size != part.size) {
+                        throw IOException("Asset $name has ${asset.size} bytes, expected ${part.size}")
+                    }
+                    val digest = asset.digest?.removePrefix("sha256:")
+                    if (digest != null && part.sha256 != null && !digest.equals(part.sha256, true)) {
+                        throw IOException("Asset $name failed SHA-256 verification")
+                    }
+                }
+                if (parts.size > 1) {
+                    val manifestName = UploadManifest.manifestAssetName(task.fileName)
+                    if (!assets.containsKey(manifestName)) throw IOException("Manifest $manifestName is missing")
+                }
+            }
+            UploadStrategy.REPO_COMMIT -> {
+                val path = task.remotePath.ifBlank { task.fileName }
+                val remote = api.getFileSha(task.owner, task.repo, path, task.branch)
+                if (remote != task.gitBlobSha1) throw IOException("Remote blob $remote does not match ${task.gitBlobSha1}")
+            }
+            UploadStrategy.LFS -> {
+                val oid = task.fileSha256 ?: throw IOException("Missing SHA-256")
+                val size = dao.parts(task.id).firstOrNull()?.size ?: task.fileSize
+                val batch = api.lfsBatch(task.owner, task.repo, oid, size)
+                val obj = batch.objects.firstOrNull()
+                if (obj == null) throw IOException("LFS object $oid not found after upload")
+                if (obj.actions.containsKey("upload")) throw IOException("LFS still requests an upload for $oid")
+                val path = task.remotePath.ifBlank { task.fileName }
+                if (api.getFileSha(task.owner, task.repo, path, task.branch) == null) {
+                    throw IOException("LFS pointer $path is missing")
+                }
+            }
+            UploadStrategy.AUTO -> Unit
+        }
+        dao.update((dao.task(task.id) ?: task).copy(verified = true, updatedAt = now()))
+        logger.info("verify", "Verified ${task.fileName}")
+    }
+
+    // ------------------------------------------------------------------ progress
+
+    private fun report(
+        task: UploadTaskEntity,
+        phase: String,
+        completedParts: Int,
+        uploaded: Long,
+        currentPart: Int,
+        currentBytes: Long,
+        currentSize: Long,
+        message: String? = null,
+        force: Boolean = false
+    ) {
+        val timestamp = now()
+        val last = lastEmit[task.id] ?: 0L
+        if (!force && timestamp - last < 250L) return
+        lastEmit[task.id] = timestamp
+
+        val live = liveParts.entries.filter { it.key.startsWith("${task.id}:") }.sumOf { it.value }
+        val total = task.fileSize.coerceAtLeast(1L)
+        val effective = when (phase) {
+            TaskStatus.HASHING.name -> currentBytes
+            TaskStatus.PREPARING.name -> currentBytes
+            else -> (uploaded + live).coerceIn(0L, total)
+        }
+        val meter = meters.getOrPut(task.id) { SpeedMeter() }
+        meter.update(effective, timestamp)
+        val speed = if (phase == TaskStatus.UPLOADING.name) meter.bytesPerSecond(timestamp) else 0.0
+
+        _progress.update {
+            it + (task.id to TaskProgress(
+                taskId = task.id,
+                phase = phase,
+                uploadedBytes = effective,
+                totalBytes = total,
+                completedParts = completedParts,
+                totalParts = task.totalParts,
+                currentPart = currentPart,
+                currentPartBytes = currentBytes,
+                currentPartSize = currentSize,
+                speedBps = speed,
+                message = message
+            ))
+        }
+
+        if (force || timestamp - (lastDbWrite[task.id] ?: 0L) > 1000L) {
+            lastDbWrite[task.id] = timestamp
+            scope.launch {
+                runCatching { dao.updateProgress(task.id, effective, completedParts, speed.toLong(), timestamp) }
+            }
+        }
+
+        if (force || timestamp - (lastNotif[task.id] ?: 0L) > 1500L) {
+            lastNotif[task.id] = timestamp
+            val percent = Formatting.percent(effective, total)
+            runCatching {
+                notifier.updateProgress(
+                    context.getString(R.string.notif_title, task.fileName),
+                    context.getString(R.string.notif_progress, percent, Formatting.speed(speed)),
+                    percent,
+                    phase == TaskStatus.PREPARING.name
+                )
+            }
+        }
+    }
+
+    private fun strategyOf(task: UploadTaskEntity): UploadStrategy =
+        runCatching { UploadStrategy.valueOf(task.strategy) }.getOrDefault(UploadStrategy.RELEASE_ASSET)
+
+    private fun defaultTag(): String =
+        "ultragit-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+
+    companion object {
+        const val ERROR_WAITING_NETWORK = "WAITING_NETWORK"
+        private const val DAY_MILLIS = 24 * 60 * 60 * 1000L
+
+        fun reasonKey(reason: String): StrategyReason =
+            runCatching { StrategyReason.valueOf(reason) }.getOrDefault(StrategyReason.FITS_REPO_LIMIT)
+    }
+}

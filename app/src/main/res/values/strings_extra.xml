@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Strategy reasons -->
+    <string name="reason_fits_repo_limit">fits the 100 MiB repository file limit, so a normal commit is enough</string>
+    <string name="reason_exceeds_repo_limit">bigger than the 100 MiB repository limit; release assets allow up to 2 GiB per file</string>
+    <string name="reason_exceeds_release_limit">bigger than the 2 GiB release-asset limit, so it is split into verified parts</string>
+    <string name="reason_lfs_preferred">Git LFS is preferred for large files and the object fits the LFS limit</string>
+    <string name="reason_exceeds_lfs_limit">bigger than the 2 GiB LFS object limit, so it is split into verified parts</string>
+    <string name="reason_release_requested">a release tag was provided, so the file becomes a release asset</string>
+    <string name="reason_user_chosen">chosen manually</string>
+
+    <!-- Files / strategy -->
+    <string name="upload_started">%1$d upload(s) queued</string>
+    <string name="part_size_label">%1$d MiB</string>
+    <string name="parts_summary">%1$d part(s) · %2$s each</string>
+    <string name="strategy_label">Strategy</string>
+    <string name="select_destination_first">Select a repository and a branch first</string>
+    <string name="files_selected_count">%1$d file(s)</string>
+    <string name="remove_file">Remove</string>
+    <string name="scanning_folder">Scanning folder…</string>
+    <string name="folder_files_found">%1$d files found</string>
+
+    <!-- Sign in -->
+    <string name="sign_in_title">Sign in to GitHub</string>
+    <string name="sign_in_subtitle">Use a personal access token or the OAuth device flow. Credentials are encrypted with the Android Keystore.</string>
+    <string name="token_help">Classic tokens need the repo scope. Fine-grained tokens need Contents (read/write) and, for releases, Administration (read/write).</string>
+    <string name="use_device_flow">Use device flow instead</string>
+    <string name="use_token">Use a token instead</string>
+    <string name="device_code_instructions">Open github.com/login/device on any device and enter this code:</string>
+    <string name="copy_code">Copy code</string>
+    <string name="open_browser">Open browser</string>
+    <string name="waiting">Waiting…</string>
+    <string name="oauth_scope_note">Requested scope: repo</string>
+
+    <!-- Repos -->
+    <string name="select_repo">Select repository</string>
+    <string name="select_branch">Select branch</string>
+    <string name="no_branches">No branches</string>
+    <string name="search">Search</string>
+    <string name="repo_detail">Repository</string>
+    <string name="name_required">Name is required</string>
+    <string name="tag_required">Tag is required</string>
+    <string name="verify_release">Verify &amp; restore parts</string>
+    <string name="download_failed">Download failed: %1$s</string>
+    <string name="reassembled_ok">Restored %1$s (%2$s)</string>
+    <string name="no_assets">No assets</string>
+    <string name="last_updated">Updated %1$s</string>
+    <string name="loading_repos">Loading repositories…</string>
+    <string name="releases_for">Releases of %1$s</string>
+    <string name="create_release_hint">Tag names must be unique. Leave the title empty to use the tag.</string>
+    <string name="delete_release_short">Delete</string>
+
+    <!-- Settings / misc -->
+    <string name="notifications_denied">Notifications are disabled; progress will only be visible inside the app.</string>
+    <string name="permission_rationale">Allow notifications so upload progress and results stay visible.</string>
+    <string name="rate_limit_remaining">%1$d / %2$d</string>
+    <string name="chunks_note">Parts are streamed straight from the source file. Temporary copies are only created when a provider cannot seek.</string>
+    <string name="waiting_network">Waiting for an unmetered network</string>
+    <string name="details_hash">SHA-256</string>
+    <string name="details_parts">Parts</string>
+    <string name="details_remote">Destination</string>
+    <string name="details_strategy">Strategy</string>
+    <string name="details_verified">Checksum verified</string>
+    <string name="details_error">Last error</string>
+    <string name="share_log">Share log</string>
+    <string name="log_export_subject">Ultra Git Uploader log</string>
+    <string name="app_tagline">Large-file GitHub uploads, engineered for phones.</string>
+    <string name="license_line">Open source · Apache-2.0</string>
+    <string name="shizuku_denied">Shizuku permission was not granted</string>
+    <string name="shizuku_unavailable">Install and start Shizuku to use shell-level access</string>
+    <string name="not_available">Not available</string>
+    <string name="confirm_delete">Delete</string>
+    <string name="active_upload">Active upload</string>
+    <string name="paused_upload">Paused upload</string>
+    <string name="files_queued">%1$d queued</string>
+    <string name="upload_failed_short">Upload failed</string>
+    <string name="refresh_done">Refreshed</string>
+    <string name="select_folder_empty">No files inside that folder</string>
+    <string name="storage_permission_note">Files are accessed through the Storage Access Framework; the app never requests broad storage permissions.</string>
+    <string name="estimated_time">%1$s left</string>
+    <string name="chunk_progress_short">%1$d/%2$d</string>
+    <string name="manifest_missing">This release has no UltraGit manifest, so parts cannot be verified automatically.</string>
+    <string name="restore_target">Save restored file as…</string>
+    <string name="restored">File restored</string>
+    <string name="verify_ok_short">Verified</string>
+    <string name="part_of">Part %1$d</string>
+    <string name="repos_count">%1$d repositories</string>
+</resources>

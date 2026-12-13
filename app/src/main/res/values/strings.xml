@@ -1,0 +1,258 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ultra Git Uploader</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Dashboard</string>
+    <string name="nav_uploads">Uploads</string>
+    <string name="nav_files">Files</string>
+    <string name="nav_repos">Repositories</string>
+    <string name="nav_logs">Log</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Home -->
+    <string name="home_title">Dashboard</string>
+    <string name="home_subtitle">Large-file upload manager for GitHub</string>
+    <string name="connected_as">Connected as %1$s</string>
+    <string name="not_connected">Not connected</string>
+    <string name="connect_github">Connect GitHub</string>
+    <string name="speed_now">Live speed</string>
+    <string name="total_uploaded">Total uploaded</string>
+    <string name="success_fail">Success / failed</string>
+    <string name="active_transfers">Active transfers</string>
+    <string name="no_active">No active transfers</string>
+    <string name="quick_actions">Quick actions</string>
+    <string name="pick_files">Pick files</string>
+    <string name="pick_folder">Pick folder</string>
+    <string name="new_repo">New repository</string>
+    <string name="api_rate_limit">GitHub API rate limit</string>
+    <string name="remaining_quota">%1$d of %2$d remaining</string>
+    <string name="recent_activity">Recent activity</string>
+    <string name="queue_summary">%1$d queued · %2$d running</string>
+
+    <!-- Files -->
+    <string name="files_title">Files</string>
+    <string name="add_files">Add files</string>
+    <string name="add_folder">Add folder</string>
+    <string name="clear_selection">Clear</string>
+    <string name="selected_files">%1$d selected · %2$s</string>
+    <string name="destination">Destination</string>
+    <string name="choose_repo">Choose repository</string>
+    <string name="choose_branch">Branch</string>
+    <string name="release_tag">Release tag (optional)</string>
+    <string name="release_tag_hint">e.g. v1.0.0</string>
+    <string name="upload_strategy">Upload strategy</string>
+    <string name="strategy_auto">Automatic (recommended)</string>
+    <string name="strategy_repo">Repository commit (Git Data API)</string>
+    <string name="strategy_release">GitHub Release asset</string>
+    <string name="strategy_lfs">Git LFS</string>
+    <string name="strategy_chunked">Split into parts + release assets</string>
+    <string name="strategy_reason">Why: %1$s</string>
+    <string name="start_upload">Start upload</string>
+    <string name="hashing">Hashing…</string>
+    <string name="file_hash">SHA-256</string>
+    <string name="computing">computing…</string>
+    <string name="no_files">No files selected</string>
+    <string name="unsupported_uri">This file cannot be read</string>
+    <string name="destination_required">Choose a repository first</string>
+    <string name="lfs_pointer_note">Git LFS stores a small pointer file in the repository; the object goes to LFS storage.</string>
+    <string name="estimated_parts">%1$d parts × %2$s</string>
+    <string name="remote_path">Path in repository</string>
+    <string name="remote_path_hint">folder/file.zip</string>
+    <string name="commit_message">Commit message</string>
+
+    <!-- Upload states -->
+    <string name="uploads_title">Uploads</string>
+    <string name="status_queued">Queued</string>
+    <string name="status_preparing">Preparing</string>
+    <string name="status_hashing">Hashing</string>
+    <string name="status_uploading">Uploading</string>
+    <string name="status_paused">Paused</string>
+    <string name="status_verifying">Verifying</string>
+    <string name="status_completed">Completed</string>
+    <string name="status_failed">Failed</string>
+    <string name="status_canceled">Canceled</string>
+    <string name="part_progress">Part %1$d of %2$d</string>
+    <string name="speed">Speed</string>
+    <string name="eta">ETA</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="cancel">Cancel</string>
+    <string name="retry">Retry</string>
+    <string name="remove">Remove</string>
+    <string name="cancel_confirm">Cancel this upload?</string>
+    <string name="remove_confirm">Remove this task from history?</string>
+    <string name="chunk_grid">Parts</string>
+    <string name="verified">Verified</string>
+    <string name="not_verified">Not verified</string>
+    <string name="attempts">Attempts: %1$d</string>
+    <string name="error_label">Error</string>
+    <string name="empty_uploads">Nothing in the queue</string>
+    <string name="uploaded_of">%1$s of %2$s</string>
+    <string name="show_details">Show details</string>
+    <string name="hide_details">Hide details</string>
+    <string name="resume_unsupported_note">GitHub does not support resuming inside a single part. Ultra Git Uploader resumes at part granularity: finished parts are never re-uploaded.</string>
+
+    <!-- Repositories -->
+    <string name="repos_title">Repositories</string>
+    <string name="search_repos">Search repositories</string>
+    <string name="private_label">Private</string>
+    <string name="public_label">Public</string>
+    <string name="create_repo">Create repository</string>
+    <string name="repo_name">Repository name</string>
+    <string name="description_optional">Description (optional)</string>
+    <string name="private_repo">Private repository</string>
+    <string name="create">Create</string>
+    <string name="branches">Branches</string>
+    <string name="releases">Releases</string>
+    <string name="release_name">Release title</string>
+    <string name="release_notes">Notes</string>
+    <string name="create_release">Create release</string>
+    <string name="assets">Assets</string>
+    <string name="upload_asset">Upload asset</string>
+    <string name="delete_asset">Delete asset</string>
+    <string name="delete_asset_confirm">Delete asset “%1$s” permanently?</string>
+    <string name="delete_release">Delete release</string>
+    <string name="delete_release_confirm">Delete release “%1$s” and its assets?</string>
+    <string name="refresh">Refresh</string>
+    <string name="no_repos">No repositories found</string>
+    <string name="repo_created">Repository created</string>
+    <string name="tag_name">Tag</string>
+    <string name="target_branch">Target branch</string>
+    <string name="download_and_verify">Download &amp; verify</string>
+    <string name="open_in_github">Open on GitHub</string>
+    <string name="select">Select</string>
+    <string name="search_releases">Search releases</string>
+    <string name="no_releases">No releases yet</string>
+    <string name="draft">Draft</string>
+    <string name="prerelease">Pre-release</string>
+    <string name="assets_count">%1$d assets</string>
+
+    <!-- Log -->
+    <string name="logs_title">Activity log</string>
+    <string name="clear_logs">Clear log</string>
+    <string name="clear_logs_confirm">Clear all log entries?</string>
+    <string name="export_logs">Export</string>
+    <string name="empty_logs">No entries yet</string>
+    <string name="log_level_info">INFO</string>
+    <string name="log_level_warn">WARN</string>
+    <string name="log_level_error">ERROR</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="account">Account</string>
+    <string name="sign_out">Sign out</string>
+    <string name="sign_out_confirm">Sign out and erase the stored token?</string>
+    <string name="token_label">Personal access token</string>
+    <string name="token_hint">ghp_… or github_pat_…</string>
+    <string name="sign_in">Sign in</string>
+    <string name="oauth_device_flow">Sign in with GitHub (OAuth device flow)</string>
+    <string name="oauth_client_id">OAuth App client ID</string>
+    <string name="oauth_client_id_help">Create an OAuth App in GitHub → Developer settings, enable Device Flow and paste its client ID. No client secret is shipped or required.</string>
+    <string name="device_code_title">Enter this code on GitHub</string>
+    <string name="device_code_open">Open github.com/login/device</string>
+    <string name="waiting_authorization">Waiting for authorization…</string>
+    <string name="enterprise_url">API base URL</string>
+    <string name="theme">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="language">Language</string>
+    <string name="language_system">System</string>
+    <string name="language_ar">العربية</string>
+    <string name="language_en">English</string>
+    <string name="language_ru">Русский</string>
+    <string name="transfers">Transfers</string>
+    <string name="parallel_uploads">Parallel parts</string>
+    <string name="chunk_size">Part size</string>
+    <string name="chunk_size_auto">Auto (%1$s)</string>
+    <string name="speed_limit">Speed limit</string>
+    <string name="unlimited">Unlimited</string>
+    <string name="retry_count">Max retries per part</string>
+    <string name="verify_after_upload">Verify checksums after upload</string>
+    <string name="delete_chunks">Delete temporary parts after success</string>
+    <string name="keep_original_note">Original files are never modified, recompressed or deleted.</string>
+    <string name="shizuku">Shizuku (optional)</string>
+    <string name="shizuku_status_available">Shizuku is running</string>
+    <string name="shizuku_status_unavailable">Shizuku is not running</string>
+    <string name="shizuku_grant">Grant Shizuku permission</string>
+    <string name="shizuku_granted">Shizuku permission granted</string>
+    <string name="shizuku_help">Shizuku allows shell-level file access without root. It is optional and never required.</string>
+    <string name="about">About</string>
+    <string name="version">Version</string>
+    <string name="limits">Platform limits</string>
+    <string name="limits_text">GitHub: repository file 100 MiB · release asset 2 GiB · LFS object 2 GiB. Anything larger is split automatically into verified parts.</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved</string>
+    <string name="advanced">Advanced</string>
+    <string name="use_lfs">Prefer Git LFS for large files</string>
+    <string name="auto_release">Create release tags automatically</string>
+    <string name="wifi_only">Upload only on unmetered networks</string>
+
+    <!-- Common -->
+    <string name="ok">OK</string>
+    <string name="delete">Delete</string>
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
+    <string name="loading">Loading…</string>
+    <string name="error">Error</string>
+    <string name="unknown">Unknown</string>
+    <string name="none">None</string>
+    <string name="yes">Yes</string>
+    <string name="no">No</string>
+    <string name="apply">Apply</string>
+    <string name="details">Details</string>
+    <string name="done">Done</string>
+    <string name="share">Share</string>
+    <string name="open">Open</string>
+    <string name="all">All</string>
+    <string name="retry_action">Try again</string>
+    <string name="no_data">Nothing here yet</string>
+    <string name="cancel_upload_note">Finished parts stay on GitHub and are reused on resume.</string>
+
+    <!-- Auth -->
+    <string name="auth_required">Connect a GitHub account to continue</string>
+    <string name="auth_invalid">GitHub rejected the credentials (HTTP %1$d)</string>
+    <string name="auth_ok">Connected as %1$s</string>
+    <string name="auth_failed">Sign-in failed: %1$s</string>
+    <string name="token_saved">Token encrypted with the Android Keystore</string>
+    <string name="token_required">Enter a token first</string>
+
+    <!-- Notifications -->
+    <string name="channel_uploads">Uploads</string>
+    <string name="notif_title">Uploading %1$s</string>
+    <string name="notif_progress">%1$d%% · %2$s</string>
+    <string name="notif_done">Upload complete: %1$s</string>
+    <string name="notif_failed">Upload failed: %1$s</string>
+
+    <!-- Verification -->
+    <string name="verify_title">Verify &amp; restore</string>
+    <string name="verify_started">Verifying parts…</string>
+    <string name="verify_ok">All parts match the manifest (SHA-256)</string>
+    <string name="verify_failed">Verification failed: %1$s</string>
+    <string name="reassemble">Reassemble file</string>
+    <string name="reassemble_done">Restored to %1$s</string>
+    <string name="manifest_found">Manifest found: %1$d parts</string>
+    <string name="no_manifest">No UltraGit manifest in this release</string>
+    <string name="download_progress">%1$s / %2$s</string>
+
+    <!-- Stats -->
+    <string name="stats_title">Statistics</string>
+    <string name="files_uploaded">Files uploaded</string>
+    <string name="data_uploaded">Data uploaded</string>
+    <string name="avg_speed">Average speed</string>
+    <string name="parts_remaining">Parts remaining</string>
+
+    <!-- Errors -->
+    <string name="err_network">Network error: %1$s</string>
+    <string name="err_auth">Authentication failed. Sign in again.</string>
+    <string name="err_rate_limit">GitHub rate limit reached. Retrying in %1$d s</string>
+    <string name="err_storage">Not enough storage for temporary parts</string>
+    <string name="err_read">Cannot read the source file</string>
+    <string name="err_unknown">Unexpected error: %1$s</string>
+    <string name="err_no_token">No GitHub token configured</string>
+    <string name="err_repo_exists">A repository with this name already exists</string>
+    <string name="err_asset_exists">An asset with this name already exists</string>
+</resources>

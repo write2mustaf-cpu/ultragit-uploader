@@ -1,0 +1,22 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.log
+
+# Signing material — never commit the keystore or its password
+/signing/*.jks
+/signing/*.keystore
+/signing/keystore.properties
+
+# Build outputs
+/dist/*.apk
+/dist/*.aab
+/dist/*.zip
+/dist/SHA256SUMS

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reason_fits_repo_limit">أصغر من حد 100 ميبي بايت لملفات المستودع، لذا يكفي التزام عادي</string>
+    <string name="reason_exceeds_repo_limit">أكبر من حد 100 ميبي بايت للمستودع؛ أصول الإصدارات تسمح حتى 2 جيبي بايت للملف</string>
+    <string name="reason_exceeds_release_limit">أكبر من حد 2 جيبي بايت لأصل الإصدار، لذا يُقسَّم إلى أجزاء موثّقة</string>
+    <string name="reason_lfs_preferred">Git LFS مفضّل للملفات الكبيرة والكائن ضمن حد LFS</string>
+    <string name="reason_exceeds_lfs_limit">أكبر من حد 2 جيبي بايت لكائن LFS، لذا يُقسَّم إلى أجزاء موثّقة</string>
+    <string name="reason_release_requested">تم تحديد وسم إصدار، لذا يصبح الملف أصلاً في الإصدار</string>
+    <string name="reason_user_chosen">اختيار يدوي</string>
+
+    <string name="upload_started">تمت إضافة %1$d عملية رفع إلى القائمة</string>
+    <string name="part_size_label">%1$d ميبي بايت</string>
+    <string name="parts_summary">%1$d جزء · %2$s لكل جزء</string>
+    <string name="strategy_label">الطريقة</string>
+    <string name="select_destination_first">اختر المستودع والفرع أولاً</string>
+    <string name="files_selected_count">%1$d ملف</string>
+    <string name="remove_file">إزالة</string>
+    <string name="scanning_folder">جارٍ فحص المجلد…</string>
+    <string name="folder_files_found">تم العثور على %1$d ملفاً</string>
+
+    <string name="sign_in_title">تسجيل الدخول إلى GitHub</string>
+    <string name="sign_in_subtitle">استخدم رمز وصول شخصي أو تدفق الجهاز عبر OAuth. تُشفَّر بيانات الاعتماد بمخزن مفاتيح Android.</string>
+    <string name="token_help">الرموز الكلاسيكية تحتاج نطاق repo. الرموز الدقيقة تحتاج Contents (قراءة/كتابة) وAdministration (قراءة/كتابة) للإصدارات.</string>
+    <string name="use_device_flow">استخدام تدفق الجهاز بدلاً من ذلك</string>
+    <string name="use_token">استخدام رمز بدلاً من ذلك</string>
+    <string name="device_code_instructions">افتح github.com/login/device على أي جهاز وأدخل هذا الرمز:</string>
+    <string name="copy_code">نسخ الرمز</string>
+    <string name="open_browser">فتح المتصفح</string>
+    <string name="waiting">بانتظار…</string>
+    <string name="oauth_scope_note">النطاق المطلوب: repo</string>
+
+    <string name="select_repo">اختر مستودعاً</string>
+    <string name="select_branch">اختر فرعاً</string>
+    <string name="no_branches">لا توجد فروع</string>
+    <string name="search">بحث</string>
+    <string name="repo_detail">المستودع</string>
+    <string name="name_required">الاسم مطلوب</string>
+    <string name="tag_required">الوسم مطلوب</string>
+    <string name="verify_release">تحقق من الأجزاء واستعادتها</string>
+    <string name="download_failed">فشل التنزيل: %1$s</string>
+    <string name="reassembled_ok">تمت استعادة %1$s (%2$s)</string>
+    <string name="no_assets">لا توجد أصول</string>
+    <string name="last_updated">آخر تحديث %1$s</string>
+    <string name="loading_repos">جارٍ تحميل المستودعات…</string>
+    <string name="releases_for">إصدارات %1$s</string>
+    <string name="create_release_hint">يجب أن تكون الوسوم فريدة. اترك العنوان فارغاً لاستخدام الوسم.</string>
+    <string name="delete_release_short">حذف</string>
+
+    <string name="notifications_denied">الإشعارات معطّلة؛ سيظهر التقدم داخل التطبيق فقط.</string>
+    <string name="permission_rationale">اسمح بالإشعارات ليبقى تقدم الرفع والنتائج ظاهراً.</string>
+    <string name="rate_limit_remaining">%1$d / %2$d</string>
+    <string name="chunks_note">تُبثّ الأجزاء مباشرة من الملف المصدر. لا تُنشأ نسخ مؤقتة إلا إذا كان المزوّد لا يدعم التحديد المباشر.</string>
+    <string name="waiting_network">بانتظار شبكة غير محدودة</string>
+    <string name="details_hash">SHA-256</string>
+    <string name="details_parts">الأجزاء</string>
+    <string name="details_remote">الوجهة</string>
+    <string name="details_strategy">الطريقة</string>
+    <string name="details_verified">تم التحقق من البصمة</string>
+    <string name="details_error">آخر خطأ</string>
+    <string name="share_log">مشاركة السجل</string>
+    <string name="log_export_subject">سجل Ultra Git Uploader</string>
+    <string name="app_tagline">رفع الملفات الضخمة إلى GitHub، مصمّم للهواتف.</string>
+    <string name="license_line">مفتوح المصدر · Apache-2.0</string>
+    <string name="shizuku_denied">لم تُمنح صلاحية Shizuku</string>
+    <string name="shizuku_unavailable">ثبّت Shizuku وشغّله لاستخدام وصول الصدفة</string>
+    <string name="not_available">غير متاح</string>
+    <string name="confirm_delete">حذف</string>
+    <string name="active_upload">رفع نشط</string>
+    <string name="paused_upload">رفع متوقف</string>
+    <string name="files_queued">%1$d في الانتظار</string>
+    <string name="upload_failed_short">فشل الرفع</string>
+    <string name="refresh_done">تم التحديث</string>
+    <string name="select_folder_empty">لا توجد ملفات في هذا المجلد</string>
+    <string name="storage_permission_note">يُوصَل إلى الملفات عبر إطار عمل الوصول إلى التخزين؛ لا يطلب التطبيق صلاحيات تخزين واسعة.</string>
+    <string name="estimated_time">%1$s متبقٍ</string>
+    <string name="chunk_progress_short">%1$d/%2$d</string>
+    <string name="manifest_missing">لا يوجد مانيفست UltraGit في هذا الإصدار، لذا لا يمكن التحقق من الأجزاء تلقائياً.</string>
+    <string name="restore_target">احفظ الملف المستعاد باسم…</string>
+    <string name="restored">تمت استعادة الملف</string>
+    <string name="verify_ok_short">تم التحقق</string>
+    <string name="part_of">الجزء %1$d</string>
+    <string name="repos_count">%1$d مستودع</string>
+</resources>

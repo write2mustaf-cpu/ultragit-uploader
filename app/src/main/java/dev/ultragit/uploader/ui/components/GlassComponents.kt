@@ -1,0 +1,299 @@
+package dev.ultragit.uploader.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dev.ultragit.uploader.ui.theme.LocalGlass
+import dev.ultragit.uploader.ui.theme.glass
+
+@Composable
+fun GlassCard(
+    modifier: Modifier = Modifier,
+    strong: Boolean = false,
+    elevated: Boolean = true,
+    contentPadding: PaddingValues = PaddingValues(18.dp),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .glass(strong = strong, elevated = elevated)
+            .padding(contentPadding),
+        content = content
+    )
+}
+
+@Composable
+fun SectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.92f)
+        )
+        action?.invoke()
+    }
+}
+
+@Composable
+fun StatTile(
+    label: String,
+    value: String,
+    icon: ImageVector,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    GlassCard(modifier = modifier, contentPadding = PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(tint.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ProgressRing(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    size: Dp = 66.dp,
+    stroke: Dp = 7.dp,
+    color: Color = MaterialTheme.colorScheme.primary,
+    track: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+    content: @Composable BoxScope.() -> Unit = {}
+) {
+    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxWidth().height(size)) {
+            val strokePx = stroke.toPx()
+            val inset = strokePx / 2
+            drawArc(
+                color = track,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = Size(this.size.width - strokePx, this.size.height - strokePx),
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+            drawArc(
+                brush = Brush.sweepGradient(listOf(color, color.copy(alpha = 0.55f), color)),
+                startAngle = -90f,
+                sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = Size(this.size.width - strokePx, this.size.height - strokePx),
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+        }
+        content()
+    }
+}
+
+@Composable
+fun SpeedSparkline(
+    samples: List<Float>,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary
+) {
+    val data = if (samples.size >= 2) samples else listOf(0f, 0f)
+    Canvas(modifier = modifier) {
+        val maxValue = (data.maxOrNull() ?: 1f).coerceAtLeast(1f)
+        val stepX = size.width / (data.size - 1).coerceAtLeast(1)
+        val path = Path()
+        val fill = Path()
+        data.forEachIndexed { index, value ->
+            val x = index * stepX
+            val y = size.height - (value / maxValue) * size.height * 0.86f - size.height * 0.05f
+            if (index == 0) {
+                path.moveTo(x, y)
+                fill.moveTo(x, size.height)
+                fill.lineTo(x, y)
+            } else {
+                path.lineTo(x, y)
+                fill.lineTo(x, y)
+            }
+        }
+        fill.lineTo(size.width, size.height)
+        fill.close()
+        drawPath(
+            path = fill,
+            brush = Brush.verticalGradient(listOf(color.copy(alpha = 0.32f), Color.Transparent))
+        )
+        drawPath(
+            path = path,
+            brush = Brush.horizontalGradient(listOf(color.copy(alpha = 0.65f), color)),
+            style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
+        )
+        val lastY = size.height - ((data.last() / maxValue) * size.height * 0.86f) - size.height * 0.05f
+        drawCircle(color = color, radius = 3.2.dp.toPx(), center = Offset(size.width, lastY))
+    }
+}
+
+enum class PartVisual { Pending, Active, Done, Failed }
+
+@Composable
+fun PartGrid(
+    states: List<PartVisual>,
+    modifier: Modifier = Modifier,
+    activeColor: Color = MaterialTheme.colorScheme.primary,
+    doneColor: Color = Color(0xFF34D399),
+    failedColor: Color = MaterialTheme.colorScheme.error
+) {
+    val tokens = LocalGlass.current
+    Canvas(modifier = modifier.fillMaxWidth().height(if (states.size <= 8) 26.dp else 44.dp)) {
+        if (states.isEmpty()) return@Canvas
+        val columns = if (states.size <= 16) 8 else 16
+        val rows = ((states.size + columns - 1) / columns).coerceAtLeast(1)
+        val gap = 4.dp.toPx()
+        val cellW = (size.width - gap * (columns - 1)) / columns
+        val cellH = (size.height - gap * (rows - 1)) / rows
+        states.forEachIndexed { index, state ->
+            val col = index % columns
+            val row = index / columns
+            val color = when (state) {
+                PartVisual.Pending -> tokens.stroke.copy(alpha = 0.30f)
+                PartVisual.Active -> activeColor
+                PartVisual.Done -> doneColor
+                PartVisual.Failed -> failedColor
+            }
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(col * (cellW + gap), row * (cellH + gap)),
+                size = Size(cellW, cellH),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(minOf(cellW, cellH) * 0.28f)
+            )
+        }
+    }
+}
+
+@Composable
+fun StatusPill(text: String, color: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(color.copy(alpha = 0.14f))
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    ) {
+        Text(text = text, style = MaterialTheme.typography.labelSmall, color = color)
+    }
+}
+
+@Composable
+fun EmptyState(icon: ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(vertical = 34.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(54.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+fun IconBubble(icon: ImageVector, tint: Color, modifier: Modifier = Modifier, size: Dp = 38.dp) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(size * 0.32f))
+            .background(
+                Brush.linearGradient(listOf(tint.copy(alpha = 0.26f), tint.copy(alpha = 0.10f)))
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.5f))
+    }
+}
+
+@Composable
+fun KeyValueRow(label: String, value: String, modifier: Modifier = Modifier, valueColor: Color = MaterialTheme.colorScheme.onSurface) {
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            value,
+            style = MaterialTheme.typography.bodySmall,
+            color = valueColor,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 12.dp)
+        )
+    }
+}
