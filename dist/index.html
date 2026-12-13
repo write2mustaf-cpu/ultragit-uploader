@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UltraGit Uploader 1.0.1 — التنزيل</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font-family: system-ui, "Segoe UI", Tahoma, sans-serif;
+         background: radial-gradient(120% 90% at 10% 0%, #2b2b6b 0%, #12121f 45%, #0a0a12 100%);
+         color: #f2f2f8; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  main { width: 100%; max-width: 720px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16);
+         border-radius: 28px; padding: 28px; backdrop-filter: blur(18px); box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  p.sub { margin: 0 0 22px; color: #b9b9d0; font-size: 15px; }
+  a.file { display: flex; gap: 14px; align-items: center; text-decoration: none; color: inherit;
+           padding: 16px 18px; border-radius: 18px; margin-bottom: 12px;
+           background: linear-gradient(135deg, rgba(76,77,245,.35), rgba(168,85,247,.28));
+           border: 1px solid rgba(255,255,255,.18); transition: transform .15s ease; }
+  a.file:active { transform: scale(.99); }
+  .name { font-weight: 600; font-size: 16px; }
+  .meta { font-size: 12.5px; color: #cfcfe6; margin-top: 3px; }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; color: #d8d8ef; word-break: break-all; }
+  h2 { font-size: 15px; margin: 22px 0 8px; color: #cfcfe6; font-weight: 600; }
+  ol { margin: 0; padding-inline-start: 20px; color: #d7d7ea; font-size: 14px; line-height: 1.9; }
+  .badge { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.14); }
+</style>
+</head>
+<body>
+<main>
+  <h1>UltraGit Uploader 1.0.1</h1>
+  <p class="sub">رفع الملفات الكبيرة إلى GitHub من الهاتف — أجزاء، استكمال، وتحقق SHA-256.</p>
+
+  <a class="file" href="UltraGit-Uploader-1.0.1-release.apk" download>
+    <span>📦</span>
+    <span>
+      <div class="name">UltraGit-Uploader-1.0.1-release.apk <span class="badge">موقّع</span></div>
+      <div class="meta">13 MB · Android 7+ (minSdk 24) · ثبّت هذا الملف</div>
+    </span>
+  </a>
+
+  <a class="file" href="UltraGit-Uploader-1.0.1-debug.apk" download>
+    <span>🧪</span>
+    <span>
+      <div class="name">UltraGit-Uploader-1.0.1-debug.apk</div>
+      <div class="meta">25 MB · نسخة تصحيح، يمكن تثبيتها بجانب النسخة الموقّعة</div>
+    </span>
+  </a>
+
+  <a class="file" href="ultragit-uploader-1.0.1-source.tar.gz" download>
+    <span>🗂️</span>
+    <span>
+      <div class="name">ultragit-uploader-1.0.1-source.tar.gz</div>
+      <div class="meta">268 KB · الكود المصدري الكامل (MIT)</div>
+    </span>
+  </a>
+
+  <a class="file" href="SHA256SUMS" download>
+    <span>🔐</span>
+    <span>
+      <div class="name">SHA256SUMS</div>
+      <div class="meta">بصمات الملفات للتحقق بعد التنزيل</div>
+    </span>
+  </a>
+
+  <h2>التثبيت</h2>
+  <ol>
+    <li>نزّل ملف <strong>release.apk</strong> من الرابط الأول.</li>
+    <li>افتح الملف واسمح بـ«تثبيت تطبيقات غير معروفة» لمدير الملفات أو المتصفح.</li>
+    <li>شغّل التطبيق، ثم Settings ← الصق GitHub Personal Access Token (يُشفّر بمفتاح Android Keystore).</li>
+    <li>Files ← اختر الملف أو المجلد ← اختر المستودع ← Start upload.</li>
+  </ol>
+
+  <h2>التحقق من البصمة</h2>
+  <p class="meta">قارن السطر الأول في SHA256SUMS مع:</p>
+  <code>sha256sum UltraGit-Uploader-1.0.1-release.apk</code>
+</main>
+</body>
+</html>

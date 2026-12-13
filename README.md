@@ -134,7 +134,7 @@ The manifest is self-describing and deliberately boring:
 {
   "format_version": 1,
   "tool": "ultra-git-uploader",
-  "toolVersion": "1.0.0",
+  "toolVersion": "1.0.1",
   "original_name": "archive.zip",
   "size": 12884901888,
   "sha256": "0f1c…",
@@ -281,8 +281,8 @@ bash scripts/build-dist.sh            # tests, builds release+debug, verifies si
 `scripts/build-dist.sh` produces:
 
 ```
-dist/UltraGit-Uploader-1.0.0-release.apk   signed, installable
-dist/UltraGit-Uploader-1.0.0-debug.apk     debug-signed
+dist/UltraGit-Uploader-1.0.1-release.apk   signed, installable
+dist/UltraGit-Uploader-1.0.1-debug.apk     debug-signed
 dist/SHA256SUMS                            checksums
 ```
 
