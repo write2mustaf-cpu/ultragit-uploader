@@ -297,12 +297,14 @@ paste it in Settings; it is encrypted at rest.
 ## Tests
 
 ```bash
-./gradlew :app:testDebugUnitTest          # 40 JVM tests (+1 live test that skips itself)
+./gradlew :app:testDebugUnitTest          # 43 JVM tests (+1 live test that skips itself)
 ```
 
 The first run downloads Robolectric's Android runtime jars, so it needs network access once.
 `AppStartupTest` boots the real `Application` on the JVM and checks the Room schema, DataStore and
-string resources — the closest thing to "the app starts" without a device.
+string resources. `MainActivityLaunchTest` launches the real activity, and `MainActivityUiTest`
+renders the Compose tree and walks every tab — these catch entry-point regressions such as a
+non-AppCompat theme, which crashes an `AppCompatActivity` in `onCreate`.
 
 The live test is opt-in and creates (then deletes) a temporary release in a repository you control:
 
