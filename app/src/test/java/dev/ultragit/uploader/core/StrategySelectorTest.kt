@@ -17,6 +17,21 @@ class StrategySelectorTest {
     }
 
     @Test
+    fun `files between the safe payload and the repo limit avoid a giant base64 commit`() {
+        val plan = StrategySelector.select(size = 60 * mib)
+        assertEquals(UploadStrategy.RELEASE_ASSET, plan.strategy)
+        assertEquals(StrategyReason.EXCEEDS_API_PAYLOAD, plan.reason)
+        assertEquals(60 * mib, plan.parts.single().size)
+    }
+
+    @Test
+    fun `an explicit commit request is still honoured inside the repo limit`() {
+        val plan = StrategySelector.select(size = 60 * mib, requested = UploadStrategy.REPO_COMMIT)
+        assertEquals(UploadStrategy.REPO_COMMIT, plan.strategy)
+        assertEquals(StrategyReason.USER_CHOSEN, plan.reason)
+    }
+
+    @Test
     fun `files above the repo limit become release assets`() {
         val plan = StrategySelector.select(size = 500 * mib)
         assertEquals(UploadStrategy.RELEASE_ASSET, plan.strategy)
@@ -29,6 +44,7 @@ class StrategySelectorTest {
         val plan = StrategySelector.select(size = size)
         assertEquals(UploadStrategy.CHUNKED_RELEASE, plan.strategy)
         assertTrue(plan.parts.size >= 3)
+        assertTrue("parts stay small enough to resume cheaply", plan.parts.all { it.size <= GitHubLimits.DEFAULT_PART_SIZE })
         assertEquals(size, plan.parts.sumOf { it.size })
         assertTrue(plan.parts.all { it.size < GitHubLimits.RELEASE_ASSET_LIMIT })
     }

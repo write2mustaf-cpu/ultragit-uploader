@@ -144,6 +144,10 @@ class SourceResolver(private val context: Context) {
     ): RandomAccessSource {
         val dir = File(context.cacheDir, "prepared").apply { mkdirs() }
         val target = File(dir, "source-${UUID.randomUUID()}.bin")
+        val usable = dir.usableSpace
+        if (expectedSize > 0 && usable in 1 until expectedSize + STAGING_MARGIN) {
+            throw IOException(context.getString(R.string.err_no_space))
+        }
         val input = context.contentResolver.openInputStream(uri)
             ?: throw IOException("Provider returned no stream for $uri")
         var copied = 0L
@@ -174,6 +178,8 @@ class SourceResolver(private val context: Context) {
     companion object {
         private const val MAX_FILES = 5000
         private const val MAX_VISITS = 20000
+        /** Headroom left on disk after staging a copy so the upload itself can still write. */
+        private const val STAGING_MARGIN = 32L * 1024 * 1024
     }
 }
 

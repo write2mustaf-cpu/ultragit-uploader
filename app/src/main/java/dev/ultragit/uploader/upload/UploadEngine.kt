@@ -38,6 +38,7 @@ import dev.ultragit.uploader.net.GitHubApi
 import dev.ultragit.uploader.net.GitHubException
 import dev.ultragit.uploader.util.AppLogger
 import dev.ultragit.uploader.util.NetworkMonitor
+import dev.ultragit.uploader.util.awaitUnmetered
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -247,6 +248,11 @@ class UploadEngine(
                         )
                     )
                     logger.warn("queue", "Paused ${next.fileName}: waiting for an unmetered network")
+                    // Resume by itself once Wi-Fi is back instead of leaving the queue stuck.
+                    scope.launch {
+                        awaitUnmetered(context)
+                        kick()
+                    }
                     break
                 }
                 runOne(next.id)
@@ -281,6 +287,9 @@ class UploadEngine(
             task = task.copy(status = TaskStatus.PREPARING.name, error = null, updatedAt = now())
             dao.update(task)
             report(task, TaskStatus.PREPARING.name, 0, 0, 0, 0, 0, force = true)
+
+            val api = apiFactory()
+            preflight(task, api)
 
             val opened = sourceResolver.openSource(Uri.parse(task.sourceUri), task.fileSize) { copied, total ->
                 report(task, TaskStatus.PREPARING.name, 0, 0, 0, copied, total)
@@ -327,7 +336,6 @@ class UploadEngine(
             dao.update(task)
             report(task, TaskStatus.UPLOADING.name, task.completedParts, 0, 0, 0, 0, force = true)
 
-            val api = apiFactory()
             when (strategyOf(task)) {
                 UploadStrategy.RELEASE_ASSET, UploadStrategy.CHUNKED_RELEASE -> uploadRelease(task, api, opened, cfg)
                 UploadStrategy.REPO_COMMIT -> uploadRepo(task, api, opened, cfg)
@@ -369,6 +377,22 @@ class UploadEngine(
             lastNotif.remove(taskId)
             liveParts.keys.removeAll { it.startsWith("$taskId:") }
         }
+    }
+
+    /**
+     * Fails before a single byte is staged or hashed when the destination cannot accept it: a wrong
+     * repository name or a read-only token would otherwise surface after a long transfer.
+     */
+    private suspend fun preflight(task: UploadTaskEntity, api: GitHubApi) {
+        val target = "${task.owner}/${task.repo}"
+        val repo = try {
+            api.getRepo(task.owner, task.repo)
+        } catch (e: GitHubException) {
+            if (e.isNotFound) throw IOException(context.getString(R.string.err_repo_not_found, target), e)
+            throw e
+        }
+        val canPush = repo.permissions?.push
+        if (canPush == false) throw IOException(context.getString(R.string.err_no_push_access, target))
     }
 
     private suspend fun replan(task: UploadTaskEntity, size: Long, cfg: AppSettings): UploadTaskEntity {

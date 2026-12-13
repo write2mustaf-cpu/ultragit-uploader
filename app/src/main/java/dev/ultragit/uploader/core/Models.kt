@@ -36,6 +36,8 @@ enum class StrategyReason {
     FITS_REPO_LIMIT,
     EXCEEDS_REPO_LIMIT,
     EXCEEDS_RELEASE_LIMIT,
+    /** Between the safe API payload and the repository file limit: a commit would need a huge base64 body. */
+    EXCEEDS_API_PAYLOAD,
     LFS_PREFERRED,
     EXCEEDS_LFS_LIMIT,
     RELEASE_REQUESTED,
@@ -90,6 +92,7 @@ object GitHubLimits {
     const val LFS_OBJECT_LIMIT = 2L * 1024 * 1024 * 1024
     /** A part must stay clearly below the asset limit to leave room for protocol overhead. */
     const val SAFE_PART_LIMIT = RELEASE_ASSET_LIMIT - 64L * 1024 * 1024
-    const val DEFAULT_PART_SIZE = 1L * 1024 * 1024 * 1024
+    /** 512 MiB keeps a dropped connection from wasting more than half a gigabyte per part. */
+    const val DEFAULT_PART_SIZE = 512L * 1024 * 1024
     const val MIN_PART_SIZE = 8L * 1024 * 1024
 }

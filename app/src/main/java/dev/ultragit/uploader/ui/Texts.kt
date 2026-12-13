@@ -63,6 +63,7 @@ fun reasonText(reason: String): String {
             StrategyReason.FITS_REPO_LIMIT -> R.string.reason_fits_repo_limit
             StrategyReason.EXCEEDS_REPO_LIMIT -> R.string.reason_exceeds_repo_limit
             StrategyReason.EXCEEDS_RELEASE_LIMIT -> R.string.reason_exceeds_release_limit
+            StrategyReason.EXCEEDS_API_PAYLOAD -> R.string.reason_exceeds_api_payload
             StrategyReason.LFS_PREFERRED -> R.string.reason_lfs_preferred
             StrategyReason.EXCEEDS_LFS_LIMIT -> R.string.reason_exceeds_lfs_limit
             StrategyReason.RELEASE_REQUESTED -> R.string.reason_release_requested

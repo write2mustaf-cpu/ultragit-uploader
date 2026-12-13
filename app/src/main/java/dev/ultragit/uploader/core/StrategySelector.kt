@@ -33,7 +33,8 @@ object StrategySelector {
         }
 
         if (size <= GitHubLimits.REPO_FILE_LIMIT) {
-            return single(size, UploadStrategy.REPO_COMMIT, StrategyReason.FITS_REPO_LIMIT)
+            // A commit is still possible, but the base64 body would be far beyond a sane API call.
+            return releasePlan(size, partSize, StrategyReason.EXCEEDS_API_PAYLOAD)
         }
 
         if (preferLfs && size > GitHubLimits.LFS_OBJECT_LIMIT) {

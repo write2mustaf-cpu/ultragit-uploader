@@ -83,4 +83,8 @@
         <string name="reason_size_unknown">مزوّد الملفات لا يعلن الحجم، لذا تُختار طريقة الرفع بعد أول قراءة</string>
     <string name="err_empty_file">الملف فارغ أو لا يمكن قراءته</string>
     <string name="err_cache_copy_failed">تعذّر تجهيز الملف في ذاكرة التطبيق المؤقتة. أفرغ مساحة ثم أعد المحاولة.</string>
+    <string name="reason_exceeds_api_payload">أكبر من 50 ميبي بايت، حيث يحتاج الالتزام إلى جسم base64 ضخم؛ أصل الإصدار هو المسار الأوثق</string>
+    <string name="err_no_space">لا توجد مساحة تخزين كافية لتجهيز هذا الملف. أفرغ مساحة ثم أعد المحاولة.</string>
+    <string name="err_repo_not_found">المستودع %1$s غير موجود أو أن رمزك لا يستطيع رؤيته</string>
+    <string name="err_no_push_access">رمزك لا يملك صلاحية الكتابة في %1$s (وصول للقراءة فقط)</string>
 </resources>
