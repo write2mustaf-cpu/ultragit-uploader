@@ -95,4 +95,8 @@
     <string name="err_lfs_disabled">Git LFS is not enabled for %1$s. Enable it in the repository settings or upload as a release asset.</string>
     <string name="err_payload_too_large">GitHub rejected the payload size. Pick a smaller part size and retry.</string>
     <string name="err_rejected">GitHub rejected the request: %1$s</string>
+
+    <string name="crash_title">Last crash report</string>
+    <string name="crash_share">Share</string>
+    <string name="crash_dismiss">Delete</string>
 </resources>

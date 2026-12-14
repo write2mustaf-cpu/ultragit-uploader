@@ -1,6 +1,7 @@
 package dev.ultragit.uploader.upload
 
 import android.content.Context
+import android.os.PowerManager
 import android.net.Uri
 import dev.ultragit.uploader.R
 import dev.ultragit.uploader.core.ChunkPlanner
@@ -40,6 +41,7 @@ import dev.ultragit.uploader.util.AppLogger
 import dev.ultragit.uploader.util.NetworkMonitor
 import dev.ultragit.uploader.util.awaitUnmetered
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -94,7 +96,11 @@ class UploadEngine(
     private val limiter: SpeedLimiter,
     private val versionName: String
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, t ->
+            logger.error("engine", "Unhandled upload failure", t)
+        }
+    )
     private val jobs = ConcurrentHashMap<String, kotlinx.coroutines.Job>()
     private val stopKinds = ConcurrentHashMap<String, StopKind>()
     private val meters = ConcurrentHashMap<String, SpeedMeter>()
@@ -235,6 +241,7 @@ class UploadEngine(
 
     private suspend fun drain() {
         _running.value = true
+        val wakeLock = acquireWakeLock()
         try {
             while (true) {
                 val next = dao.nextQueued() ?: break
@@ -264,8 +271,18 @@ class UploadEngine(
         } finally {
             _running.value = false
             if (jobs.isEmpty()) notifier.clearProgress()
+            runCatching { wakeLock?.release() }
         }
     }
+
+    /** Keeps the CPU awake between parts; the transfer itself must not die with the screen. */
+    private fun acquireWakeLock(): PowerManager.WakeLock? = runCatching {
+        val manager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ultragit:upload").apply {
+            setReferenceCounted(false)
+            acquire(12 * 60 * 60 * 1000L)
+        }
+    }.getOrNull()
 
     private suspend fun runOne(taskId: String) {
         val job = scope.launch { executeTask(taskId) }

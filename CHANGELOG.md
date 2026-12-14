@@ -4,6 +4,37 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.5] — 2026-12-14
+
+Diagnosing "the app closes when I start an upload", plus the fixes that came out of that audit.
+
+### Added
+
+- **Crash report on device.** An uncaught exception is now written to `last-crash.txt` (version,
+  Android level, manufacturer, model, full stack trace, tokens redacted) before the process dies, and
+  shown as a card at the top of the Log screen with Share and Delete. No more guessing at
+  "the app just closes".
+- Partial wake lock while the queue drains, so a transfer survives the screen turning off.
+- 3 tests for the crash reporter (written, redacted, cleared).
+
+### Fixed
+
+- **WorkManager 2.9.1 -> 2.10.5.** 2.9.1 predates the Android 14/15 foreground-service rules and can
+  take the process down when the worker calls `setForeground()` for a `dataSync` upload.
+- **A cancelled or failed unique worker blocked every later upload.** `ExistingWorkPolicy.KEEP`
+  kept the dead work item, so `schedule()` silently did nothing and uploads only ran while the app
+  was open. Now `APPEND_OR_REPLACE`.
+- An exception escaping the engine scope (for example inside `fail()` or a notification update)
+  reached the default handler and killed the process. The scope now has a
+  `CoroutineExceptionHandler` that logs and keeps the app alive.
+- `android:largeHeap="true"`: Compose plus a 100-part queue on a 2 GB Android 7 phone was close to
+  the default heap ceiling.
+
+### Notes
+
+The wake lock is released when the queue empties, and it is a partial lock only: no screen wake, no
+GPS, no background service beyond the one WorkManager already runs.
+
 ## [1.0.4] — 2026-12-13
 
 Verification round: the upload pipeline is now exercised end to end on the JVM, and the remaining
@@ -127,6 +158,7 @@ First complete release.
   logged.
 - Optional Shizuku support for privileged folder access, always with explicit consent.
 
+[1.0.5]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.5
 [1.0.4]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.4
 [1.0.3]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.3
 [1.0.2]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.2

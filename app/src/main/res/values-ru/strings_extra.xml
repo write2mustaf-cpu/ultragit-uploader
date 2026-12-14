@@ -90,4 +90,8 @@
     <string name="err_lfs_disabled">Git LFS не включён в %1$s. Включите его в настройках репозитория или загружайте как ассет релиза.</string>
     <string name="err_payload_too_large">GitHub отклонил размер запроса. Выберите меньший размер части и повторите.</string>
     <string name="err_rejected">GitHub отклонил запрос: %1$s</string>
+
+    <string name="crash_title">Отчёт о последнем сбое</string>
+    <string name="crash_share">Поделиться</string>
+    <string name="crash_dismiss">Удалить</string>
 </resources>

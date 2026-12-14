@@ -90,4 +90,8 @@
     <string name="err_lfs_disabled">Git LFS غير مُفعّل في %1$s. فعّله من إعدادات المستودع أو ارفع الملف كأصل إصدار.</string>
     <string name="err_payload_too_large">رفض GitHub حجم الطلب. اختر حجم جزء أصغر ثم أعد المحاولة.</string>
     <string name="err_rejected">رفض GitHub الطلب: %1$s</string>
+
+    <string name="crash_title">تقرير آخر انهيار</string>
+    <string name="crash_share">مشاركة</string>
+    <string name="crash_dismiss">حذف</string>
 </resources>

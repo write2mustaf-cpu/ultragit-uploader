@@ -40,6 +40,7 @@ import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.components.ConfirmDialog
 import dev.ultragit.uploader.ui.components.GlassCard
 import dev.ultragit.uploader.ui.components.StatusPill
+import dev.ultragit.uploader.util.CrashReporter
 import dev.ultragit.uploader.ui.theme.Amber
 import dev.ultragit.uploader.ui.theme.Sky
 import dev.ultragit.uploader.ui.theme.glass
@@ -54,6 +55,7 @@ fun LogScreen(vm: AppViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var confirmClear by remember { mutableStateOf(false) }
+    var crash by remember { mutableStateOf(CrashReporter.last(context)) }
 
     if (confirmClear) {
         ConfirmDialog(
@@ -92,6 +94,34 @@ fun LogScreen(vm: AppViewModel) {
             }
         }
         Spacer(Modifier.padding(top = 8.dp))
+        if (crash != null) {
+            GlassCard {
+                Text(stringResource(R.string.crash_title), style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.padding(top = 4.dp))
+                Text(
+                    text = crash!!.lines().take(8).joinToString("\n"),
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 8,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row {
+                    TextButton(onClick = {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.crash_title))
+                            putExtra(Intent.EXTRA_TEXT, crash)
+                        }
+                        context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_log)))
+                    }) { Text(stringResource(R.string.crash_share)) }
+                    TextButton(onClick = {
+                        CrashReporter.clear(context)
+                        crash = null
+                    }) { Text(stringResource(R.string.crash_dismiss)) }
+                }
+            }
+            Spacer(Modifier.padding(top = 8.dp))
+        }
         LazyColumn(
             contentPadding = PaddingValues(bottom = 110.dp, top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)

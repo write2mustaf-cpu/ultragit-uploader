@@ -15,6 +15,7 @@ import dev.ultragit.uploader.net.HttpClientFactory
 import dev.ultragit.uploader.upload.UploadEngine
 import dev.ultragit.uploader.upload.UploadNotifier
 import dev.ultragit.uploader.util.AppLogger
+import dev.ultragit.uploader.util.CrashReporter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -86,6 +87,7 @@ class UltraGitApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        CrashReporter.install(this, container.logger)
         runCatching { container.notifier.ensureChannels() }
     }
 }
