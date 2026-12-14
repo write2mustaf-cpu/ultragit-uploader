@@ -58,6 +58,8 @@ fun QueueScreen(vm: AppViewModel) {
     val tasks by vm.tasks.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
     val allParts by vm.allParts.collectAsStateWithLifecycle()
+    // Grouped once per emission: filtering inside every item is quadratic on a 6000-part queue.
+    val partsByTask = remember(allParts) { allParts.groupBy { it.taskId } }
     val running by vm.running.collectAsStateWithLifecycle()
     var filter by remember { mutableStateOf(QueueFilter.All) }
     var expanded by remember { mutableStateOf<String?>(null) }
@@ -117,7 +119,7 @@ fun QueueScreen(vm: AppViewModel) {
                     TaskCard(
                         task = task,
                         live = live,
-                        parts = allParts.filter { it.taskId == task.id },
+                        parts = partsByTask[task.id].orEmpty(),
                         onPause = { vm.pause(task.id) },
                         onResume = { vm.resume(task.id) },
                         onCancel = { vm.cancel(task.id) },

@@ -48,6 +48,7 @@ fun strategyText(strategy: UploadStrategy): String = stringResource(
         UploadStrategy.RELEASE_ASSET -> R.string.strategy_release
         UploadStrategy.LFS -> R.string.strategy_lfs
         UploadStrategy.CHUNKED_RELEASE -> R.string.strategy_chunked
+        UploadStrategy.REPO_TREE -> R.string.strategy_tree
     }
 )
 
@@ -69,6 +70,7 @@ fun reasonText(reason: String): String {
             StrategyReason.RELEASE_REQUESTED -> R.string.reason_release_requested
             StrategyReason.USER_CHOSEN -> R.string.reason_user_chosen
             StrategyReason.SIZE_UNKNOWN -> R.string.reason_size_unknown
+            StrategyReason.EXTRACTED_ARCHIVE -> R.string.reason_extracted_archive
         }
     )
 }
@@ -102,6 +104,7 @@ fun strategyTint(strategy: UploadStrategy): Color = when (strategy) {
     UploadStrategy.RELEASE_ASSET -> Sky
     UploadStrategy.CHUNKED_RELEASE -> Violet
     UploadStrategy.LFS -> Indigo
+    UploadStrategy.REPO_TREE -> Teal
     UploadStrategy.AUTO -> Amber
 }
 

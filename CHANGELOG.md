@@ -4,6 +4,38 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.8] — 2026-12-14
+
+Archives: upload the ZIP itself, or unpack it into real files. Plus the hang and corruption guards
+behind the last field report.
+
+### Added
+
+- **"Unpack ZIP into files" strategy.** A ZIP (or APK/XAPK/AAB/JAR, which are ZIPs) can now be
+  committed as its individual files instead of one opaque blob: `src/main.kt`, `assets/logo.bin`, …
+  appear under the requested path, all in **one atomic commit**, so the repository never shows a
+  half-extracted folder. Default stays "store the archive as-is"; the strategy is a chip on the
+  upload screen and the plan explains itself.
+- **Safety limits on unpacking**, because an archive is untrusted input: entries that escape the
+  target directory (`../`, absolute paths, drive letters) abort the task, a 45 MiB per-file and
+  300 MiB total budget stops decompression bombs, and 400 files is the ceiling before the app tells
+  you to upload the archive instead.
+- **Blob integrity guard.** After GitHub stores a blob, its git id is compared with the one computed
+  locally from the file that was read. A mismatch aborts before the commit, so a corrupted copy can
+  never land in the repository.
+- 8 new tests: 6 for the extractor (round-trip bytes, zip-slip, entry/byte budgets, empty archive,
+  path normalisation) and 2 that drive the real engine into a fake Git Data API and check that every
+  entry arrives as its own blob with identical bytes.
+
+### Fixed
+
+- **Pause and cancel did nothing during staging.** When a provider cannot be seeked, the file is
+  copied to the cache first; that copy ignored cancellation, so a multi-gigabyte copy kept running
+  after the user pressed pause — the "app is frozen" report. The loop now checks the job state every
+  128 KiB.
+- **Queue screen slowed down with many parts.** Parts were filtered once per visible card; a 50 GB
+  upload with small manual parts produces thousands of rows. They are grouped once per update now.
+
 ## [1.0.7] — 2026-12-14
 
 Errors are now something you can see and send, not something you have to describe.
@@ -197,6 +229,7 @@ First complete release.
   logged.
 - Optional Shizuku support for privileged folder access, always with explicit consent.
 
+[1.0.8]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.8
 [1.0.7]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.7
 [1.0.6]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.6
 [1.0.5]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.5

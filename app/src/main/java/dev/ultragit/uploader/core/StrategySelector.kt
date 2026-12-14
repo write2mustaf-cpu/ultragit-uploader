@@ -53,6 +53,7 @@ object StrategySelector {
         }
         UploadStrategy.RELEASE_ASSET -> releasePlan(size, partSize, StrategyReason.USER_CHOSEN)
         UploadStrategy.CHUNKED_RELEASE -> releasePlan(size, partSize, StrategyReason.USER_CHOSEN)
+        UploadStrategy.REPO_TREE -> single(size, UploadStrategy.REPO_TREE, StrategyReason.EXTRACTED_ARCHIVE)
         UploadStrategy.AUTO -> releasePlan(size, partSize, StrategyReason.EXCEEDS_REPO_LIMIT)
     }
 
@@ -87,6 +88,7 @@ object StrategySelector {
         UploadStrategy.REPO_COMMIT -> size <= GitHubLimits.REPO_FILE_LIMIT
         UploadStrategy.LFS -> size <= GitHubLimits.LFS_OBJECT_LIMIT
         UploadStrategy.RELEASE_ASSET -> size <= GitHubLimits.SAFE_PART_LIMIT
+        UploadStrategy.REPO_TREE -> true
         UploadStrategy.CHUNKED_RELEASE, UploadStrategy.AUTO -> true
     }
 }

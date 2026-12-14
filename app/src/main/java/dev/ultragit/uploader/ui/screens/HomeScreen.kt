@@ -35,6 +35,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +86,7 @@ fun HomeScreen(
     val remaining by vm.remainingParts.collectAsStateWithLifecycle()
     val rateLimit by vm.rateLimit.collectAsStateWithLifecycle()
     val allParts by vm.allParts.collectAsStateWithLifecycle()
+    val partsByTask = remember(allParts) { allParts.groupBy { it.taskId } }
 
     val totalSpeed = progress.values.sumOf { it.speedBps }
     val active = tasks.filter { !TaskStatus.valueOf(it.status).isTerminal }
@@ -347,7 +349,7 @@ fun HomeScreen(
                 TaskCard(
                     task = task,
                     live = progress[task.id],
-                    parts = allParts.filter { it.taskId == task.id },
+                    parts = partsByTask[task.id].orEmpty(),
                     onPause = { vm.pause(task.id) },
                     onResume = { vm.resume(task.id) },
                     onCancel = { vm.cancel(task.id) },

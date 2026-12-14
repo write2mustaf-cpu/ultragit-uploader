@@ -110,4 +110,9 @@
     <string name="errors_subject">Ошибки UltraGit</string>
 
     <string name="failed_count">%1$d неудачных загрузок</string>
+
+    <string name="strategy_tree">Распаковать ZIP в файлы</string>
+    <string name="reason_extracted_archive">Каждый файл архива фиксируется отдельно, поэтому в репозитории оказывается содержимое, а не один блоб.</string>
+
+    <string name="err_blob_mismatch">GitHub сохранил другой блоб (%1$s), чем прочитанный файл (%2$s). Коммит отменён, чтобы в репозитории не осталось повреждённой копии.</string>
 </resources>

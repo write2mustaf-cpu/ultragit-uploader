@@ -1,0 +1,232 @@
+package dev.ultragit.uploader.upload
+
+import android.content.Context
+import android.net.Uri
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import dev.ultragit.uploader.core.Destination
+import dev.ultragit.uploader.core.SourceFile
+import dev.ultragit.uploader.core.SpeedLimiter
+import dev.ultragit.uploader.core.TaskStatus
+import dev.ultragit.uploader.core.UploadStrategy
+import dev.ultragit.uploader.data.SettingsStore
+import dev.ultragit.uploader.data.SourceResolver
+import dev.ultragit.uploader.data.db.UltraGitDatabase
+import dev.ultragit.uploader.net.ApiConfig
+import dev.ultragit.uploader.net.GitHubApi
+import dev.ultragit.uploader.util.AppLogger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.security.MessageDigest
+import java.util.Base64
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/**
+ * Uploads a ZIP as a tree: every entry must arrive as its own blob under the requested folder, in a
+ * single commit, with the exact bytes the archive contained.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class RepoTreeUploadTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private lateinit var server: MockWebServer
+    private lateinit var db: UltraGitDatabase
+    private lateinit var engine: UploadEngine
+    private lateinit var scope: CoroutineScope
+
+    private val blobs = linkedMapOf<String, ByteArray>()
+    private val treePaths = mutableListOf<String>()
+    private var branchTip = "parent1"
+    private var commits = 0
+    private var treeRequested = false
+
+    @Before
+    fun setUp() {
+        server = MockWebServer().apply { dispatcher = FakeGit(); start() }
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, UltraGitDatabase::class.java).allowMainThreadQueries().build()
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val base = server.url("/").toString().trimEnd('/')
+        val config = ApiConfig(base, base, base, base)
+        val http = OkHttpClient()
+        engine = UploadEngine(
+            context = context,
+            dao = db.uploadDao(),
+            settings = SettingsStore(context, scope),
+            sourceResolver = SourceResolver(context),
+            apiFactory = { GitHubApi(config, { "test-token" }, http, SpeedLimiter(0)) },
+            logger = AppLogger(db.logDao(), scope),
+            notifier = UploadNotifier(context),
+            limiter = SpeedLimiter(0),
+            versionName = "test"
+        )
+    }
+
+    @After
+    fun tearDown() {
+        server.shutdown()
+        db.close()
+    }
+
+    private fun zipOf(entries: Map<String, ByteArray>): Pair<SourceFile, ByteArray> {
+        val file = folder.newFile("bundle.zip")
+        ZipOutputStream(file.outputStream()).use { out ->
+            for ((name, bytes) in entries) {
+                out.putNextEntry(ZipEntry(name))
+                out.write(bytes)
+                out.closeEntry()
+            }
+        }
+        val bytes = file.readBytes()
+        return SourceFile(
+            uri = Uri.fromFile(file).toString(),
+            displayName = "bundle.zip",
+            size = bytes.size.toLong(),
+            mimeType = "application/zip"
+        ) to bytes
+    }
+
+    @Test
+    fun `every archive entry becomes its own file in one commit`() = runBlocking {
+        val logo = ByteArray(700_000) { (it % 253).toByte() }
+        val (source, _) = zipOf(
+            mapOf(
+                "src/main.kt" to "fun main() = println(42)\n".toByteArray(),
+                "assets/logo.bin" to logo,
+                "README.md" to "# bundle\n".toByteArray()
+            )
+        )
+
+        engine.enqueue(
+            files = listOf(source),
+            destination = Destination("o", "r", "main", path = "extracted"),
+            requested = UploadStrategy.REPO_TREE,
+            manualPartSize = null,
+            commitMessage = null
+        )
+        engine.kick()
+        withTimeout(180_000) { engine.awaitIdle() }
+
+        val task = db.uploadDao().observeTasks().first().single()
+        assertEquals(TaskStatus.COMPLETED.name, task.status)
+        assertEquals(
+            listOf("extracted/README.md", "extracted/assets/logo.bin", "extracted/src/main.kt"),
+            treePaths.sorted()
+        )
+        assertEquals(3, blobs.size)
+        assertTrue("logo bytes must survive the round trip", blobs.values.any { it.contentEquals(logo) })
+        assertEquals(1, commits)
+        assertEquals("the branch moves to the new commit", "commit-1", branchTip)
+        assertTrue(treeRequested)
+    }
+
+    @Test
+    fun `an archive with a traversal entry fails without committing anything`() = runBlocking {
+        val file = folder.newFile("evil.zip")
+        ZipOutputStream(file.outputStream()).use { out ->
+            out.putNextEntry(ZipEntry("../escape.txt"))
+            out.write("pwned".toByteArray())
+            out.closeEntry()
+        }
+        val bytes = file.readBytes()
+        val source = SourceFile(Uri.fromFile(file).toString(), "evil.zip", bytes.size.toLong(), "application/zip")
+
+        engine.enqueue(
+            files = listOf(source),
+            destination = Destination("o", "r", "main", path = "extracted"),
+            requested = UploadStrategy.REPO_TREE,
+            manualPartSize = null,
+            commitMessage = null
+        )
+        engine.kick()
+        withTimeout(180_000) { engine.awaitIdle() }
+
+        val task = db.uploadDao().observeTasks().first().single()
+        assertEquals(TaskStatus.FAILED.name, task.status)
+        assertTrue(task.error!!.contains("not safe"))
+        assertEquals("nothing is committed", 0, commits)
+        assertEquals("parent1", branchTip)
+        assertTrue(blobs.isEmpty())
+    }
+
+    private inner class FakeGit : Dispatcher() {
+        override fun dispatch(request: RecordedRequest): MockResponse {
+            val path = request.requestUrl?.encodedPath ?: ""
+            val method = request.method
+            return when {
+                path == "/repos/o/r" -> json(
+                    """{"name":"r","full_name":"o/r","default_branch":"main","permissions":{"push":true,"pull":true}}"""
+                )
+                path == "/repos/o/r/git/ref/heads/main" -> json(
+                    """{"ref":"refs/heads/main","object":{"sha":"$branchTip"}}"""
+                )
+                path == "/repos/o/r/branches/main" -> json(
+                    """{"name":"main","commit":{"sha":"$branchTip"}}"""
+                )
+                path.startsWith("/repos/o/r/git/commits/") -> json(
+                    """{"sha":"${path.substringAfterLast('/')}","tree":{"sha":"tree0"}}"""
+                )
+                path == "/repos/o/r/git/blobs" && method == "POST" -> {
+                    val body = request.body.readUtf8()
+                    val encoded = body.substringAfter("\"content\":\"").substringBefore("\"")
+                    val bytes = Base64.getDecoder().decode(encoded)
+                    val sha = gitBlobSha(bytes)
+                    blobs[sha] = bytes
+                    json("""{"sha":"$sha"}""", 201)
+                }
+                path == "/repos/o/r/git/trees" && method == "POST" -> {
+                    treeRequested = true
+                    val body = request.body.readUtf8()
+                    Regex("\"path\":\"([^\"]+)\"").findAll(body).forEach { treePaths += it.groupValues[1] }
+                    json("""{"sha":"tree1"}""", 201)
+                }
+                path == "/repos/o/r/git/commits" && method == "POST" -> {
+                    commits++
+                    json("""{"sha":"commit-$commits","tree":{"sha":"tree1"}}""", 201)
+                }
+                path == "/repos/o/r/git/refs/heads/main" && method == "PATCH" -> {
+                    branchTip = Regex("\"sha\":\"([^\"]+)\"").find(request.body.readUtf8())!!.groupValues[1]
+                    json("""{"ref":"refs/heads/main"}""")
+                }
+                else -> json("""{"message":"Not Found $method $path"}""", 404)
+            }
+        }
+
+        private fun gitBlobSha(bytes: ByteArray): String {
+            val digest = MessageDigest.getInstance("SHA-1")
+            digest.update("blob ${bytes.size}\u0000".toByteArray(Charsets.US_ASCII))
+            digest.update(bytes)
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
+
+        private fun json(body: String, code: Int = 200) = MockResponse()
+            .setResponseCode(code)
+            .addHeader("Content-Type", "application/json")
+            .setBody(body)
+    }
+}

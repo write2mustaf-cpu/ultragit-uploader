@@ -336,6 +336,7 @@ fun FilesScreen(
                 StrategyChip(UploadStrategy.RELEASE_ASSET, strategy) { vm.setStrategy(it) }
                 StrategyChip(UploadStrategy.CHUNKED_RELEASE, strategy) { vm.setStrategy(it) }
                 StrategyChip(UploadStrategy.LFS, strategy) { vm.setStrategy(it) }
+                StrategyChip(UploadStrategy.REPO_TREE, strategy) { vm.setStrategy(it) }
             }
         }
 

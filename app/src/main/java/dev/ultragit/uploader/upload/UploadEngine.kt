@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.PowerManager
 import android.net.Uri
 import dev.ultragit.uploader.R
+import dev.ultragit.uploader.core.ArchiveExtractor
+import dev.ultragit.uploader.core.ArchiveLimits
 import dev.ultragit.uploader.core.ChunkPlanner
 import dev.ultragit.uploader.core.Destination
 import dev.ultragit.uploader.core.FileHasher
@@ -44,10 +46,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -57,6 +62,8 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.File
+import kotlin.coroutines.coroutineContext
+import java.io.FileInputStream
 import java.io.IOException
 import java.util.Collections
 import java.util.UUID
@@ -169,7 +176,13 @@ class UploadEngine(
         while (true) {
             val active = jobs.values.count { it.isActive }
             val queued = dao.nextQueued()
-            if (active == 0 && queued == null) break
+            // A task is claimed (status set, job not yet registered) in the gap between the two
+            // checks, so the stored rows decide when the queue is really quiet.
+            val busy = dao.observeTasks().first().any {
+                val status = runCatching { TaskStatus.valueOf(it.status) }.getOrNull()
+                status != null && !status.isTerminal && status != TaskStatus.PAUSED
+            }
+            if (active == 0 && queued == null && !busy) break
             delay(400)
         }
     }
@@ -308,9 +321,15 @@ class UploadEngine(
             val api = apiFactory()
             preflight(task, api)
 
-            val opened = sourceResolver.openSource(Uri.parse(task.sourceUri), task.fileSize) { copied, total ->
-                report(task, TaskStatus.PREPARING.name, 0, 0, 0, copied, total)
-            }
+            val stagingJob = coroutineContext[Job]
+            val opened = sourceResolver.openSource(
+                Uri.parse(task.sourceUri),
+                task.fileSize,
+                onProgress = { copied, total ->
+                    report(task, TaskStatus.PREPARING.name, 0, 0, 0, copied, total)
+                },
+                isCancelled = { stagingJob?.isActive == false }
+            )
             source = opened
             if (opened is TrackedSource) opened.deleteOnClose = cfg.deleteChunks
             if (opened.size <= 0L) throw IOException(context.getString(R.string.err_empty_file))
@@ -356,6 +375,7 @@ class UploadEngine(
             when (strategyOf(task)) {
                 UploadStrategy.RELEASE_ASSET, UploadStrategy.CHUNKED_RELEASE -> uploadRelease(task, api, opened, cfg)
                 UploadStrategy.REPO_COMMIT -> uploadRepo(task, api, opened, cfg)
+                UploadStrategy.REPO_TREE -> uploadRepoTree(task, api, opened, cfg)
                 UploadStrategy.LFS -> uploadLfs(task, api, opened, cfg)
                 UploadStrategy.AUTO -> throw IllegalStateException("AUTO strategy reached the engine")
             }
@@ -652,6 +672,13 @@ class UploadEngine(
                     }
                 )
             }
+            val expectedSha = task.gitBlobSha1
+            if (expectedSha != null && blob.sha != expectedSha) {
+                // A blob that does not hash back to the local file would put corrupted bytes in the repo.
+                throw IOException(
+                    context.getString(R.string.err_blob_mismatch, blob.sha.take(12), expectedSha.take(12))
+                )
+            }
             blobSha = blob.sha
             dao.markPart(task.id, part.idx, PartStatus.VERIFIED.name, null, part.size)
             report(task, TaskStatus.UPLOADING.name, 1, part.size, 1, part.size, part.size, force = true)
@@ -689,6 +716,97 @@ class UploadEngine(
             }
         }
         dao.update((dao.task(task.id) ?: task).copy(gitBlobSha1 = sha))
+    }
+
+    /**
+     * Commits an unpacked ZIP: every entry becomes its own blob, all of them land in one tree and
+     * one commit, so the repository never shows a half-extracted folder.
+     */
+    private suspend fun uploadRepoTree(
+        task: UploadTaskEntity,
+        api: GitHubApi,
+        source: RandomAccessSource,
+        cfg: AppSettings
+    ) {
+        val folder = treeFolder(task)
+        val scratch = File(context.cacheDir, "unpack-${task.id}")
+        scratch.deleteRecursively()
+        try {
+            val entries = withContext(Dispatchers.IO) {
+                source.openStream(0, source.size).use { input ->
+                    ArchiveExtractor.extract(input, scratch) { count, bytes ->
+                        liveParts["${task.id}:$count"] = bytes
+                        report(
+                            task, TaskStatus.UPLOADING.name, count, bytes, count, bytes, source.size,
+                            message = "$count/${ArchiveLimits.MAX_ENTRIES} files"
+                        )
+                    }
+                }
+            }
+            logger.info("unpack", "${task.fileName}: ${entries.size} files, ${Formatting.bytes(entries.sumOf { it.size })}")
+
+            val treeEntries = mutableListOf<GhTreeEntry>()
+            var sent = 0L
+            for (entry in entries) {
+                coroutineContext.ensureActive()
+                val blob = api.createBlob(
+                    owner = task.owner,
+                    repo = task.repo,
+                    length = entry.size,
+                    openStream = { FileInputStream(entry.file) },
+                    onProgress = { partSent ->
+                        liveParts["${task.id}:${entry.path.hashCode()}"] = partSent
+                        report(
+                            task, TaskStatus.UPLOADING.name, treeEntries.size, sent + partSent,
+                            treeEntries.size, partSent, entry.size,
+                            message = entry.path
+                        )
+                    }
+                )
+                liveParts.keys.removeAll { it.startsWith("${task.id}:") && it != "${task.id}:${entry.path.hashCode()}" }
+                treeEntries += GhTreeEntry(path = "$folder/${entry.path}", mode = "100644", type = "blob", sha = blob.sha)
+                sent += entry.size
+                report(
+                    task, TaskStatus.UPLOADING.name, treeEntries.size, sent,
+                    treeEntries.size, entry.size, entry.size,
+                    message = entry.path, force = true
+                )
+            }
+
+            val message = task.commitMessage?.takeIf { it.isNotBlank() }
+                ?: "Add ${task.fileName} contents via Ultra Git Uploader"
+            var attempt = 0
+            while (true) {
+                attempt++
+                try {
+                    val ref = api.getRef(task.owner, task.repo, task.branch)
+                        ?: throw IOException("Branch ${task.branch} does not exist in ${task.owner}/${task.repo}")
+                    val parent = api.getCommit(task.owner, task.repo, ref.target.sha)
+                    val tree = api.createTree(task.owner, task.repo, parent.tree?.sha, treeEntries)
+                    val commit = api.createCommit(task.owner, task.repo, message, tree.sha, ref.target.sha)
+                    api.updateRef(task.owner, task.repo, task.branch, commit.sha)
+                    logger.info("commit", "Committed ${treeEntries.size} files to $folder/ on ${task.branch} (${commit.sha.take(8)})")
+                    dao.update((dao.task(task.id) ?: task).copy(gitBlobSha1 = commit.sha))
+                    break
+                } catch (e: GitHubException) {
+                    if ((e.isConflict || e.isUnprocessable) && attempt < 3) {
+                        delay(1200L * attempt)
+                        continue
+                    }
+                    throw e
+                }
+            }
+        } finally {
+            withContext(NonCancellable) { withContext(Dispatchers.IO) { scratch.deleteRecursively() } }
+        }
+    }
+
+    /** Folder that receives the extracted entries: the requested path, else the archive name. */
+    private fun treeFolder(task: UploadTaskEntity): String {
+        val requested = task.remotePath.trim().trim('/')
+        if (requested.isNotEmpty()) return requested
+        val base = task.fileName.substringBeforeLast('.', task.fileName)
+        return base.ifBlank { "archive" }
     }
 
     private suspend fun uploadLfs(
@@ -810,6 +928,14 @@ class UploadEngine(
                 val path = task.remotePath.ifBlank { task.fileName }
                 val remote = api.getFileSha(task.owner, task.repo, path, task.branch)
                 if (remote != task.gitBlobSha1) throw IOException("Remote blob $remote does not match ${task.gitBlobSha1}")
+            }
+            UploadStrategy.REPO_TREE -> {
+                // The commit is atomic, so the branch tip is the proof that every entry landed.
+                val commitSha = task.gitBlobSha1 ?: throw IOException("Missing commit id")
+                val head = api.getBranch(task.owner, task.repo, task.branch)
+                if (head?.commit?.sha != commitSha) {
+                    throw IOException("${task.branch} does not point at the uploaded commit")
+                }
             }
             UploadStrategy.LFS -> {
                 val oid = task.fileSha256 ?: throw IOException("Missing SHA-256")

@@ -9,6 +9,7 @@ import dev.ultragit.uploader.core.BoundedInputStream
 import dev.ultragit.uploader.core.FileRandomAccessSource
 import dev.ultragit.uploader.core.RandomAccessSource
 import dev.ultragit.uploader.core.SourceFile
+import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
@@ -114,7 +115,8 @@ class SourceResolver(private val context: Context) {
     fun openSource(
         uri: Uri,
         expectedSize: Long,
-        onProgress: (copied: Long, total: Long) -> Unit = { _, _ -> }
+        onProgress: (copied: Long, total: Long) -> Unit = { _, _ -> },
+        isCancelled: () -> Boolean = { false }
     ): RandomAccessSource {
         if (uri.scheme == "file") {
             val file = File(uri.path ?: throw IOException("Invalid file URI"))
@@ -134,13 +136,14 @@ class SourceResolver(private val context: Context) {
             }
             pfd.close()
         }
-        return materialize(uri, expectedSize, onProgress)
+        return materialize(uri, expectedSize, onProgress, isCancelled)
     }
 
     private fun materialize(
         uri: Uri,
         expectedSize: Long,
-        onProgress: (Long, Long) -> Unit
+        onProgress: (Long, Long) -> Unit,
+        isCancelled: () -> Boolean
     ): RandomAccessSource {
         val dir = File(context.cacheDir, "prepared").apply { mkdirs() }
         val target = File(dir, "source-${UUID.randomUUID()}.bin")
@@ -156,6 +159,8 @@ class SourceResolver(private val context: Context) {
                 target.outputStream().use { out ->
                     val buffer = ByteArray(256 * 1024)
                     while (true) {
+                        // Pause and cancel must stop a multi-gigabyte staging copy, not wait it out.
+                        if (isCancelled()) throw CancellationException("Staging copy cancelled")
                         val read = source.read(buffer)
                         if (read < 0) break
                         if (read == 0) continue

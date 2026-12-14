@@ -115,4 +115,9 @@
     <string name="errors_subject">UltraGit errors</string>
 
     <string name="failed_count">%1$d failed upload(s)</string>
+
+    <string name="strategy_tree">Unpack ZIP into files</string>
+    <string name="reason_extracted_archive">Every file inside the archive is committed separately, so the repository holds the contents instead of one blob.</string>
+
+    <string name="err_blob_mismatch">GitHub stored a different blob (%1$s) than the file that was read (%2$s). The commit was aborted so the repository keeps no corrupted copy.</string>
 </resources>

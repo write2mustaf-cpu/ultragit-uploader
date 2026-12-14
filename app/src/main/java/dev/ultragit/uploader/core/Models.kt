@@ -9,7 +9,10 @@ enum class UploadStrategy {
     REPO_COMMIT,
     RELEASE_ASSET,
     LFS,
-    CHUNKED_RELEASE;
+    CHUNKED_RELEASE,
+
+    /** Unpacks a ZIP archive and commits every entry as its own file in the repository. */
+    REPO_TREE;
 
     val isReleaseFamily: Boolean get() = this == RELEASE_ASSET || this == CHUNKED_RELEASE
 }
@@ -43,7 +46,10 @@ enum class StrategyReason {
     RELEASE_REQUESTED,
     USER_CHOSEN,
     /** The provider did not report a size; the plan is chosen after the first read. */
-    SIZE_UNKNOWN
+    SIZE_UNKNOWN,
+
+    /** A ZIP archive the user asked to unpack into the repository instead of storing as one blob. */
+    EXTRACTED_ARCHIVE
 }
 
 data class Destination(
@@ -95,4 +101,14 @@ object GitHubLimits {
     /** 512 MiB keeps a dropped connection from wasting more than half a gigabyte per part. */
     const val DEFAULT_PART_SIZE = 512L * 1024 * 1024
     const val MIN_PART_SIZE = 8L * 1024 * 1024
+}
+
+/** Bounds for unpacking an archive into a repository commit. */
+object ArchiveLimits {
+    /** A commit with more entries than this is slower than just storing the archive. */
+    const val MAX_ENTRIES = 400
+    /** One blob must stay below the base64 API payload limit. */
+    const val MAX_ENTRY_BYTES = 45L * 1024 * 1024
+    /** Total uncompressed size accepted before the task is refused. */
+    const val MAX_TOTAL_BYTES = 300L * 1024 * 1024
 }
