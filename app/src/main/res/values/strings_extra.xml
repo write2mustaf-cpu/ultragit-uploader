@@ -99,4 +99,12 @@
     <string name="crash_title">Last crash report</string>
     <string name="crash_share">Share</string>
     <string name="crash_dismiss">Delete</string>
+
+    <string name="foreground_service">Background upload service</string>
+    <string name="foreground_service_hint">Turn this off only if uploads close the app: the queue then runs while the app is open, without a foreground notification.</string>
+    <string name="diagnostics">Diagnostics</string>
+    <string name="selftest_hint">Runs a real 64 KiB upload to the selected repository through a temporary release, checks the server digest and deletes everything afterwards.</string>
+    <string name="selftest_run">Run upload self-check</string>
+    <string name="selftest_running">Checking…</string>
+    <string name="selftest_dismiss">Hide results</string>
 </resources>

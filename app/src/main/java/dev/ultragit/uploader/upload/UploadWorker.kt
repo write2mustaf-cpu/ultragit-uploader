@@ -21,7 +21,9 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
     override suspend fun doWork(): Result {
         val container = (applicationContext as UltraGitApp).container
-        runCatching {
+        // Escape hatch: on devices where a dataSync foreground service is rejected, the queue can
+        // still drain while the app is open instead of taking the process down.
+        if (container.settings.current.foregroundService) runCatching {
             setForeground(
                 container.notifier.foregroundInfo(
                     title = applicationContext.getString(R.string.notif_title, applicationContext.getString(R.string.app_name)),

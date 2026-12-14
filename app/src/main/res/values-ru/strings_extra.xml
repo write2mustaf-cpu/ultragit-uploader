@@ -94,4 +94,12 @@
     <string name="crash_title">Отчёт о последнем сбое</string>
     <string name="crash_share">Поделиться</string>
     <string name="crash_dismiss">Удалить</string>
+
+    <string name="foreground_service">Фоновая служба загрузки</string>
+    <string name="foreground_service_hint">Отключайте только если загрузка закрывает приложение: очередь будет работать, пока приложение открыто, без постоянного уведомления.</string>
+    <string name="diagnostics">Диагностика</string>
+    <string name="selftest_hint">Выполняет реальную загрузку 64 КиБ в выбранный репозиторий через временный релиз, сверяет дайджест сервера и удаляет всё после проверки.</string>
+    <string name="selftest_run">Запустить самопроверку</string>
+    <string name="selftest_running">Проверка…</string>
+    <string name="selftest_dismiss">Скрыть результаты</string>
 </resources>

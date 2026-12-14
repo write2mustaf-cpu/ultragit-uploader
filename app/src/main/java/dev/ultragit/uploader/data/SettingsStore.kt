@@ -27,6 +27,7 @@ data class AppSettings(
     val preferLfs: Boolean = false,
     val autoRelease: Boolean = true,
     val wifiOnly: Boolean = false,
+    val foregroundService: Boolean = true,
     val oauthClientId: String = "",
     val apiBaseUrl: String = "https://api.github.com"
 ) {
@@ -57,6 +58,7 @@ class SettingsStore(context: Context, scope: CoroutineScope) {
             prefs[PREFER_LFS] = updated.preferLfs
             prefs[AUTO_RELEASE] = updated.autoRelease
             prefs[WIFI_ONLY] = updated.wifiOnly
+            prefs[FOREGROUND] = updated.foregroundService
             prefs[OAUTH_CLIENT] = updated.oauthClientId
             prefs[API_BASE] = updated.apiBaseUrl
         }
@@ -74,6 +76,7 @@ class SettingsStore(context: Context, scope: CoroutineScope) {
         preferLfs = this[PREFER_LFS] ?: false,
         autoRelease = this[AUTO_RELEASE] ?: true,
         wifiOnly = this[WIFI_ONLY] ?: false,
+        foregroundService = this[FOREGROUND] ?: true,
         oauthClientId = this[OAUTH_CLIENT] ?: "",
         apiBaseUrl = this[API_BASE] ?: "https://api.github.com"
     )
@@ -90,6 +93,7 @@ class SettingsStore(context: Context, scope: CoroutineScope) {
         private val PREFER_LFS = booleanPreferencesKey("prefer_lfs")
         private val AUTO_RELEASE = booleanPreferencesKey("auto_release")
         private val WIFI_ONLY = booleanPreferencesKey("wifi_only")
+        private val FOREGROUND = booleanPreferencesKey("foreground_service")
         private val OAUTH_CLIENT = stringPreferencesKey("oauth_client_id")
         private val API_BASE = stringPreferencesKey("api_base_url")
     }

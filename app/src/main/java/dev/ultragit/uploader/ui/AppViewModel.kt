@@ -27,6 +27,7 @@ import dev.ultragit.uploader.net.GhRateResource
 import dev.ultragit.uploader.net.GhRelease
 import dev.ultragit.uploader.net.GhRepo
 import dev.ultragit.uploader.net.GitHubException
+import dev.ultragit.uploader.upload.SelfTest
 import dev.ultragit.uploader.upload.TaskProgress
 import dev.ultragit.uploader.util.ShizukuBridge
 import kotlinx.coroutines.Dispatchers
@@ -97,6 +98,10 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     val planPreviews = MutableStateFlow<List<PlanPreview>>(emptyList())
     val busy = MutableStateFlow(false)
     val message = MutableStateFlow<String?>(null)
+
+    private val selfTest = SelfTest({ container.api }, container.logger)
+    val selfTestSteps = MutableStateFlow<List<SelfTest.Step>?>(null)
+    val selfTestRunning = MutableStateFlow(false)
     val scanning = MutableStateFlow(false)
 
     // ---------------------------------------------------------------- remote state
@@ -391,6 +396,28 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             }.onFailure { message.value = friendly(it) }
             busy.value = false
         }
+    }
+
+    /** Runs the real upload path against a temporary release and reports every step. */
+    fun runSelfTest() {
+        val repo = selectedRepo.value
+        if (repo == null) {
+            message.value = "NO_DESTINATION"
+            return
+        }
+        if (selfTestRunning.value) return
+        viewModelScope.launch {
+            selfTestRunning.value = true
+            selfTestSteps.value = emptyList()
+            runCatching { selfTest.run(ownerOf(repo), repo.name) }
+                .onSuccess { selfTestSteps.value = it }
+                .onFailure { selfTestSteps.value = listOf(SelfTest.Step("engine", false, it.message ?: "failed")) }
+            selfTestRunning.value = false
+        }
+    }
+
+    fun dismissSelfTest() {
+        selfTestSteps.value = null
     }
 
     fun pause(taskId: String) = engine.pause(taskId)

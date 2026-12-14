@@ -4,6 +4,26 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.6] — 2026-12-14
+
+Two ways to get past a device-specific upload crash, and a self-check that proves the path works.
+
+### Added
+
+- **In-app upload self-check** (Settings → Diagnostics). It runs the real path against the selected
+  repository: token → repository push permission → temporary release → 64 KiB asset upload with
+  server digest verification → cleanup. Each step is shown with a tick or a cross and its detail, and
+  the result is written to the activity log. Nothing is left on GitHub afterwards.
+- **Background upload service switch** (Settings → upload options). If uploads close the app on a
+  specific device, turning this off keeps the queue running while the app is open without asking for
+  a `dataSync` foreground service — an escape hatch instead of a dead end.
+- 3 tests for the self-check (healthy account, missing repository, bad token).
+
+### Changed
+
+- The worker reads the switch before calling `setForeground()`, so the crash path can be avoided
+  without reinstalling.
+
 ## [1.0.5] — 2026-12-14
 
 Diagnosing "the app closes when I start an upload", plus the fixes that came out of that audit.
@@ -158,6 +178,7 @@ First complete release.
   logged.
 - Optional Shizuku support for privileged folder access, always with explicit consent.
 
+[1.0.6]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.6
 [1.0.5]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.5
 [1.0.4]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.4
 [1.0.3]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.3

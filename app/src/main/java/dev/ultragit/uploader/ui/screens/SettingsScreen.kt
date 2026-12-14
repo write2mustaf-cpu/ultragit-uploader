@@ -66,6 +66,8 @@ fun SettingsScreen(
     val shizukuAvailable by vm.shizukuAvailable.collectAsStateWithLifecycle()
     val shizukuGranted by vm.shizukuGranted.collectAsStateWithLifecycle()
     val rateLimit by vm.rateLimit.collectAsStateWithLifecycle()
+    val selfTestSteps by vm.selfTestSteps.collectAsStateWithLifecycle()
+    val selfTestRunning by vm.selfTestRunning.collectAsStateWithLifecycle()
     var oauthDraft by remember(settings.oauthClientId) { mutableStateOf(settings.oauthClientId) }
 
     LazyColumn(
@@ -214,6 +216,60 @@ fun SettingsScreen(
                 }
                 SwitchRow(stringResource(R.string.delete_chunks), settings.deleteChunks) {
                     vm.updateSettings { s -> s.copy(deleteChunks = it) }
+                }
+                SwitchRow(stringResource(R.string.foreground_service), settings.foregroundService) {
+                    vm.updateSettings { s -> s.copy(foregroundService = it) }
+                }
+                Text(
+                    stringResource(R.string.foreground_service_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        item { SectionHeader(title = stringResource(R.string.diagnostics)) }
+        item {
+            GlassCard {
+                Text(
+                    stringResource(R.string.selftest_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { vm.runSelfTest() }, enabled = !selfTestRunning) {
+                        Text(
+                            if (selfTestRunning) stringResource(R.string.selftest_running)
+                            else stringResource(R.string.selftest_run)
+                        )
+                    }
+                    if (selfTestSteps != null) {
+                        TextButton(onClick = { vm.dismissSelfTest() }) {
+                            Text(stringResource(R.string.selftest_dismiss))
+                        }
+                    }
+                }
+                selfTestSteps?.forEach { step ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (step.ok) "\u2713" else "\u2715",
+                            color = if (step.ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(step.key, style = MaterialTheme.typography.labelLarge)
+                            if (step.detail.isNotBlank()) {
+                                Text(
+                                    step.detail,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

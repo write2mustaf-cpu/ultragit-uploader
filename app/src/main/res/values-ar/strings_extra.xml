@@ -94,4 +94,12 @@
     <string name="crash_title">تقرير آخر انهيار</string>
     <string name="crash_share">مشاركة</string>
     <string name="crash_dismiss">حذف</string>
+
+    <string name="foreground_service">خدمة الرفع في الخلفية</string>
+    <string name="foreground_service_hint">أوقفه فقط إذا كان الرفع يُغلق التطبيق: عندها يعمل الطابور ما دام التطبيق مفتوحًا، بدون إشعار دائم.</string>
+    <string name="diagnostics">التشخيص</string>
+    <string name="selftest_hint">ينفّذ رفعًا حقيقيًا بحجم 64 كيلوبايت إلى المستودع المحدد عبر إصدار مؤقت، ويتحقق من بصمة الخادم ثم يحذف كل شيء.</string>
+    <string name="selftest_run">تشغيل فحص الرفع</string>
+    <string name="selftest_running">جارٍ الفحص…</string>
+    <string name="selftest_dismiss">إخفاء النتائج</string>
 </resources>
