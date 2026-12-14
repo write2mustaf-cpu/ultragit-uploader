@@ -4,6 +4,26 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.12] — 2026-12-14
+
+Branch names that do not exist yet now work, and the multi-gigabyte claim is measured.
+
+### Added
+
+- **A new branch is created from the default branch instead of failing.** Typing `release/1.0` in
+  the branch field used to end in *"Branch release/1.0 does not exist"* after the bytes were already
+  sent. The engine now creates it from the default branch first, for `REPO_COMMIT`, `REPO_TREE` and
+  `LFS`. A repository with no commits gets a clear message instead of a 404.
+- **`LargeFileStreamingTest`** (opt-in): a **4 GiB** file is split into 64 MiB parts, every part is
+  hashed, re-hashed after being cut, and the parts are reassembled into a file whose SHA-256 matches
+  the original. Run under `-PtestMaxHeap=256m` it peaks at **18 MB** of heap in 109 s — memory cost
+  does not grow with file size.
+- `testMaxHeap` Gradle property, so the suite can be re-run under a small heap.
+
+### Tests
+
+84 tests, 3 opt-in (two live GitHub tests, one large-file test), 0 failures.
+
 ## [1.0.11] — 2026-12-14
 
 Proven against real GitHub, and the background service now reports its own refusals.
@@ -312,6 +332,7 @@ First complete release.
   logged.
 - Optional Shizuku support for privileged folder access, always with explicit consent.
 
+[1.0.12]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.12
 [1.0.11]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.11
 [1.0.10]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.10
 [1.0.9]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.9

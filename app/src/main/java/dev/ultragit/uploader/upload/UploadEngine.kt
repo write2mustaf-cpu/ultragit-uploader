@@ -324,6 +324,7 @@ class UploadEngine(
 
             val api = apiFactory()
             preflight(task, api)
+            if (strategyOf(task).needsBranch) ensureBranch(task, api)
 
             val stagingJob = coroutineContext[Job]
             val opened = sourceResolver.openSource(
@@ -736,6 +737,30 @@ class UploadEngine(
             }
         }
         dao.update((dao.task(task.id) ?: task).copy(gitBlobSha1 = sha))
+    }
+
+    /**
+     * A branch typed in the UI may not exist yet. Creating it from the default branch is what the
+     * user means by "upload to this branch", and it beats failing after the bytes are already sent.
+     * A failure here is logged and ignored: the strategy itself reports a missing branch precisely.
+     */
+    private suspend fun ensureBranch(task: UploadTaskEntity, api: GitHubApi) {
+        if (api.getRef(task.owner, task.repo, task.branch) != null) return
+        try {
+            val info = api.getRepo(task.owner, task.repo)
+            val base = api.getRef(task.owner, task.repo, info.defaultBranch)?.target?.sha
+                ?: api.getBranch(task.owner, task.repo, info.defaultBranch)?.commit?.sha
+            if (base == null) {
+                logger.warn("branch", context.getString(R.string.err_empty_repo, "${task.owner}/${task.repo}"))
+                return
+            }
+            api.createRef(task.owner, task.repo, task.branch, base)
+            logger.info("branch", "Created ${task.branch} from ${info.defaultBranch}")
+        } catch (c: CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            logger.warn("branch", "Could not create ${task.branch}: ${t.message}")
+        }
     }
 
     /**

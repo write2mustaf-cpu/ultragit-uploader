@@ -15,6 +15,9 @@ enum class UploadStrategy {
     REPO_TREE;
 
     val isReleaseFamily: Boolean get() = this == RELEASE_ASSET || this == CHUNKED_RELEASE
+
+    /** Strategies that write into a branch and therefore need that branch to exist. */
+    val needsBranch: Boolean get() = this == REPO_COMMIT || this == REPO_TREE || this == LFS
 }
 
 enum class TaskStatus {

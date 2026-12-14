@@ -62,6 +62,7 @@ class RepoTreeUploadTest {
     private val blobs = linkedMapOf<String, ByteArray>()
     private val treePaths = mutableListOf<String>()
     private val contentShas = mutableMapOf<String, String>()
+    private val createdBranches = mutableListOf<String>()
     private var branchTip = "parent1"
     private var commits = 0
     private var treeRequested = false
@@ -199,6 +200,26 @@ class RepoTreeUploadTest {
         assertTrue("the archive is stored byte for byte", blobs.values.single().contentEquals(archiveBytes))
     }
 
+    @Test
+    fun `a branch that does not exist yet is created from the default branch`() = runBlocking {
+        val entries = mapOf("hello.txt" to "hello".toByteArray())
+        val (source, _) = zipOf(entries)
+
+        engine.enqueue(
+            files = listOf(source),
+            destination = Destination("o", "r", "release/1.0", path = "extracted"),
+            requested = UploadStrategy.REPO_TREE,
+            manualPartSize = null,
+            commitMessage = null
+        )
+        engine.kick()
+        withTimeout(180_000) { engine.awaitIdle() }
+
+        val task = db.uploadDao().observeTasks().first().single()
+        assertEquals(TaskStatus.COMPLETED.name, task.status)
+        assertEquals(listOf("release/1.0"), createdBranches)
+    }
+
     private inner class FakeGit : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse {
             val path = request.requestUrl?.encodedPath ?: ""
@@ -210,6 +231,32 @@ class RepoTreeUploadTest {
                 path == "/repos/o/r/git/ref/heads/main" -> json(
                     """{"ref":"refs/heads/main","object":{"sha":"$branchTip"}}"""
                 )
+                path.startsWith("/repos/o/r/branches/") -> {
+                    val name = decode(path.removePrefix("/repos/o/r/branches/"))
+                    if (name == "main" || createdBranches.contains(name)) {
+                        json("""{"name":"$name","commit":{"sha":"$branchTip"}}""")
+                    } else {
+                        json("""{"message":"Not Found"}""", 404)
+                    }
+                }
+                path.startsWith("/repos/o/r/git/ref/heads/") -> {
+                    val name = decode(path.removePrefix("/repos/o/r/git/ref/heads/"))
+                    if (createdBranches.contains(name)) {
+                        json("""{"ref":"refs/heads/$name","object":{"sha":"$branchTip"}}""")
+                    } else {
+                        json("""{"message":"Not Found"}""", 404)
+                    }
+                }
+                path == "/repos/o/r/git/refs" && method == "POST" -> {
+                    val body = request.body.readUtf8()
+                    val name = body.substringAfter("refs/heads/").substringBefore('"')
+                    createdBranches += name
+                    json("""{"ref":"refs/heads/$name","object":{"sha":"$branchTip"}}""", 201)
+                }
+                path.startsWith("/repos/o/r/git/refs/heads/") && method == "PATCH" -> {
+                    branchTip = Regex("\"sha\":\"([^\"]+)\"").find(request.body.readUtf8())!!.groupValues[1]
+                    json("""{"ref":"refs/heads/main"}""")
+                }
                 path == "/repos/o/r/branches/main" -> json(
                     """{"name":"main","commit":{"sha":"$branchTip"}}"""
                 )
@@ -245,13 +292,11 @@ class RepoTreeUploadTest {
                     commits++
                     json("""{"sha":"commit-$commits","tree":{"sha":"tree1"}}""", 201)
                 }
-                path == "/repos/o/r/git/refs/heads/main" && method == "PATCH" -> {
-                    branchTip = Regex("\"sha\":\"([^\"]+)\"").find(request.body.readUtf8())!!.groupValues[1]
-                    json("""{"ref":"refs/heads/main"}""")
-                }
                 else -> json("""{"message":"Not Found $method $path"}""", 404)
             }
         }
+
+        private fun decode(value: String): String = java.net.URLDecoder.decode(value, "UTF-8")
 
         private fun gitBlobSha(bytes: ByteArray): String {
             val digest = MessageDigest.getInstance("SHA-1")

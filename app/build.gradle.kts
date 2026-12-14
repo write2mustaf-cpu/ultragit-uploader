@@ -21,8 +21,8 @@ android {
         applicationId = "dev.ultragit.uploader"
         minSdk = 24
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.0.11"
+        versionCode = 13
+        versionName = "1.0.12"
         resourceConfigurations += listOf("en", "ar", "ru")
         vectorDrawables.useSupportLibrary = true
 
@@ -82,6 +82,11 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
+        // Overridable so the large-file test can prove streaming under a small heap:
+        // gradle :app:testDebugUnitTest -PtestMaxHeap=256m --tests '*LargeFileStreamingTest*'
+        unitTests.all {
+            it.maxHeapSize = (project.findProperty("testMaxHeap") as String?) ?: "2g"
+        }
     }
 
     lint {
