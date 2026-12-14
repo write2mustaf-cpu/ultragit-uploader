@@ -1,0 +1,65 @@
+package dev.ultragit.uploader
+
+import android.graphics.Bitmap
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.test.core.app.ApplicationProvider
+import android.content.Context
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * Renders every destination and writes a PNG, so the screenshots in the README come from the real
+ * Compose tree instead of a mock-up. Opt-in: `ULTRAGIT_SCREENSHOTS=1`.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ScreenshotTest {
+
+    @get:Rule
+    val rule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun `capture every destination`() {
+        assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        rule.waitForIdle()
+        save("1-dashboard")
+
+        val tabs = listOf(
+            R.string.nav_files to "2-files",
+            R.string.nav_uploads to "3-uploads",
+            R.string.nav_repos to "4-repositories",
+            R.string.nav_settings to "5-settings"
+        )
+        tabs.forEach { (tab, name) ->
+            rule.onNodeWithText(context.getString(tab)).performSemanticsAction(SemanticsActions.OnClick)
+            rule.waitForIdle()
+            save(name)
+        }
+    }
+
+    private fun save(name: String) {
+        val view = rule.activity.window.decorView
+        view.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(view.width, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(view.height, android.view.View.MeasureSpec.EXACTLY)
+        )
+        view.layout(0, 0, view.width, view.height)
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(android.graphics.Canvas(bitmap))
+        val dir = File("build/screenshots").apply { mkdirs() }
+        FileOutputStream(File(dir, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("screenshot $name ${bitmap.width}x${bitmap.height}")
+    }
+}

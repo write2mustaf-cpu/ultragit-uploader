@@ -174,6 +174,14 @@ cat archive.zip.part0* > archive.zip
 sha256sum archive.zip   # must equal the manifest's top-level sha256
 ```
 
+### Restore within a phone's free space
+
+Restoring a 50 GB release needs the parts *and* the file they become. The app checks free space
+before the first byte is downloaded: `size + largest part + 64 MiB`, and refuses with a message that
+names both numbers instead of dying with `ENOSPC` halfway through. During reassembly each part file is
+deleted as soon as it has been appended and hashed, so the peak cost stays near one copy of the file
+rather than two.
+
 ## Resume semantics
 
 GitHub's release-asset endpoint accepts one request per asset and **does not support resumable
@@ -224,6 +232,20 @@ Shizuku status, rate limit).
 
 Theme follows Material 3 with custom translucent surfaces; both light and dark are supported and the
 layout mirrors correctly under RTL.
+
+### Screenshots
+
+These are not mock-ups: `ScreenshotTest` renders the real Compose tree under Robolectric and writes
+the PNGs. Regenerate them with `ULTRAGIT_SCREENSHOTS=1 ./gradlew :app:testDebugUnitTest --tests
+'*ScreenshotTest*'`; the files land in `app/build/screenshots/`.
+
+| Dashboard | Files | Uploads |
+| --- | --- | --- |
+| ![Dashboard](docs/screenshots/1-dashboard.png) | ![Files](docs/screenshots/2-files.png) | ![Uploads](docs/screenshots/3-uploads.png) |
+
+| Repositories | Settings |
+| --- | --- |
+| ![Repositories](docs/screenshots/4-repositories.png) | ![Settings](docs/screenshots/5-settings.png) |
 
 ## Security and privacy
 
@@ -323,7 +345,7 @@ paste it in Settings; it is encrypted at rest.
 ```bash
 ULTRAGIT_LARGE_TESTS=1 ./gradlew :app:testDebugUnitTest -PtestMaxHeap=256m \
   --tests '*LargeFileStreamingTest*'      # 4 GiB payload under a 256 MB heap
-./gradlew :app:testDebugUnitTest          # 87 JVM tests (+3 live and 1 large test that skip themselves unless enabled)
+./gradlew :app:testDebugUnitTest          # 97 JVM tests (+3 live, 1 large and 1 screenshot test that skip unless enabled)
 ```
 
 The first run downloads Robolectric's Android runtime jars, so it needs network access once.

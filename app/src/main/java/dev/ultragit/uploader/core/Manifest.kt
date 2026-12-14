@@ -87,17 +87,35 @@ data class UploadManifest(
     }
 }
 
+/**
+ * Disk space a restore needs before it starts: every part once, plus room for the reassembled file
+ * while the last part is still on disk.
+ */
+object RestoreSpace {
+    fun required(size: Long, largestPart: Long): Long = size + largestPart + MARGIN
+
+    fun enough(size: Long, largestPart: Long, available: Long): Boolean =
+        available >= required(size, largestPart)
+
+    const val MARGIN: Long = 64L * 1024 * 1024
+}
+
 /** Concatenates verified parts into a single output file. */
 object Reassembler {
     private const val BUFFER = 256 * 1024
 
     data class Result(val outputSize: Long, val sha256: String, val verified: Boolean)
 
+    /**
+     * @param onPartConsumed called once a part has been appended in full, so a caller restoring a
+     * 50 GB file can delete it and keep the peak disk cost near one copy instead of two.
+     */
     fun reassemble(
         parts: List<Pair<ManifestPart, java.io.File>>,
         output: java.io.File,
         expectedSha256: String? = null,
-        onProgress: (written: Long, total: Long) -> Unit = { _, _ -> }
+        onProgress: (written: Long, total: Long) -> Unit = { _, _ -> },
+        onPartConsumed: ((java.io.File) -> Unit)? = null
     ): Result {
         val total = parts.sumOf { it.first.size }
         val digest = java.security.MessageDigest.getInstance("SHA-256")
@@ -120,6 +138,7 @@ object Reassembler {
                         onProgress(written, total)
                     }
                 }
+                onPartConsumed?.invoke(file)
             }
         }
         val sha = Hashing.hex(digest.digest())

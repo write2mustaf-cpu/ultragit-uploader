@@ -231,11 +231,12 @@
     <string name="files_uploaded">Файлов загружено</string>
     <string name="data_uploaded">Данных загружено</string>
     <string name="avg_speed">Средняя скорость</string>
-    <string name="parts_remaining">Частей осталось</string>
+    <string name="parts_remaining">Осталось</string>
 
     <string name="err_network">Ошибка сети: %1$s</string>
     <string name="err_auth">Ошибка аутентификации. Войдите снова.</string>
     <string name="err_rate_limit">Достигнут лимит GitHub. Повтор через %1$d с</string>
+    <string name="err_restore_no_space">Недостаточно свободного места: для восстановления нужно %1$s, доступно только %2$s</string>
     <string name="err_storage">Недостаточно места для временных частей</string>
     <string name="err_read">Не удаётся прочитать исходный файл</string>
     <string name="err_unknown">Неожиданная ошибка: %1$s</string>

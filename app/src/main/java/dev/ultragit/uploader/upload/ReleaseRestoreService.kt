@@ -3,7 +3,10 @@ package dev.ultragit.uploader.upload
 import android.content.Context
 import dev.ultragit.uploader.core.Hashing
 import dev.ultragit.uploader.core.ManifestPart
+import dev.ultragit.uploader.R
+import dev.ultragit.uploader.core.Formatting
 import dev.ultragit.uploader.core.Reassembler
+import dev.ultragit.uploader.core.RestoreSpace
 import dev.ultragit.uploader.core.SpeedLimiter
 import dev.ultragit.uploader.core.UploadManifest
 import dev.ultragit.uploader.net.GhRelease
@@ -46,6 +49,17 @@ class ReleaseRestoreService(
 
         val byName = assets.associateBy { it.name }
         val workDir = File(context.cacheDir, "restore/${release.id}").apply { mkdirs() }
+        val largestPart = manifest.parts.maxOfOrNull { it.size } ?: 0L
+        val available = workDir.usableSpace
+        if (!RestoreSpace.enough(manifest.size, largestPart, available)) {
+            throw IOException(
+                context.getString(
+                    R.string.err_restore_no_space,
+                    Formatting.bytes(RestoreSpace.required(manifest.size, largestPart)),
+                    Formatting.bytes(available)
+                )
+            )
+        }
         try {
             val partFiles = mutableListOf<Pair<ManifestPart, File>>()
             var downloaded = 0L
@@ -63,9 +77,13 @@ class ReleaseRestoreService(
 
             onProgress(Progress("reassemble", 0, manifest.size, null))
             val reassembled = File(workDir, "reassembled.bin")
-            val result = Reassembler.reassemble(partFiles, reassembled, manifest.sha256) { written, total ->
-                onProgress(Progress("reassemble", written, total, null))
-            }
+            val result = Reassembler.reassemble(
+                partFiles,
+                reassembled,
+                manifest.sha256,
+                onProgress = { written, total -> onProgress(Progress("reassemble", written, total, null)) },
+                onPartConsumed = { part -> part.delete() }
+            )
             if (!result.verified) {
                 throw IOException("Reassembled SHA-256 does not match the manifest")
             }
