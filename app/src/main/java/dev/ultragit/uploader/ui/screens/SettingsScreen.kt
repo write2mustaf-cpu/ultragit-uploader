@@ -208,6 +208,14 @@ fun SettingsScreen(
                 SwitchRow(stringResource(R.string.use_lfs), settings.preferLfs) {
                     vm.updateSettings { s -> s.copy(preferLfs = it) }
                 }
+                SwitchRow(stringResource(R.string.unpack_archives), settings.unpackArchives) {
+                    vm.updateSettings { s -> s.copy(unpackArchives = it) }
+                }
+                Text(
+                    stringResource(R.string.unpack_archives_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 SwitchRow(stringResource(R.string.auto_release), settings.autoRelease) {
                     vm.updateSettings { s -> s.copy(autoRelease = it) }
                 }

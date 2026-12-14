@@ -282,7 +282,9 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     requested = requested,
                     preferLfs = cfg.preferLfs,
                     releaseRequested = releaseTag.value.isNotBlank(),
-                    manualPartSize = manualPartMiB.value.takeIf { it > 0 }?.toLong()?.times(1024L * 1024L)
+                    manualPartSize = manualPartMiB.value.takeIf { it > 0 }?.toLong()?.times(1024L * 1024L),
+                    fileName = file.displayName,
+                    unpackArchives = cfg.unpackArchives
                 )
                 PlanPreview(
                     file = file,

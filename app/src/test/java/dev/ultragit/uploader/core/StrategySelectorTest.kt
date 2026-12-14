@@ -114,4 +114,48 @@ class StrategySelectorTest {
         )
         assertTrue(plan.chunkSize <= GitHubLimits.SAFE_PART_LIMIT)
     }
+
+    @Test
+    fun `a zip archive is unpacked when the setting is on`() {
+        val plan = StrategySelector.select(
+            size = 4L * 1024 * 1024,
+            fileName = "bundle.zip",
+            unpackArchives = true
+        )
+
+        assertEquals(UploadStrategy.REPO_TREE, plan.strategy)
+        assertEquals(StrategyReason.EXTRACTED_ARCHIVE, plan.reason)
+    }
+
+    @Test
+    fun `apk counts as a zip archive`() {
+        val plan = StrategySelector.select(size = 20L * 1024 * 1024, fileName = "app.APK", unpackArchives = true)
+
+        assertEquals(UploadStrategy.REPO_TREE, plan.strategy)
+    }
+
+    @Test
+    fun `an archive past the unpacking budget is stored as one file`() {
+        val plan = StrategySelector.select(
+            size = ArchiveLimits.MAX_TOTAL_BYTES + 1,
+            fileName = "huge.zip",
+            unpackArchives = true
+        )
+
+        assertTrue(plan.strategy != UploadStrategy.REPO_TREE)
+    }
+
+    @Test
+    fun `unpacking is off when the setting is off`() {
+        val plan = StrategySelector.select(size = 4L * 1024 * 1024, fileName = "bundle.zip", unpackArchives = false)
+
+        assertEquals(UploadStrategy.REPO_COMMIT, plan.strategy)
+    }
+
+    @Test
+    fun `a non archive file is never unpacked`() {
+        val plan = StrategySelector.select(size = 4L * 1024 * 1024, fileName = "photo.jpg", unpackArchives = true)
+
+        assertEquals(UploadStrategy.REPO_COMMIT, plan.strategy)
+    }
 }

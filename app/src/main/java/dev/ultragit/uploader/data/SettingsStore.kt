@@ -25,6 +25,8 @@ data class AppSettings(
     val verifyAfterUpload: Boolean = true,
     val deleteChunks: Boolean = true,
     val preferLfs: Boolean = false,
+    /** ZIP archives land as their individual files unless the user opts out. */
+    val unpackArchives: Boolean = true,
     val autoRelease: Boolean = true,
     val wifiOnly: Boolean = false,
     val foregroundService: Boolean = true,
@@ -56,6 +58,7 @@ class SettingsStore(context: Context, scope: CoroutineScope) {
             prefs[VERIFY] = updated.verifyAfterUpload
             prefs[DELETE_CHUNKS] = updated.deleteChunks
             prefs[PREFER_LFS] = updated.preferLfs
+            prefs[UNPACK] = updated.unpackArchives
             prefs[AUTO_RELEASE] = updated.autoRelease
             prefs[WIFI_ONLY] = updated.wifiOnly
             prefs[FOREGROUND] = updated.foregroundService
@@ -74,6 +77,7 @@ class SettingsStore(context: Context, scope: CoroutineScope) {
         verifyAfterUpload = this[VERIFY] ?: true,
         deleteChunks = this[DELETE_CHUNKS] ?: true,
         preferLfs = this[PREFER_LFS] ?: false,
+        unpackArchives = this[UNPACK] ?: true,
         autoRelease = this[AUTO_RELEASE] ?: true,
         wifiOnly = this[WIFI_ONLY] ?: false,
         foregroundService = this[FOREGROUND] ?: true,
@@ -91,6 +95,7 @@ class SettingsStore(context: Context, scope: CoroutineScope) {
         private val VERIFY = booleanPreferencesKey("verify_after_upload")
         private val DELETE_CHUNKS = booleanPreferencesKey("delete_chunks")
         private val PREFER_LFS = booleanPreferencesKey("prefer_lfs")
+        private val UNPACK = booleanPreferencesKey("unpack_archives")
         private val AUTO_RELEASE = booleanPreferencesKey("auto_release")
         private val WIFI_ONLY = booleanPreferencesKey("wifi_only")
         private val FOREGROUND = booleanPreferencesKey("foreground_service")

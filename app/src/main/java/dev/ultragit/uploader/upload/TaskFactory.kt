@@ -32,7 +32,8 @@ object TaskFactory {
         manualPartSize: Long?,
         preferLfs: Boolean,
         commitMessage: String?,
-        now: Long
+        now: Long,
+        unpackArchives: Boolean = false
     ): Planned {
         val plan = if (file.size > 0L) {
             StrategySelector.select(
@@ -40,7 +41,9 @@ object TaskFactory {
                 requested = requested,
                 preferLfs = preferLfs,
                 releaseRequested = !destination.releaseTag.isNullOrBlank(),
-                manualPartSize = manualPartSize
+                manualPartSize = manualPartSize,
+                fileName = file.displayName,
+                unpackArchives = unpackArchives
             )
         } else {
             null

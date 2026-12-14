@@ -11,13 +11,21 @@ object StrategySelector {
         requested: UploadStrategy = UploadStrategy.AUTO,
         preferLfs: Boolean = false,
         releaseRequested: Boolean = false,
-        manualPartSize: Long? = null
+        manualPartSize: Long? = null,
+        fileName: String = "",
+        unpackArchives: Boolean = false
     ): UploadPlan {
         require(size > 0) { "Cannot plan an empty file" }
         val partSize = manualPartSize?.coerceIn(GitHubLimits.MIN_PART_SIZE, GitHubLimits.SAFE_PART_LIMIT)
 
         if (requested != UploadStrategy.AUTO) {
             return userChoice(size, requested, partSize)
+        }
+
+        // A ZIP that fits the unpacking budget lands as files; a bigger one is stored as one blob so
+        // a 3 GB archive never turns into a failed task.
+        if (unpackArchives && FileKinds.isZip(fileName) && size <= ArchiveLimits.MAX_TOTAL_BYTES) {
+            return single(size, UploadStrategy.REPO_TREE, StrategyReason.EXTRACTED_ARCHIVE)
         }
 
         if (releaseRequested) {

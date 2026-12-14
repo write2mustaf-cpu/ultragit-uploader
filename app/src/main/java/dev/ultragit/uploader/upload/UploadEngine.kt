@@ -5,6 +5,7 @@ import android.os.PowerManager
 import android.net.Uri
 import dev.ultragit.uploader.R
 import dev.ultragit.uploader.core.ArchiveExtractor
+import dev.ultragit.uploader.core.ArchiveTooLargeException
 import dev.ultragit.uploader.core.ArchiveLimits
 import dev.ultragit.uploader.core.ChunkPlanner
 import dev.ultragit.uploader.core.Destination
@@ -146,7 +147,8 @@ class UploadEngine(
                 manualPartSize = manualPartSize,
                 preferLfs = cfg.preferLfs,
                 commitMessage = commitMessage,
-                now = now()
+                now = now(),
+                unpackArchives = cfg.unpackArchives
             )
             dao.upsert(planned.task)
             if (planned.parts.isNotEmpty()) dao.upsertParts(planned.parts)
@@ -375,7 +377,19 @@ class UploadEngine(
             when (strategyOf(task)) {
                 UploadStrategy.RELEASE_ASSET, UploadStrategy.CHUNKED_RELEASE -> uploadRelease(task, api, opened, cfg)
                 UploadStrategy.REPO_COMMIT -> uploadRepo(task, api, opened, cfg)
-                UploadStrategy.REPO_TREE -> uploadRepoTree(task, api, opened, cfg)
+                UploadStrategy.REPO_TREE -> try {
+                    uploadRepoTree(task, api, opened, cfg)
+                } catch (e: ArchiveTooLargeException) {
+                    // Nothing was committed, so the archive can still land as one exact blob.
+                    logger.warn("unpack", "${task.fileName}: ${e.message}; storing the archive as one file")
+                    val folder = treeFolder(task)
+                    val single = (dao.task(task.id) ?: task).copy(
+                        strategy = UploadStrategy.REPO_COMMIT.name,
+                        remotePath = "$folder/${task.fileName}"
+                    )
+                    dao.update(single)
+                    uploadRepo(single, api, opened, cfg)
+                }
                 UploadStrategy.LFS -> uploadLfs(task, api, opened, cfg)
                 UploadStrategy.AUTO -> throw IllegalStateException("AUTO strategy reached the engine")
             }
@@ -438,7 +452,9 @@ class UploadEngine(
             requested = strategyOf(task),
             preferLfs = cfg.preferLfs,
             releaseRequested = !task.releaseTag.isNullOrBlank(),
-            manualPartSize = task.partSize.takeIf { it > 0 && it < GitHubLimits.SAFE_PART_LIMIT }
+            manualPartSize = task.partSize.takeIf { it > 0 && it < GitHubLimits.SAFE_PART_LIMIT },
+            fileName = task.fileName,
+            unpackArchives = cfg.unpackArchives
         )
         val named = StrategySelector.withNames(plan, task.fileName)
         dao.deleteParts(task.id)

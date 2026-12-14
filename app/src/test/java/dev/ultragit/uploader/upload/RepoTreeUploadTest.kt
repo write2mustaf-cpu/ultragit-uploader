@@ -61,6 +61,7 @@ class RepoTreeUploadTest {
 
     private val blobs = linkedMapOf<String, ByteArray>()
     private val treePaths = mutableListOf<String>()
+    private val contentShas = mutableMapOf<String, String>()
     private var branchTip = "parent1"
     private var commits = 0
     private var treeRequested = false
@@ -174,6 +175,30 @@ class RepoTreeUploadTest {
         assertTrue(blobs.isEmpty())
     }
 
+    @Test
+    fun `an archive with too many files falls back to one exact blob`() = runBlocking {
+        val entries = (1..401).associate { "f$it.txt" to "file $it".toByteArray() }
+        val (source, archiveBytes) = zipOf(entries)
+
+        engine.enqueue(
+            files = listOf(source),
+            destination = Destination("o", "r", "main", path = "extracted"),
+            requested = UploadStrategy.REPO_TREE,
+            manualPartSize = null,
+            commitMessage = null
+        )
+        engine.kick()
+        withTimeout(180_000) { engine.awaitIdle() }
+
+        val task = db.uploadDao().observeTasks().first().single()
+        assertEquals(TaskStatus.COMPLETED.name, task.status)
+        assertEquals(UploadStrategy.REPO_COMMIT.name, task.strategy)
+        assertEquals("extracted/bundle.zip", task.remotePath)
+        assertEquals("only the archive itself is committed", listOf("extracted/bundle.zip"), treePaths)
+        assertEquals("exactly one blob holds the archive", 1, blobs.size)
+        assertTrue("the archive is stored byte for byte", blobs.values.single().contentEquals(archiveBytes))
+    }
+
     private inner class FakeGit : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse {
             val path = request.requestUrl?.encodedPath ?: ""
@@ -191,6 +216,15 @@ class RepoTreeUploadTest {
                 path.startsWith("/repos/o/r/git/commits/") -> json(
                     """{"sha":"${path.substringAfterLast('/')}","tree":{"sha":"tree0"}}"""
                 )
+                path.startsWith("/repos/o/r/git/blobs/") -> {
+                    val sha = path.substringAfterLast('/')
+                    if (blobs.containsKey(sha)) json("""{"sha":"$sha"}""") else json("""{"message":"Not Found"}""", 404)
+                }
+                path.startsWith("/repos/o/r/contents/") -> {
+                    val file = path.removePrefix("/repos/o/r/contents/")
+                    val sha = contentShas[file]
+                    if (sha == null) json("""{"message":"Not Found"}""", 404) else json("""{"sha":"$sha"}""")
+                }
                 path == "/repos/o/r/git/blobs" && method == "POST" -> {
                     val body = request.body.readUtf8()
                     val encoded = body.substringAfter("\"content\":\"").substringBefore("\"")
@@ -202,6 +236,8 @@ class RepoTreeUploadTest {
                 path == "/repos/o/r/git/trees" && method == "POST" -> {
                     treeRequested = true
                     val body = request.body.readUtf8()
+                    Regex("\"path\":\"([^\"]+)\",\"mode\":\"[^\"]+\",\"type\":\"[^\"]+\",\"sha\":\"([^\"]+)\"").findAll(body)
+                        .forEach { contentShas[it.groupValues[1]] = it.groupValues[2] }
                     Regex("\"path\":\"([^\"]+)\"").findAll(body).forEach { treePaths += it.groupValues[1] }
                     json("""{"sha":"tree1"}""", 201)
                 }

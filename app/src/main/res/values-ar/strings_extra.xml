@@ -115,4 +115,7 @@
     <string name="reason_extracted_archive">يُرفع كل ملف داخل الأرشيف على حدة، فيحتوي المستودع على المحتويات بدل ملف واحد.</string>
 
     <string name="err_blob_mismatch">خزّن GitHub كتلة مختلفة (%1$s) عن الملف المقروء (%2$s). أُلغي الالتزام حتى لا يبقى في المستودع نسخة تالفة.</string>
+
+    <string name="unpack_archives">فك ZIP/APK إلى ملفات</string>
+    <string name="unpack_archives_hint">الأرشيفات حتى 300 ميغابايت تُرفع كملفاتها المفردة في التزام واحد. ما هو أكبر، أو ما يحتوي أكثر من 400 ملف، يُرفع كملف واحد تلقائيًا.</string>
 </resources>

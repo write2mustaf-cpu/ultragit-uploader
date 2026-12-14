@@ -4,6 +4,29 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.9] — 2026-12-14
+
+Unpacking is the default now, and it can never cost you a failed upload.
+
+### Changed
+
+- **ZIP and APK files up to 300 MB are unpacked by default.** Drop `app.zip` in the queue and the
+  repository receives `app/src/main.kt`, `app/assets/logo.bin`, … in one commit — no chip to
+  remember. APK, XAPK, AAB, JAR, AAR, OBB, EPUB, DOCX, XLSX and PPTX count as ZIP.
+- **Automatic fallback instead of a failure.** When an archive turns out to hold more than 400
+  files, one file above 45 MB, or more than 300 MB of contents, nothing is committed and the archive
+  is stored as a single exact blob at `<folder>/<name>`; the task completes and the log records why.
+  You never get a half-extracted folder and never a dead task.
+- **New setting: "Unpack ZIP/APK into files"** (Settings → upload options) to turn the behaviour off
+  and always store archives as one file. The strategy chip on the upload screen still overrides the
+  setting per file.
+
+### Added
+
+- 6 tests: 5 planner cases (zip, APK, over-budget archive, setting off, non-archive) and one that
+  drives a 401-file archive through the real engine and proves it lands as one blob whose bytes are
+  identical to the archive.
+
 ## [1.0.8] — 2026-12-14
 
 Archives: upload the ZIP itself, or unpack it into real files. Plus the hang and corruption guards
@@ -229,6 +252,7 @@ First complete release.
   logged.
 - Optional Shizuku support for privileged folder access, always with explicit consent.
 
+[1.0.9]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.9
 [1.0.8]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.8
 [1.0.7]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.7
 [1.0.6]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.6

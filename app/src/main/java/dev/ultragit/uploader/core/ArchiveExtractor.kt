@@ -10,6 +10,9 @@ import java.util.zip.ZipInputStream
  * Two rules matter more than speed here: an entry may never escape the target directory (zip-slip),
  * and a decompression bomb must be stopped by a byte budget rather than by the disk filling up.
  */
+/** The archive is valid but too big to commit file by file; the caller falls back to one blob. */
+class ArchiveTooLargeException(message: String) : IOException(message)
+
 object ArchiveExtractor {
 
     data class Extracted(val file: File, val path: String, val size: Long)
@@ -40,7 +43,7 @@ object ArchiveExtractor {
                     throw IOException("Archive entry is not safe to extract: ${entry.name}")
                 }
                 if (result.size >= maxEntries) {
-                    throw IOException("Archive has more than $maxEntries files; upload it as a single file instead")
+                    throw ArchiveTooLargeException("Archive has more than $maxEntries files")
                 }
                 val target = File(root, path).canonicalFile
                 if (!target.path.startsWith(root.path + File.separator)) {
@@ -56,15 +59,15 @@ object ArchiveExtractor {
                         written += read
                         if (written > maxEntryBytes) {
                             target.delete()
-                            throw IOException(
-                                "${entry.name} is larger than ${Formatting.bytes(maxEntryBytes)}; upload it as a single file instead"
+                            throw ArchiveTooLargeException(
+                                "${entry.name} is larger than ${Formatting.bytes(maxEntryBytes)}"
                             )
                         }
                         total += read
                         if (total > maxTotalBytes) {
                             target.delete()
-                            throw IOException(
-                                "Archive expands beyond ${Formatting.bytes(maxTotalBytes)}; upload it as a single file instead"
+                            throw ArchiveTooLargeException(
+                                "Archive expands beyond ${Formatting.bytes(maxTotalBytes)}"
                             )
                         }
                         out.write(buffer, 0, read)

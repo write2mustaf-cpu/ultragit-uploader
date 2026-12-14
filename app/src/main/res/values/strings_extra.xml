@@ -120,4 +120,7 @@
     <string name="reason_extracted_archive">Every file inside the archive is committed separately, so the repository holds the contents instead of one blob.</string>
 
     <string name="err_blob_mismatch">GitHub stored a different blob (%1$s) than the file that was read (%2$s). The commit was aborted so the repository keeps no corrupted copy.</string>
+
+    <string name="unpack_archives">Unpack ZIP/APK into files</string>
+    <string name="unpack_archives_hint">ZIP archives up to 300 MB are committed as their individual files (one commit). Larger ones, or archives with more than 400 files, are stored as a single file automatically.</string>
 </resources>
