@@ -4,6 +4,39 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.13] — 2026-12-14
+
+Git LFS never worked. A live test found three separate faults; all are fixed and verified.
+
+### Fixed
+
+- **The batch request went to the wrong host.** It posted to
+  `api.github.com/repos/{owner}/{repo}/git/lfs/objects/batch`, an endpoint that does not exist, so
+  every LFS upload ended in 404 and was reported as *"LFS is not enabled"*. It now posts to
+  `github.com/{owner}/{repo}.git/info/lfs/objects/batch` with HTTP basic auth
+  (`x-access-token:<token>`), which is what the Git LFS protocol specifies.
+- **The `verify` step was never called.** GitHub answers a batch with `upload` *and* `verify`. The
+  bytes reached storage, but the object was never registered, so a clone could not fetch it. The
+  engine now calls `verify` for every object and retries it with the configured policy.
+- **`.gitattributes` was left alone.** A pointer file is only useful when git knows the path is
+  LFS-tracked; otherwise a clone gets the 130-byte pointer text instead of the file. The upload now
+  appends `<pattern> filter=lfs diff=lfs merge=lfs -text` when it is missing, and leaves an existing
+  entry untouched.
+
+### Changed
+
+- `Base64Codec`, a small pure-Kotlin encoder/decoder, replaces `android.util.Base64` on the network
+  and upload paths. `android.util.Base64` is stubbed out in JVM tests (it silently returned null and
+  produced `Authorization: Basic null`), which is how the auth failure stayed hidden.
+- `GitHubApi.getFileText` reads a small text file from a branch, used for `.gitattributes`.
+
+### Verified live
+
+`LfsLiveTest` uploads a 256 KB object through the batch API, verifies it, commits the pointer and
+`.gitattributes` to a throw-away branch, then asks GitHub for a second batch — **no `upload` action**
+comes back, which is GitHub's own statement that the object is stored. The branch is deleted after.
+All three live tests pass together: release upload, unpack, LFS.
+
 ## [1.0.12] — 2026-12-14
 
 Branch names that do not exist yet now work, and the multi-gigabyte claim is measured.
@@ -332,6 +365,7 @@ First complete release.
   logged.
 - Optional Shizuku support for privileged folder access, always with explicit consent.
 
+[1.0.13]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.13
 [1.0.12]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.12
 [1.0.11]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.11
 [1.0.10]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.10

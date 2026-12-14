@@ -68,7 +68,8 @@ Not verified here, because it needs hardware or a special repository:
   What *is* measured: a **4 GiB** file split, hashed part by part and reassembled under a **256 MB**
   heap with **18 MB** peak usage (`LargeFileStreamingTest`, 109 s), so memory cost does not grow with
   file size.
-- Git LFS end-to-end: it needs a repository with LFS enabled and LFS bandwidth quota.
+- Git LFS bandwidth limits: the object round trip is verified live (`LfsLiveTest`), but the quota
+  itself is not exercised.
 
 ## Features
 
@@ -250,20 +251,20 @@ layout mirrors correctly under RTL.
 
 ## Download
 
-Latest signed build: **[v1.0.12](https://github.com/write2mustaf-cpu/ultragit-uploader/releases/latest)**
+Latest signed build: **[v1.0.13](https://github.com/write2mustaf-cpu/ultragit-uploader/releases/latest)**
 
 | File | Purpose |
 | --- | --- |
-| `UltraGit-Uploader-1.0.12-release.apk` | signed, installable on Android 7+ |
-| `UltraGit-Uploader-1.0.12-debug.apk` | debug-signed, for logcat |
-| `ultragit-uploader-1.0.12-source.tar.gz` | source snapshot |
+| `UltraGit-Uploader-1.0.13-release.apk` | signed, installable on Android 7+ |
+| `UltraGit-Uploader-1.0.13-debug.apk` | debug-signed, for logcat |
+| `ultragit-uploader-1.0.13-source.tar.gz` | source snapshot |
 | `SHA256SUMS` | checksums for all of the above |
 
 Verify before installing:
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
-apksigner verify --print-certs UltraGit-Uploader-1.0.12-release.apk
+apksigner verify --print-certs UltraGit-Uploader-1.0.13-release.apk
 ```
 
 ## Build and install
@@ -304,8 +305,8 @@ bash scripts/build-dist.sh            # tests, builds release+debug, verifies si
 `scripts/build-dist.sh` produces:
 
 ```
-dist/UltraGit-Uploader-1.0.12-release.apk   signed, installable
-dist/UltraGit-Uploader-1.0.12-debug.apk     debug-signed
+dist/UltraGit-Uploader-1.0.13-release.apk   signed, installable
+dist/UltraGit-Uploader-1.0.13-debug.apk     debug-signed
 dist/SHA256SUMS                            checksums
 ```
 
@@ -322,7 +323,7 @@ paste it in Settings; it is encrypted at rest.
 ```bash
 ULTRAGIT_LARGE_TESTS=1 ./gradlew :app:testDebugUnitTest -PtestMaxHeap=256m \
   --tests '*LargeFileStreamingTest*'      # 4 GiB payload under a 256 MB heap
-./gradlew :app:testDebugUnitTest          # 81 JVM tests (+2 live and 1 large test that skip themselves unless enabled)
+./gradlew :app:testDebugUnitTest          # 85 JVM tests (+3 live and 1 large test that skip themselves unless enabled)
 ```
 
 The first run downloads Robolectric's Android runtime jars, so it needs network access once.

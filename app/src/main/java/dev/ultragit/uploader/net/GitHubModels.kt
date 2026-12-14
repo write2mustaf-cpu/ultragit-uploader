@@ -106,6 +106,9 @@ data class GhCreatedFile(val content: GhCreatedContent? = null, val commit: GhCo
 data class GhContent(val sha: String = "", val path: String = "", val size: Long = 0, val type: String? = null)
 
 @Serializable
+data class GhFileBody(val sha: String = "", val content: String? = null, val encoding: String? = null)
+
+@Serializable
 data class GhCreatedContent(val sha: String = "", val path: String = "", val size: Long = 0)
 
 // ---- Git LFS ----

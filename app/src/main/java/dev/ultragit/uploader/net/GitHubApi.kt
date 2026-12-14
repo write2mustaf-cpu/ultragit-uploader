@@ -1,5 +1,6 @@
 package dev.ultragit.uploader.net
 
+import dev.ultragit.uploader.core.Base64Codec
 import dev.ultragit.uploader.core.SpeedLimiter
 import dev.ultragit.uploader.core.ThrottleException
 import dev.ultragit.uploader.core.ThrottledInputStream
@@ -307,6 +308,19 @@ class GitHubApi(
         if (e.isNotFound) null else throw e
     }
 
+    /** Reads a small text file (`.gitattributes`, a pointer) from a branch, or null when absent. */
+    suspend fun getFileText(owner: String, repo: String, path: String, branch: String): String? = try {
+        val file: GhFileBody = getJson(
+            "/repos/$owner/$repo/contents/${encPath(path)}?ref=${encQuery(branch)}",
+            GhFileBody.serializer()
+        )
+        file.content
+            ?.replace("\n", "")
+            ?.let { String(Base64Codec.decode(it), Charsets.UTF_8) }
+    } catch (e: GitHubException) {
+        if (e.isNotFound) null else throw e
+    }
+
     suspend fun putFile(
         owner: String,
         repo: String,
@@ -409,18 +423,44 @@ class GitHubApi(
 
     // ---------------------------------------------------------------- Git LFS
 
+    /**
+     * The LFS batch endpoint lives on the web host (`https://github.com/<owner>/<repo>.git/info/lfs`),
+     * not on the REST host, and it authenticates with HTTP basic auth where the token is the password.
+     */
     suspend fun lfsBatch(owner: String, repo: String, oid: String, size: Long): LfsBatchResponse {
         val payload = json.encodeToString(
             LfsBatchRequest.serializer(),
             LfsBatchRequest(objects = listOf(LfsObjectRef(oid, size)))
         )
-        val request = builder("/repos/$owner/$repo/git/lfs/objects/batch", body = payload.toRequestBody(LFS_JSON))
+        val token = tokenProvider()?.takeIf { it.isNotBlank() }
+        val auth = token?.let { "Basic " + Base64Codec.encode("x-access-token:$it".toByteArray(Charsets.UTF_8)) }
+        val request = Request.Builder()
+            .url("${config.webBaseUrl}/$owner/$repo.git/info/lfs/objects/batch")
             .header("Accept", "application/vnd.git-lfs+json")
             .header("Content-Type", "application/vnd.git-lfs+json")
+            .header("User-Agent", "UltraGitUploader/1.0 (Android)")
+            .apply { auth?.let { header("Authorization", it) } }
+            .post(payload.toRequestBody(LFS_JSON))
             .build()
         return execute(request).use { response ->
             json.decodeFromString(LfsBatchResponse.serializer(), response.body?.string() ?: "{}")
         }
+    }
+
+    /**
+     * GitHub answers a batch with `upload` and `verify`. Bytes land in storage on `upload`, but the
+     * object only counts as stored once `verify` accepts it — skip this and clones cannot fetch it.
+     */
+    suspend fun verifyLfsObject(href: String, headers: Map<String, String>, oid: String, size: Long) {
+        val payload = "{\"oid\":\"$oid\",\"size\":$size}"
+        val builder = Request.Builder()
+            .url(href)
+            .header("Accept", "application/vnd.git-lfs+json")
+            .header("Content-Type", "application/vnd.git-lfs+json")
+            .header("User-Agent", "UltraGitUploader/1.0 (Android)")
+            .post(payload.toRequestBody(LFS_JSON))
+        headers.forEach { (k, v) -> builder.header(k, v) }
+        execute(builder.build()).close()
     }
 
     suspend fun uploadLfsObject(

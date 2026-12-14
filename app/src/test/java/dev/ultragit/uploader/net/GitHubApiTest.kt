@@ -1,5 +1,6 @@
 package dev.ultragit.uploader.net
 
+import dev.ultragit.uploader.core.Base64Codec
 import dev.ultragit.uploader.core.SpeedLimiter
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -156,12 +157,30 @@ class GitHubApiTest {
         )
         val batch = api().lfsBatch("octo", "repo", "abc", 5)
         val request = server.takeRequest()
-        assertEquals("/repos/octo/repo/git/lfs/objects/batch", request.path)
+        assertEquals("/octo/repo.git/info/lfs/objects/batch", request.path)
         assertEquals("application/vnd.git-lfs+json", request.getHeader("Accept"))
+        assertEquals(
+            "LFS authenticates with basic auth, not the REST bearer token",
+            "Basic " + Base64Codec.encode("x-access-token:test-token".toByteArray()),
+            request.getHeader("Authorization")
+        )
         val body = request.body.readUtf8()
         assertTrue(body.contains("\"objects\":[{\"oid\":\"abc\",\"size\":5}]"))
         assertTrue(body.contains("\"operation\":\"upload\""))
         assertEquals("https://example/upload", batch.objects.first().actions["upload"]?.href)
+    }
+
+    @Test
+    fun `lfs verify finalises the upload`() = runBlocking {
+        server.enqueue(json("{}"))
+
+        api().verifyLfsObject("${config.webBaseUrl}/verify", mapOf("Authorization" to "RemoteAuth x"), "abc", 5)
+
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/verify", request.path)
+        assertEquals("RemoteAuth x", request.getHeader("Authorization"))
+        assertEquals("""{"oid":"abc","size":5}""", request.body.readUtf8())
     }
 
     @Test

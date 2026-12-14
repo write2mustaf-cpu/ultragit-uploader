@@ -7,6 +7,7 @@ import dev.ultragit.uploader.R
 import dev.ultragit.uploader.core.ArchiveExtractor
 import dev.ultragit.uploader.core.ArchiveTooLargeException
 import dev.ultragit.uploader.core.ArchiveLimits
+import dev.ultragit.uploader.core.Base64Codec
 import dev.ultragit.uploader.core.ChunkPlanner
 import dev.ultragit.uploader.core.Destination
 import dev.ultragit.uploader.core.FileHasher
@@ -892,10 +893,16 @@ class UploadEngine(
         } else {
             logger.info("lfs", "LFS object ${oid.take(12)}… already present, skipping upload")
         }
+        obj.actions["verify"]?.let { verify ->
+            retrying(RetryPolicy(maxAttempts = cfg.maxRetries)) {
+                api.verifyLfsObject(verify.href, verify.header, oid, part.size)
+            }
+        }
         dao.markPart(task.id, part.idx, PartStatus.VERIFIED.name, null, part.size)
         report(task, TaskStatus.UPLOADING.name, 1, part.size, 1, part.size, part.size, force = true)
 
         val path = task.remotePath.ifBlank { task.fileName }
+        ensureGitAttributes(task, api, path)
         val pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:$oid\nsize ${part.size}\n"
         val pointerSha = Hashing.gitBlobSha1(pointer.toByteArray(Charsets.UTF_8))
         val existingSha = api.getFileSha(task.owner, task.repo, path, task.branch)
@@ -903,10 +910,42 @@ class UploadEngine(
             logger.info("lfs", "Pointer $path already up to date")
             return
         }
-        val base64 = android.util.Base64.encodeToString(pointer.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP)
+        val base64 = Base64Codec.encode(pointer.toByteArray(Charsets.UTF_8))
         val message = task.commitMessage?.takeIf { it.isNotBlank() }
             ?: "Add ${task.fileName} via Git LFS (Ultra Git Uploader)"
         api.putFile(task.owner, task.repo, path, base64, message, task.branch, existingSha)
+    }
+
+    /**
+     * A pointer file is only useful if git knows the path is LFS-tracked, otherwise a clone gets the
+     * 130-byte pointer text instead of the file. This keeps `.gitattributes` in step with the upload.
+     */
+    private suspend fun ensureGitAttributes(task: UploadTaskEntity, api: GitHubApi, path: String) {
+        val pattern = if (path.contains('.')) "*." + path.substringAfterLast('.') else path
+        try {
+            val existing = api.getFileText(task.owner, task.repo, ".gitattributes", task.branch)
+            val tracked = existing?.lineSequence()?.any {
+                it.trim().startsWith(pattern) && it.contains("filter=lfs")
+            } == true
+            if (tracked) return
+            val prefix = existing?.let { if (it.isEmpty() || it.endsWith("\n")) it else "$it\n" } ?: ""
+            val updated = "$prefix$pattern filter=lfs diff=lfs merge=lfs -text\n"
+            val base64 = Base64Codec.encode(updated.toByteArray(Charsets.UTF_8))
+            api.putFile(
+                owner = task.owner,
+                repo = task.repo,
+                path = ".gitattributes",
+                contentBase64 = base64,
+                message = "Track $pattern with Git LFS (Ultra Git Uploader)",
+                branch = task.branch,
+                existingSha = api.getFileSha(task.owner, task.repo, ".gitattributes", task.branch)
+            )
+            logger.info("lfs", "Added $pattern to .gitattributes")
+        } catch (c: CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            logger.warn("lfs", "Could not update .gitattributes: ${t.message}")
+        }
     }
 
     // ------------------------------------------------------------------ releases & verification
