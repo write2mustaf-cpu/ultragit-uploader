@@ -6,6 +6,7 @@ import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -23,15 +24,21 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val container = (applicationContext as UltraGitApp).container
         // Escape hatch: on devices where a dataSync foreground service is rejected, the queue can
         // still drain while the app is open instead of taking the process down.
-        if (container.settings.current.foregroundService) runCatching {
-            setForeground(
-                container.notifier.foregroundInfo(
-                    title = applicationContext.getString(R.string.notif_title, applicationContext.getString(R.string.app_name)),
-                    text = applicationContext.getString(R.string.home_subtitle),
-                    percent = 0,
-                    indeterminate = true
+        if (container.settings.current.foregroundService) {
+            try {
+                setForeground(
+                    container.notifier.foregroundInfo(
+                        title = applicationContext.getString(R.string.notif_title, applicationContext.getString(R.string.app_name)),
+                        text = applicationContext.getString(R.string.home_subtitle),
+                        percent = 0,
+                        indeterminate = true
+                    )
                 )
-            )
+            } catch (t: Throwable) {
+                // Some OEM builds refuse a dataSync service started from the background. Say so in
+                // the log instead of letting the queue die silently when the app leaves the screen.
+                container.logger.warn("worker", "Background service refused: ${t.message}")
+            }
         }
         return try {
             container.engine.awaitIdle()
@@ -52,6 +59,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                         .build()
                 )
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .addTag(UNIQUE_NAME)
                 .build()
             runCatching {

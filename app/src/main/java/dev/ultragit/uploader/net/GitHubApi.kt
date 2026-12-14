@@ -276,6 +276,18 @@ class GitHubApi(
         return sendJson("/repos/$owner/$repo/git/commits", "POST", payload, GhCommit.serializer())
     }
 
+    suspend fun createRef(owner: String, repo: String, branch: String, sha: String) {
+        val payload = "{\"ref\":\"refs/heads/$branch\",\"sha\":\"$sha\"}"
+        sendJson("/repos/$owner/$repo/git/refs", "POST", payload, GhRef.serializer())
+    }
+
+    /** Removes a branch. Used to clean up short-lived upload branches. */
+    suspend fun deleteRef(owner: String, repo: String, branch: String) {
+        execute(
+            builder("/repos/$owner/$repo/git/refs/heads/${encPath(branch)}").delete().build()
+        ).close()
+    }
+
     suspend fun updateRef(owner: String, repo: String, branch: String, sha: String) {
         val payload = "{\"sha\":\"$sha\",\"force\":false}"
         execute(

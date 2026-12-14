@@ -4,6 +4,41 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.11] — 2026-12-14
+
+Proven against real GitHub, and the background service now reports its own refusals.
+
+### Verified end to end (not simulated)
+
+Two opt-in live tests ran against `api.github.com` with a real token:
+
+1. **Multi-part release upload** — 12 MB in two 8 MiB parts, GitHub's own `sha256:` digest compared
+   with the local one for each part, both parts downloaded again, reassembled, and the original
+   SHA-256 matched byte for byte. The throw-away release was deleted afterwards.
+2. **Unpack path** — a ZIP with a Kotlin source file, a 300 KB binary and an Arabic markdown file
+   was extracted, each entry uploaded as a blob, committed to a temporary branch, and GitHub's
+   stored blob id compared with the id computed locally for every file. The branch was deleted.
+
+Run them yourself:
+
+```
+ULTRAGIT_LIVE_TESTS=1 GITHUB_TOKEN=... ULTRAGIT_TEST_REPO=owner/repo \
+  gradle :app:testDebugUnitTest --tests '*GitHubLiveTest*' --tests '*RepoTreeLiveTest*'
+```
+
+### Fixed
+
+- **A refused background service is no longer silent.** When an OEM build rejects the `dataSync`
+  foreground service, the log now says *"Background service refused: …"* instead of letting the
+  queue die quietly once the app leaves the screen.
+- **The queue worker asks to be expedited** (`RUN_AS_NON_EXPEDITED_WORK_REQUEST`), so an upload
+  starts immediately after queueing instead of waiting for a scheduler window.
+
+### Added
+
+- `GitHubApi.createRef` / `deleteRef`, used to commit to a short-lived branch and clean it up.
+- `RepoTreeLiveTest`, the unpack round-trip described above (skips itself unless enabled).
+
 ## [1.0.10] — 2026-12-14
 
 No more silent exits. Every path that could close the app now ends in a visible error instead.
@@ -277,6 +312,7 @@ First complete release.
   logged.
 - Optional Shizuku support for privileged folder access, always with explicit consent.
 
+[1.0.11]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.11
 [1.0.10]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.10
 [1.0.9]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.9
 [1.0.8]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.8

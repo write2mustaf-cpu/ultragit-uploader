@@ -247,20 +247,20 @@ layout mirrors correctly under RTL.
 
 ## Download
 
-Latest signed build: **[v1.0.10](https://github.com/write2mustaf-cpu/ultragit-uploader/releases/latest)**
+Latest signed build: **[v1.0.11](https://github.com/write2mustaf-cpu/ultragit-uploader/releases/latest)**
 
 | File | Purpose |
 | --- | --- |
-| `UltraGit-Uploader-1.0.10-release.apk` | signed, installable on Android 7+ |
-| `UltraGit-Uploader-1.0.10-debug.apk` | debug-signed, for logcat |
-| `ultragit-uploader-1.0.10-source.tar.gz` | source snapshot |
+| `UltraGit-Uploader-1.0.11-release.apk` | signed, installable on Android 7+ |
+| `UltraGit-Uploader-1.0.11-debug.apk` | debug-signed, for logcat |
+| `ultragit-uploader-1.0.11-source.tar.gz` | source snapshot |
 | `SHA256SUMS` | checksums for all of the above |
 
 Verify before installing:
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
-apksigner verify --print-certs UltraGit-Uploader-1.0.10-release.apk
+apksigner verify --print-certs UltraGit-Uploader-1.0.11-release.apk
 ```
 
 ## Build and install
@@ -301,8 +301,8 @@ bash scripts/build-dist.sh            # tests, builds release+debug, verifies si
 `scripts/build-dist.sh` produces:
 
 ```
-dist/UltraGit-Uploader-1.0.10-release.apk   signed, installable
-dist/UltraGit-Uploader-1.0.10-debug.apk     debug-signed
+dist/UltraGit-Uploader-1.0.11-release.apk   signed, installable
+dist/UltraGit-Uploader-1.0.11-debug.apk     debug-signed
 dist/SHA256SUMS                            checksums
 ```
 
@@ -317,7 +317,7 @@ paste it in Settings; it is encrypted at rest.
 ## Tests
 
 ```bash
-./gradlew :app:testDebugUnitTest          # 80 JVM tests (+1 live test that skips itself)
+./gradlew :app:testDebugUnitTest          # 80 JVM tests (+2 live tests that skip themselves unless ULTRAGIT_LIVE_TESTS=1)
 ```
 
 The first run downloads Robolectric's Android runtime jars, so it needs network access once.
