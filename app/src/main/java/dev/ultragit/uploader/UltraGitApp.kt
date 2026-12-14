@@ -13,6 +13,7 @@ import dev.ultragit.uploader.net.DeviceFlowAuth
 import dev.ultragit.uploader.net.GitHubApi
 import dev.ultragit.uploader.net.HttpClientFactory
 import dev.ultragit.uploader.upload.UploadEngine
+import dev.ultragit.uploader.upload.RestoreNotifier
 import dev.ultragit.uploader.upload.UploadNotifier
 import dev.ultragit.uploader.util.AppLogger
 import dev.ultragit.uploader.util.CrashReporter
@@ -41,6 +42,7 @@ class AppContainer(private val app: Application) {
     val settings = SettingsStore(app, scope)
     val logger = AppLogger(database.logDao(), scope)
     val notifier = UploadNotifier(app)
+    val restoreNotifier = RestoreNotifier(app)
     val limiter = SpeedLimiter(0)
     val http = HttpClientFactory.create()
     val sourceResolver = SourceResolver(app)

@@ -9,7 +9,6 @@ import dev.ultragit.uploader.core.Reassembler
 import dev.ultragit.uploader.core.RestoreSpace
 import dev.ultragit.uploader.core.SpeedLimiter
 import dev.ultragit.uploader.core.UploadManifest
-import dev.ultragit.uploader.net.GhRelease
 import dev.ultragit.uploader.net.GitHubApi
 import dev.ultragit.uploader.net.RangeNotHonoredException
 import dev.ultragit.uploader.util.AppLogger
@@ -35,12 +34,12 @@ class ReleaseRestoreService(
     suspend fun restoreAndWrite(
         owner: String,
         repo: String,
-        release: GhRelease,
+        releaseId: Long,
         output: OutputStream,
         onProgress: (Progress) -> Unit
     ): UploadManifest = withContext(Dispatchers.IO) {
         val api = apiFactory()
-        val assets = api.listAssets(owner, repo, release.id)
+        val assets = api.listAssets(owner, repo, releaseId)
         val manifestAsset = assets.firstOrNull { it.name.endsWith(UploadManifest.ASSET_SUFFIX) }
             ?: throw IOException("NO_MANIFEST")
         val manifest = readManifest(api, manifestAsset)
@@ -48,7 +47,7 @@ class ReleaseRestoreService(
         if (errors.isNotEmpty()) throw IOException(errors.joinToString("; "))
 
         val byName = assets.associateBy { it.name }
-        val workDir = File(context.cacheDir, "restore/${release.id}").apply { mkdirs() }
+        val workDir = File(context.cacheDir, "restore/$releaseId").apply { mkdirs() }
         val largestPart = manifest.parts.maxOfOrNull { it.size } ?: 0L
         val available = workDir.usableSpace
         if (!RestoreSpace.enough(manifest.size, largestPart, available)) {

@@ -43,6 +43,11 @@
             android:name=".util.ShellUserService"
             android:exported="false" />
 
+        <service
+            android:name=".upload.RestoreService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- WorkManager's foreground service needs an explicit type on Android 14+. -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"

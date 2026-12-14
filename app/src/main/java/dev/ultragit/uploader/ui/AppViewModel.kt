@@ -142,6 +142,22 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         safeLaunch {
             auth.collect { state -> if (state.isConnected && repos.value.isEmpty()) refreshRepos() }
         }
+        safeLaunch {
+            dev.ultragit.uploader.upload.RestoreService.status.collect { status ->
+                restoreState.value = RestoreState(
+                    running = status.running,
+                    phase = status.phase,
+                    done = status.done,
+                    total = status.total,
+                    message = status.message,
+                    finished = status.finished
+                )
+                when {
+                    status.finished -> detailMessage.value = "RESTORED"
+                    status.error != null -> detailError.value = status.error
+                }
+            }
+        }
         refreshShizuku()
     }
 
@@ -602,43 +618,21 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     fun restoreRelease(release: GhRelease, target: Uri) {
         val repo = detailRepo.value ?: return
-        safeLaunch {
-            restoreState.value = RestoreState(running = true, phase = "prepare")
-            val service = dev.ultragit.uploader.upload.ReleaseRestoreService(
-                context = container.context,
-                apiFactory = { container.api },
-                logger = container.logger,
-                limiter = container.limiter
+        restoreState.value = RestoreState(running = true, phase = "prepare")
+        dev.ultragit.uploader.upload.RestoreService.start(
+            container.context,
+            dev.ultragit.uploader.upload.RestoreRunner.Request(
+                owner = ownerOf(repo),
+                repo = repo.name,
+                releaseId = release.id,
+                releaseName = release.name?.takeIf { it.isNotBlank() } ?: release.tagName,
+                target = target
             )
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    val stream = container.context.contentResolver.openOutputStream(target)
-                        ?: throw IOException("Cannot open destination")
-                    stream.use { out ->
-                        service.restoreAndWrite(
-                            owner = ownerOf(repo),
-                            repo = repo.name,
-                            release = release,
-                            output = out
-                        ) { progress ->
-                            restoreState.value = RestoreState(
-                                running = true,
-                                phase = progress.phase,
-                                done = progress.done,
-                                total = progress.total,
-                                message = progress.message
-                            )
-                        }
-                    }
-                }
-            }.onSuccess {
-                restoreState.value = restoreState.value.copy(running = false, finished = true)
-                detailMessage.value = "RESTORED"
-            }.onFailure {
-                restoreState.value = restoreState.value.copy(running = false, message = friendly(it))
-                detailError.value = friendly(it)
-            }
-        }
+        )
+    }
+
+    fun cancelRestore() {
+        dev.ultragit.uploader.upload.RestoreService.cancel(container.context)
     }
 
     // ---------------------------------------------------------------- settings

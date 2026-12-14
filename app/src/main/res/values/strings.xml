@@ -221,6 +221,16 @@
     <string name="token_required">Enter a token first</string>
 
     <!-- Notifications -->
+    <string name="channel_restore">Restores</string>
+    <string name="restore_channel_note">Downloading and verifying release parts</string>
+    <string name="restore_notif_title">Restoring %1$s</string>
+    <string name="restore_notif_prepare">Reading the manifest</string>
+    <string name="restore_notif_progress">%1$s of %2$s</string>
+    <string name="restore_notif_reassemble">Checking parts and assembling the file</string>
+    <string name="restore_notif_write">Writing to the destination</string>
+    <string name="restore_notif_done">%1$s restored and verified</string>
+    <string name="restore_notif_failed">Restore failed: %1$s</string>
+    <string name="restore_notif_cancelled">Restore of %1$s cancelled</string>
     <string name="channel_uploads">Uploads</string>
     <string name="notif_title">Uploading %1$s</string>
     <string name="notif_progress">%1$d%% · %2$s</string>

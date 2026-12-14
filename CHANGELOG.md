@@ -4,6 +4,29 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.16] — 2026-12-15
+
+A restore now survives the app leaving the screen, and the test suite drives the real service.
+
+### Added
+
+- **`RestoreService`**: restores run in a `dataSync` foreground service instead of the screen's
+  coroutine, with a progress notification (phase, bytes, percentage), a **Cancel** action and a
+  separate result notification for restored / failed / cancelled. Progress lives in a process-wide
+  `StateFlow`, so rotating the phone or reopening the app reattaches to a restore already in flight.
+- **Cancel** button in the release dialog while a restore is running.
+- **`RestoreRunner`**: the restore path without the service plumbing, so tests can drive it directly.
+- Tests: `RestoreRunnerTest` (a fake asset API serves a two-part release; the output must be
+  byte-identical, every part verified and consumed, and a corrupted part must write nothing) and
+  `RestoreServiceTest` (foreground start, failure reporting, self-stop, cancel). 101 JVM tests.
+
+### Changed
+
+- `ReleaseRestoreService` takes a release id instead of a whole `GhRelease`.
+- Stale `cache/restore/<id>` directories left by a killed process are removed before the next run.
+- Cancelling is reported as *cancelled* even when a blocking download keeps running for a few seconds
+  after `cancel()`, instead of surfacing whatever exception the interrupted call threw.
+
 ## [1.0.15] — 2026-12-15
 
 A 50 GB restore now fits in a phone's free space, and the UI has pictures to prove it.

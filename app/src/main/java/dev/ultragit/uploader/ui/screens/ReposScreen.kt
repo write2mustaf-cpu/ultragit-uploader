@@ -258,11 +258,17 @@ private fun RepoDetailDialog(
                     Spacer(Modifier.height(6.dp))
                     val fraction = if (restore.total > 0) (restore.done.toFloat() / restore.total) else 0f
                     LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-                    Text(
-                        text = "${restore.phase} ${Formatting.bytes(restore.done)} / ${Formatting.bytes(restore.total)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "${restore.phase} ${Formatting.bytes(restore.done)} / ${Formatting.bytes(restore.total)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = { vm.cancelRestore() }) {
+                            Text(stringResource(R.string.cancel))
+                        }
+                    }
                 }
 
                 Row(

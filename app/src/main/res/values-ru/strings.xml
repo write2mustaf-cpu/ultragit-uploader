@@ -211,6 +211,16 @@
     <string name="token_saved">Токен зашифрован в Android Keystore</string>
     <string name="token_required">Сначала введите токен</string>
 
+    <string name="channel_restore">Восстановления</string>
+    <string name="restore_channel_note">Загрузка и проверка частей релиза</string>
+    <string name="restore_notif_title">Восстановление %1$s</string>
+    <string name="restore_notif_prepare">Чтение манифеста</string>
+    <string name="restore_notif_progress">%1$s из %2$s</string>
+    <string name="restore_notif_reassemble">Проверка частей и сборка файла</string>
+    <string name="restore_notif_write">Запись в место назначения</string>
+    <string name="restore_notif_done">%1$s восстановлен и проверен</string>
+    <string name="restore_notif_failed">Ошибка восстановления: %1$s</string>
+    <string name="restore_notif_cancelled">Восстановление %1$s отменено</string>
     <string name="channel_uploads">Загрузки</string>
     <string name="notif_title">Загрузка %1$s</string>
     <string name="notif_progress">%1$d%% · %2$s</string>

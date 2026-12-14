@@ -174,6 +174,22 @@ cat archive.zip.part0* > archive.zip
 sha256sum archive.zip   # must equal the manifest's top-level sha256
 ```
 
+### Restoring in the background
+
+A 50 GB restore takes hours, so it does not run in the screen's coroutine. Tapping *Restore* starts
+`RestoreService`, a `dataSync` foreground service with its own notification:
+
+- live progress (phase, bytes, percentage) and a **Cancel** action, both in the notification and in
+  the release dialog;
+- the transfer keeps going when the app is backgrounded, the screen locks or the activity is
+  recreated — progress is read from a process-wide `StateFlow`, so the dialog reattaches to a restore
+  already in flight;
+- one restore at a time: starting another cancels the first, and a stale `cache/restore/<id>` from a
+  killed process is deleted before the next run;
+- the result is reported as a second notification (restored and verified / failed / cancelled) and in
+  the app log. Cancelling is reported as cancelled even when a blocking read keeps running for a few
+  more seconds.
+
 ### Restore within a phone's free space
 
 Restoring a 50 GB release needs the parts *and* the file they become. The app checks free space
@@ -268,6 +284,7 @@ the PNGs. Regenerate them with `ULTRAGIT_SCREENSHOTS=1 ./gradlew :app:testDebugU
 - The throttle is a shared token bucket, so the cap applies to the sum of parallel parts.
 - Progress is emitted at most every 250 ms, persisted at most once per second and pushed to the
   notification at most every 1.5 s, so a long transfer does not hammer the database or the UI.
+- Restores run in a `dataSync` foreground service, so the transfer survives the app leaving the screen.
 - WorkManager constraints (`NetworkType.CONNECTED`, optional unmetered-only) avoid waking the radio
   for nothing.
 
@@ -345,7 +362,7 @@ paste it in Settings; it is encrypted at rest.
 ```bash
 ULTRAGIT_LARGE_TESTS=1 ./gradlew :app:testDebugUnitTest -PtestMaxHeap=256m \
   --tests '*LargeFileStreamingTest*'      # 4 GiB payload under a 256 MB heap
-./gradlew :app:testDebugUnitTest          # 97 JVM tests (+3 live, 1 large and 1 screenshot test that skip unless enabled)
+./gradlew :app:testDebugUnitTest          # 101 JVM tests (+3 live, 1 large and 1 screenshot test that skip unless enabled)
 ```
 
 The first run downloads Robolectric's Android runtime jars, so it needs network access once.
@@ -391,7 +408,6 @@ sha256sum big.iso   # must equal the manifest's top-level sha256
 
 - Instrumented UI tests (Compose) and a device farm run.
 - Optional R8 configuration with serialization keep rules.
-- Background restore with WorkManager (currently restore runs while the app is in the foreground).
 - Repository file browser actions (rename/delete) using the Git Data API.
 - Resumable single-asset upload if GitHub ever exposes one.
 

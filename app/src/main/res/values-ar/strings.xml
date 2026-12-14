@@ -211,6 +211,16 @@
     <string name="token_saved">الرمز مشفَّر بمخزن مفاتيح Android</string>
     <string name="token_required">أدخل الرمز أولاً</string>
 
+    <string name="channel_restore">عمليات الاستعادة</string>
+    <string name="restore_channel_note">تنزيل أجزاء الإصدار والتحقق منها</string>
+    <string name="restore_notif_title">استعادة %1$s</string>
+    <string name="restore_notif_prepare">قراءة ملف الوصف</string>
+    <string name="restore_notif_progress">%1$s من %2$s</string>
+    <string name="restore_notif_reassemble">التحقق من الأجزاء وتجميع الملف</string>
+    <string name="restore_notif_write">الكتابة إلى الوجهة</string>
+    <string name="restore_notif_done">تمت استعادة %1$s والتحقق منها</string>
+    <string name="restore_notif_failed">فشلت الاستعادة: %1$s</string>
+    <string name="restore_notif_cancelled">أُلغيت استعادة %1$s</string>
     <string name="channel_uploads">الرفع</string>
     <string name="notif_title">جارٍ رفع %1$s</string>
     <string name="notif_progress">%1$d%% · %2$s</string>
