@@ -127,6 +127,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Whatever the system did to the process, returning to the app must restart the queue.
+        runCatching { container.engine.kick() }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_OPEN_UPLOADS, false)) openUploadsInitially = true

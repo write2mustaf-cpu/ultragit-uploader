@@ -4,6 +4,31 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.10] — 2026-12-14
+
+No more silent exits. Every path that could close the app now ends in a visible error instead.
+
+### Fixed
+
+- **UI actions can no longer take the process down.** All 24 view-model entry points (pick files,
+  pick folder, queue, pause, resume, cancel, delete, verify, restore, sign-in, self-test) run through
+  one guarded launcher: an unexpected throwable is written to the log with its stack and shown as a
+  snackbar. An uncaught main-thread exception in a coroutine is exactly how "the app closes by
+  itself" happens, and that door is now shut.
+- **`OutOfMemoryError` has its own message.** It used to surface as a class name; now the task fails
+  with a translated explanation and a concrete fix (free storage, lower the part size).
+- **Returning to the app restarts the queue.** `onStart` kicks the engine, so a paused-by-the-system
+  queue resumes the moment the app is visible again.
+
+### Added
+
+- **Sudden-death watchdog.** While a task runs, a marker file records the task, the file, the app
+  version, the heap ceiling and the device's free memory. If the process disappears without clearing
+  it — the system reclaiming memory, an OEM battery manager, a native crash — the next launch logs
+  *"the app was killed while uploading"* with that snapshot, re-queues the task, and stops guessing.
+  This is the only way to see a kill that leaves no Java stack trace.
+- 2 watchdog tests (finished upload leaves no marker; a killed one is reported exactly once).
+
 ## [1.0.9] — 2026-12-14
 
 Unpacking is the default now, and it can never cost you a failed upload.
@@ -252,6 +277,7 @@ First complete release.
   logged.
 - Optional Shizuku support for privileged folder access, always with explicit consent.
 
+[1.0.10]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.10
 [1.0.9]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.9
 [1.0.8]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.8
 [1.0.7]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.7

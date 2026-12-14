@@ -16,6 +16,7 @@ import dev.ultragit.uploader.upload.UploadEngine
 import dev.ultragit.uploader.upload.UploadNotifier
 import dev.ultragit.uploader.util.AppLogger
 import dev.ultragit.uploader.util.CrashReporter
+import dev.ultragit.uploader.util.UploadWatchdog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -75,6 +76,13 @@ class AppContainer(private val app: Application) {
         }
         scope.launch {
             auth.refresh()
+            UploadWatchdog.consume(app)?.let { report ->
+                // The previous process vanished mid-upload: say so, with the memory it had.
+                logger.error(
+                    "watchdog",
+                    "The app was killed while uploading (system memory or battery manager).\n$report"
+                )
+            }
             engine.recoverInterrupted()
         }
     }

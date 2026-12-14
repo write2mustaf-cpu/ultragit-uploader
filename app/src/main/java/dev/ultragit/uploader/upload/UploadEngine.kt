@@ -41,6 +41,7 @@ import dev.ultragit.uploader.net.GhTreeEntry
 import dev.ultragit.uploader.net.GitHubApi
 import dev.ultragit.uploader.net.GitHubException
 import dev.ultragit.uploader.util.AppLogger
+import dev.ultragit.uploader.util.UploadWatchdog
 import dev.ultragit.uploader.util.NetworkMonitor
 import dev.ultragit.uploader.util.awaitUnmetered
 import kotlinx.coroutines.CancellationException
@@ -318,6 +319,7 @@ class UploadEngine(
         try {
             task = task.copy(status = TaskStatus.PREPARING.name, error = null, updatedAt = now())
             dao.update(task)
+            UploadWatchdog.start(context, task.id, task.fileName, task.fileSize)
             report(task, TaskStatus.PREPARING.name, 0, 0, 0, 0, 0, force = true)
 
             val api = apiFactory()
@@ -420,6 +422,7 @@ class UploadEngine(
         } catch (t: Throwable) {
             fail(taskId, t)
         } finally {
+            UploadWatchdog.stop(context)
             runCatching { source?.close() }
             _progress.update { it - taskId }
             meters.remove(taskId)
@@ -492,6 +495,7 @@ class UploadEngine(
         withContext(NonCancellable) {
             val latest = dao.task(taskId) ?: return@withContext
             val message = when (t) {
+                is OutOfMemoryError -> "ERR_OOM"
                 is ThrottleException -> "RATE_LIMIT:${t.waitSeconds}"
                 is GitHubException -> when (t.status) {
                     413 -> context.getString(R.string.err_payload_too_large)

@@ -131,7 +131,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     val speedSamples = MutableStateFlow<List<Float>>(emptyList())
 
     init {
-        viewModelScope.launch {
+        safeLaunch {
             engine.progress.collect { map ->
                 val totalSpeed = map.values
                     .filter { it.phase == TaskStatus.UPLOADING.name }
@@ -139,7 +139,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 speedSamples.value = (speedSamples.value + totalSpeed.toFloat()).takeLast(60)
             }
         }
-        viewModelScope.launch {
+        safeLaunch {
             auth.collect { state -> if (state.isConnected && repos.value.isEmpty()) refreshRepos() }
         }
         refreshShizuku()
@@ -173,11 +173,11 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     // ---------------------------------------------------------------- auth
 
     fun refreshAuth() {
-        viewModelScope.launch { container.auth.refresh() }
+        safeLaunch { container.auth.refresh() }
     }
 
     fun signInWithToken(token: String) {
-        viewModelScope.launch {
+        safeLaunch {
             busy.value = true
             runCatching { container.auth.signInWithToken(token) }
                 .onSuccess {
@@ -190,7 +190,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun signInWithDeviceFlow(clientId: String, onCode: (String, String, String) -> Unit) {
-        viewModelScope.launch {
+        safeLaunch {
             busy.value = true
             runCatching {
                 container.auth.signInWithDeviceFlow(clientId) { code ->
@@ -212,9 +212,25 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     // ---------------------------------------------------------------- files
 
+    /**
+     * Every UI action funnels through here: an unexpected throwable becomes a logged error and a
+     * snackbar instead of an uncaught main-thread exception that closes the app.
+     */
+    private fun safeLaunch(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) =
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                runCatching { container.logger.error("ui", "Action failed: ${t.message}", t) }
+                runCatching { message.value = friendly(t) }
+            }
+        }
+
     fun addFiles(uris: List<Uri>) {
         if (uris.isEmpty()) return
-        viewModelScope.launch {
+        safeLaunch {
             val added = withContext(Dispatchers.IO) {
                 // A missing size is not a reason to drop the pick: the provider may only reveal it
                 // when the file is opened, so such files are planned during preparation.
@@ -226,7 +242,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun addFolder(treeUri: Uri) {
-        viewModelScope.launch {
+        safeLaunch {
             scanning.value = true
             val files = withContext(Dispatchers.IO) { container.sourceResolver.listTree(treeUri) }
             selectedFiles.value = (selectedFiles.value + files).distinctBy { it.uri }
@@ -249,7 +265,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     fun hashFile(file: SourceFile) {
         if (hashingUris.value.contains(file.uri)) return
         hashingUris.value = hashingUris.value + file.uri
-        viewModelScope.launch {
+        safeLaunch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     container.sourceResolver.openSource(Uri.parse(file.uri), file.size).use { source ->
@@ -316,7 +332,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     fun refreshRepos() {
         if (!auth.value.isConnected) return
-        viewModelScope.launch {
+        safeLaunch {
             loadingRepos.value = true
             runCatching { container.api.listRepos() }
                 .onSuccess {
@@ -337,7 +353,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     private fun loadBranches(repo: GhRepo) {
-        viewModelScope.launch {
+        safeLaunch {
             val owner = ownerOf(repo)
             runCatching { container.api.listBranches(owner, repo.name) }
                 .onSuccess { list ->
@@ -351,7 +367,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun createRepo(name: String, description: String, private: Boolean, onDone: (GhRepo) -> Unit = {}) {
-        viewModelScope.launch {
+        safeLaunch {
             busy.value = true
             runCatching { container.api.createRepo(name.trim(), description.trim().ifBlank { null }, private) }
                 .onSuccess { repo ->
@@ -388,7 +404,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             path = remotePath.value.trim()
         )
         val partSize = manualPartMiB.value.takeIf { it > 0 }?.toLong()?.times(1024L * 1024L)
-        viewModelScope.launch {
+        safeLaunch {
             busy.value = true
             runCatching {
                 engine.enqueue(files, destination, strategyChoice.value, partSize, null)
@@ -408,7 +424,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             return
         }
         if (selfTestRunning.value) return
-        viewModelScope.launch {
+        safeLaunch {
             selfTestRunning.value = true
             selfTestSteps.value = emptyList()
             runCatching { selfTest.run(ownerOf(repo), repo.name) }
@@ -428,7 +444,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     fun retry(taskId: String) = engine.resume(taskId)
 
     fun removeTask(taskId: String) {
-        viewModelScope.launch { engine.remove(taskId) }
+        safeLaunch { engine.remove(taskId) }
     }
 
     fun partsOf(taskId: String): StateFlow<List<PartEntity>> =
@@ -446,7 +462,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         detailAssets.value = emptyMap()
         detailError.value = null
         detailBusy.value = true
-        viewModelScope.launch {
+        safeLaunch {
             val owner = ownerOf(repo)
             runCatching { container.api.listBranches(owner, repo.name) }
                 .onSuccess { detailBranches.value = it }
@@ -468,7 +484,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     fun refreshReleases(repo: GhRepo? = detailRepo.value) {
         val target = repo ?: return
         detailBusy.value = true
-        viewModelScope.launch {
+        safeLaunch {
             val owner = ownerOf(target)
             runCatching { container.api.listReleases(owner, target.name) }
                 .onSuccess { releases ->
@@ -492,7 +508,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             detailError.value = "TAG_REQUIRED"
             return
         }
-        viewModelScope.launch {
+        safeLaunch {
             detailBusy.value = true
             val owner = ownerOf(repo)
             runCatching {
@@ -514,7 +530,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     fun deleteRelease(release: GhRelease) {
         val repo = detailRepo.value ?: return
-        viewModelScope.launch {
+        safeLaunch {
             detailBusy.value = true
             runCatching { container.api.deleteRelease(ownerOf(repo), repo.name, release.id) }
                 .onSuccess {
@@ -528,7 +544,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     fun deleteAsset(release: GhRelease, asset: GhAsset) {
         val repo = detailRepo.value ?: return
-        viewModelScope.launch {
+        safeLaunch {
             runCatching { container.api.deleteAsset(ownerOf(repo), repo.name, asset.id) }
                 .onSuccess {
                     detailMessage.value = "ASSET_DELETED"
@@ -540,7 +556,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     fun verifyRelease(release: GhRelease) {
         val repo = detailRepo.value ?: return
-        viewModelScope.launch {
+        safeLaunch {
             verifyingReleaseId.value = release.id
             verifiedReleaseId.value = null
             val assets = detailAssets.value[release.id]
@@ -549,7 +565,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             if (manifestAsset == null) {
                 detailError.value = "MANIFEST_MISSING"
                 verifyingReleaseId.value = null
-                return@launch
+                return@safeLaunch
             }
             runCatching {
                 val manifest = downloadManifest(manifestAsset)
@@ -586,7 +602,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     fun restoreRelease(release: GhRelease, target: Uri) {
         val repo = detailRepo.value ?: return
-        viewModelScope.launch {
+        safeLaunch {
             restoreState.value = RestoreState(running = true, phase = "prepare")
             val service = dev.ultragit.uploader.upload.ReleaseRestoreService(
                 context = container.context,
@@ -628,11 +644,11 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     // ---------------------------------------------------------------- settings
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
-        viewModelScope.launch { container.settings.update(transform) }
+        safeLaunch { container.settings.update(transform) }
     }
 
     fun setLanguage(tag: String) {
-        viewModelScope.launch { container.settings.update { it.copy(language = tag) } }
+        safeLaunch { container.settings.update { it.copy(language = tag) } }
         val locales = if (tag == "system") LocaleListCompat.getEmptyLocaleList()
         else LocaleListCompat.forLanguageTags(tag)
         AppCompatDelegate.setApplicationLocales(locales)
@@ -641,7 +657,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     // ---------------------------------------------------------------- logs & shizuku
 
     fun clearLogs() {
-        viewModelScope.launch { logDao.clear() }
+        safeLaunch { logDao.clear() }
     }
 
     suspend fun exportLogs(): String = withContext(Dispatchers.IO) {
