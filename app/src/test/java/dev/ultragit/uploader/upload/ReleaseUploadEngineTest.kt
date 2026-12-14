@@ -258,6 +258,56 @@ class ReleaseUploadEngineTest {
     }
 
     @Test
+    fun `an LFS upload stores the object, verifies it, and tracks the pattern`() = runBlocking {
+        val (source, bytes) = archive(512 * 1024)
+        engine.enqueue(
+            files = listOf(source),
+            destination = Destination("o", "r", "main", path = "build/archive.zip"),
+            requested = UploadStrategy.LFS,
+            manualPartSize = null,
+            commitMessage = null
+        )
+        runQueue()
+
+        val task = db.uploadDao().observeTasks().first().single()
+        assertEquals("error=${task.error}", TaskStatus.COMPLETED.name, task.status)
+
+        val oid = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+        assertEquals(
+            "one batch to upload, one to prove the object is stored",
+            listOf(oid, oid),
+            fake.lfsRequests
+        )
+        assertArrayEquals("the exact bytes reached LFS storage", bytes, fake.lfsBytes)
+        assertEquals("verify is what registers the object", 1, fake.lfsVerified)
+
+        assertEquals("*.zip filter=lfs diff=lfs merge=lfs -text\n", fake.gitAttributes)
+        val pointer = fake.committed["build/archive.zip"]
+        assertEquals(
+            "version https://git-lfs.github.com/spec/v1\noid sha256:$oid\nsize ${bytes.size}\n",
+            pointer
+        )
+    }
+
+    @Test
+    fun `an extensionless file is tracked by its path, not by a dot in a folder name`() = runBlocking {
+        val (source, _) = archive(64 * 1024)
+        engine.enqueue(
+            files = listOf(source),
+            destination = Destination("o", "r", "main", path = "v1.0/archive"),
+            requested = UploadStrategy.LFS,
+            manualPartSize = null,
+            commitMessage = null
+        )
+        runQueue()
+
+        val task = db.uploadDao().observeTasks().first().single()
+        assertEquals("error=${task.error}", TaskStatus.COMPLETED.name, task.status)
+        assertEquals("v1.0/archive filter=lfs diff=lfs merge=lfs -text\n", fake.gitAttributes)
+    }
+
+    @Test
     fun `an LFS upload on a repository without LFS explains itself`() = runBlocking {
         fake.lfsDisabled = true
         val (source, _) = archive(1024 * 1024)
@@ -288,6 +338,11 @@ class ReleaseUploadEngineTest {
         var badDigestOnce: String? = null
         var rejectPart: String? = null
         var lfsDisabled = false
+        val lfsRequests = mutableListOf<String>()
+        var lfsBytes: ByteArray? = null
+        var lfsVerified = 0
+        var gitAttributes: String? = null
+        val committed = LinkedHashMap<String, String>()
         private var nextId = 100L
 
         private fun json(code: Int, body: String) = MockResponse()
@@ -316,9 +371,62 @@ class ReleaseUploadEngineTest {
 
                 path == "/repos/o/r/releases/tags/v1" -> json(404, """{"message":"Not Found"}""")
 
-                path == "/repos/o/r/git/lfs/objects/batch" ->
+                path == "/o/r.git/info/lfs/objects/batch" ->
                     if (lfsDisabled) json(404, """{"message":"Git LFS is not enabled"}""")
-                    else json(200, """{"objects":[]}""")
+                    else {
+                        val body = request.body.readUtf8()
+                        val oid = Regex("\"oid\":\"([0-9a-f]+)\"").find(body)?.groupValues?.get(1) ?: ""
+                        val size = Regex("\"size\":(\\d+)").find(body)?.groupValues?.get(1)?.toLong() ?: 0L
+                        lfsRequests += oid
+                        val base = "${url.scheme}://${url.host}:${url.port}"
+                        if (lfsVerified > 0) return json(200, """{"objects":[{"oid":"$oid","size":$size,"actions":{}}]}""")
+                        json(
+                            200,
+                            """{"transfer":"basic","objects":[{"oid":"$oid","size":$size,"actions":{""" +
+                                """"upload":{"href":"$base/lfs/upload","header":{}},""" +
+                                """"verify":{"href":"$base/lfs/verify","header":{"Authorization":"RemoteAuth x"}}}}]}"""
+                        )
+                    }
+
+                path == "/lfs/upload" && request.method == "PUT" -> {
+                    lfsBytes = request.body.readByteArray()
+                    json(200, "{}")
+                }
+
+                path == "/lfs/verify" && request.method == "POST" -> {
+                    lfsVerified += 1
+                    json(200, "{}")
+                }
+
+                path == "/repos/o/r/contents/.gitattributes" && request.method == "GET" ->
+                    gitAttributes?.let {
+                        val encoded = java.util.Base64.getEncoder().encodeToString(it.toByteArray())
+                        json(200, """{"sha":"x","encoding":"base64","content":"$encoded"}""")
+                    } ?: json(404, """{"message":"Not Found"}""")
+
+                path == "/repos/o/r/contents/.gitattributes" && request.method == "PUT" -> {
+                    val body = request.body.readUtf8()
+                    val content = Regex("\"content\":\"([^\"]*)\"").find(body)?.groupValues?.get(1) ?: ""
+                    gitAttributes = String(java.util.Base64.getDecoder().decode(content))
+                    json(201, """{"sha":"y","path":".gitattributes"}""")
+                }
+
+                path.startsWith("/repos/o/r/contents/") && request.method == "GET" -> {
+                    val file = path.removePrefix("/repos/o/r/contents/")
+                    if (file == ".gitattributes" && gitAttributes != null || committed.containsKey(file)) {
+                        json(200, """{"sha":"committed","path":"$file","size":1,"type":"file"}""")
+                    } else {
+                        json(404, """{"message":"Not Found"}""")
+                    }
+                }
+
+                path.startsWith("/repos/o/r/contents/") && request.method == "PUT" -> {
+                    val body = request.body.readUtf8()
+                    val content = Regex("\"content\":\"([^\"]*)\"").find(body)?.groupValues?.get(1) ?: ""
+                    committed[path.removePrefix("/repos/o/r/contents/")] =
+                        String(java.util.Base64.getDecoder().decode(content))
+                    json(201, """{"sha":"z","path":"${path.removePrefix("/repos/o/r/contents/")}"}""")
+                }
 
                 path == "/repos/o/r/releases" && request.method == "POST" -> {
                     releaseCreated = true

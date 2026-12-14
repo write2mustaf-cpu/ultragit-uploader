@@ -921,7 +921,12 @@ class UploadEngine(
      * 130-byte pointer text instead of the file. This keeps `.gitattributes` in step with the upload.
      */
     private suspend fun ensureGitAttributes(task: UploadTaskEntity, api: GitHubApi, path: String) {
-        val pattern = if (path.contains('.')) "*." + path.substringAfterLast('.') else path
+        val fileName = path.substringAfterLast('/')
+        val pattern = if (fileName.contains('.') && !fileName.startsWith('.')) {
+            "*." + fileName.substringAfterLast('.')
+        } else {
+            path
+        }
         try {
             val existing = api.getFileText(task.owner, task.repo, ".gitattributes", task.branch)
             val tracked = existing?.lineSequence()?.any {

@@ -4,6 +4,30 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.14] — 2026-12-14
+
+The LFS happy path is now covered without a network, and a pattern bug is gone.
+
+### Fixed
+
+- **`.gitattributes` picked the wrong pattern when a folder contained a dot.** `v1.0/archive` produced
+  `*.0/archive` — a rule that matches nothing — because the extension was taken from the whole path.
+  The pattern now comes from the file name only, and an extensionless file or a dotfile is tracked by
+  its exact path.
+
+### Added
+
+- **`ReleaseUploadEngineTest`: the whole LFS flow against a fake server.** It asserts that the object
+  is described by the file's SHA-256, that the exact bytes reach storage, that `verify` is called
+  once, that `.gitattributes` gains `*.zip filter=lfs diff=lfs merge=lfs -text`, that the pointer at
+  `build/archive.zip` carries the right oid and size, and that the post-upload batch no longer offers
+  an upload. A second test covers an extensionless path (`v1.0/archive`).
+
+### Tests
+
+91 tests, 4 opt-in (three live GitHub tests, one 4 GiB large-file test), 0 failures. All three live
+tests re-run green against `api.github.com`.
+
 ## [1.0.13] — 2026-12-14
 
 Git LFS never worked. A live test found three separate faults; all are fixed and verified.
@@ -365,6 +389,7 @@ First complete release.
   logged.
 - Optional Shizuku support for privileged folder access, always with explicit consent.
 
+[1.0.14]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.14
 [1.0.13]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.13
 [1.0.12]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.12
 [1.0.11]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.11
