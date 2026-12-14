@@ -87,4 +87,7 @@
     <string name="err_no_space">Недостаточно свободного места для подготовки файла. Освободите место и повторите.</string>
     <string name="err_repo_not_found">Репозиторий %1$s не найден или недоступен вашему токену</string>
     <string name="err_no_push_access">У токена нет прав на запись в %1$s (доступ только для чтения)</string>
+    <string name="err_lfs_disabled">Git LFS не включён в %1$s. Включите его в настройках репозитория или загружайте как ассет релиза.</string>
+    <string name="err_payload_too_large">GitHub отклонил размер запроса. Выберите меньший размер части и повторите.</string>
+    <string name="err_rejected">GitHub отклонил запрос: %1$s</string>
 </resources>

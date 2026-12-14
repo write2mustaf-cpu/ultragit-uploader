@@ -440,7 +440,11 @@ class UploadEngine(
             val latest = dao.task(taskId) ?: return@withContext
             val message = when (t) {
                 is ThrottleException -> "RATE_LIMIT:${t.waitSeconds}"
-                is GitHubException -> "HTTP ${t.status}: ${t.message}"
+                is GitHubException -> when (t.status) {
+                    413 -> context.getString(R.string.err_payload_too_large)
+                    422 -> context.getString(R.string.err_rejected, t.message)
+                    else -> "HTTP ${t.status}: ${t.message}"
+                }
                 is RetryExhaustedException -> t.message ?: "Retries exhausted"
                 is IOException -> t.message ?: "Network error"
                 else -> t.message ?: t::class.java.simpleName
@@ -678,7 +682,14 @@ class UploadEngine(
     ) {
         val part = dao.parts(task.id).firstOrNull() ?: throw IOException("No part planned")
         val oid = task.fileSha256 ?: throw IOException("Missing SHA-256 for LFS object")
-        val batch = api.lfsBatch(task.owner, task.repo, oid, part.size)
+        val batch = try {
+            api.lfsBatch(task.owner, task.repo, oid, part.size)
+        } catch (e: GitHubException) {
+            if (e.isNotFound || e.isUnprocessable) {
+                throw IOException(context.getString(R.string.err_lfs_disabled, "${task.owner}/${task.repo}"), e)
+            }
+            throw e
+        }
         val obj = batch.objects.firstOrNull() ?: throw IOException("LFS batch returned no object")
         obj.error?.let { throw IOException("LFS error ${it.code}: ${it.message}") }
 

@@ -87,4 +87,7 @@
     <string name="err_no_space">لا توجد مساحة تخزين كافية لتجهيز هذا الملف. أفرغ مساحة ثم أعد المحاولة.</string>
     <string name="err_repo_not_found">المستودع %1$s غير موجود أو أن رمزك لا يستطيع رؤيته</string>
     <string name="err_no_push_access">رمزك لا يملك صلاحية الكتابة في %1$s (وصول للقراءة فقط)</string>
+    <string name="err_lfs_disabled">Git LFS غير مُفعّل في %1$s. فعّله من إعدادات المستودع أو ارفع الملف كأصل إصدار.</string>
+    <string name="err_payload_too_large">رفض GitHub حجم الطلب. اختر حجم جزء أصغر ثم أعد المحاولة.</string>
+    <string name="err_rejected">رفض GitHub الطلب: %1$s</string>
 </resources>

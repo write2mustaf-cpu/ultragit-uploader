@@ -4,6 +4,29 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.4] — 2026-12-13
+
+Verification round: the upload pipeline is now exercised end to end on the JVM, and the remaining
+cryptic GitHub rejections became actionable messages.
+
+### Added
+
+- `ReleaseUploadEngineTest`: six integration tests that drive the real `UploadEngine` against an
+  in-memory Room database and a fake GitHub release API which keeps the bytes it receives.
+  - a 17 MiB archive split into 8 MiB parts is reassembled **byte for byte** from what the server got;
+  - a part whose server digest disagrees is deleted and uploaded again;
+  - resuming after a failure adopts the parts that already landed and re-sends only the failed one;
+  - a read-only token fails before any release or asset is created;
+  - a missing repository reports a readable error;
+  - an LFS upload on a repository without LFS explains itself.
+
+### Changed
+
+- HTTP 413 now reads "GitHub rejected the payload size. Pick a smaller part size and retry." and 422
+  surfaces GitHub's own reason instead of a bare status code.
+- An LFS upload to a repository where LFS is disabled reports that explicitly (with the repository
+  name and the alternative) instead of `HTTP 404`.
+
 ## [1.0.3] — 2026-12-13
 
 Hardening pass for long transfers: fail before wasting bandwidth, resume without a tap, waste less
@@ -104,6 +127,7 @@ First complete release.
   logged.
 - Optional Shizuku support for privileged folder access, always with explicit consent.
 
+[1.0.4]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.4
 [1.0.3]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.3
 [1.0.2]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.2
 [1.0.1]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.1

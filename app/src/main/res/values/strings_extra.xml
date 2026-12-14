@@ -92,4 +92,7 @@
     <string name="err_no_space">Not enough free storage to stage this file. Free up space and try again.</string>
     <string name="err_repo_not_found">Repository %1$s was not found or your token cannot see it</string>
     <string name="err_no_push_access">Your token cannot push to %1$s (read-only access)</string>
+    <string name="err_lfs_disabled">Git LFS is not enabled for %1$s. Enable it in the repository settings or upload as a release asset.</string>
+    <string name="err_payload_too_large">GitHub rejected the payload size. Pick a smaller part size and retry.</string>
+    <string name="err_rejected">GitHub rejected the request: %1$s</string>
 </resources>
