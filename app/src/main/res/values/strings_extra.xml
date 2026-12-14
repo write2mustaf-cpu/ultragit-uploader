@@ -107,4 +107,12 @@
     <string name="selftest_run">Run upload self-check</string>
     <string name="selftest_running">Checking…</string>
     <string name="selftest_dismiss">Hide results</string>
+
+    <string name="filter_all">All</string>
+    <string name="filter_warnings">Warnings</string>
+    <string name="filter_errors">Errors</string>
+    <string name="share_errors">Share errors</string>
+    <string name="errors_subject">UltraGit errors</string>
+
+    <string name="failed_count">%1$d failed upload(s)</string>
 </resources>

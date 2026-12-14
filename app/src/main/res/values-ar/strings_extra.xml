@@ -102,4 +102,12 @@
     <string name="selftest_run">تشغيل فحص الرفع</string>
     <string name="selftest_running">جارٍ الفحص…</string>
     <string name="selftest_dismiss">إخفاء النتائج</string>
+
+    <string name="filter_all">الكل</string>
+    <string name="filter_warnings">التحذيرات</string>
+    <string name="filter_errors">الأخطاء</string>
+    <string name="share_errors">مشاركة الأخطاء</string>
+    <string name="errors_subject">أخطاء UltraGit</string>
+
+    <string name="failed_count">%1$d عملية رفع فاشلة</string>
 </resources>

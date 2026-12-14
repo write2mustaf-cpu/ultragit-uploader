@@ -4,6 +4,25 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.7] — 2026-12-14
+
+Errors are now something you can see and send, not something you have to describe.
+
+### Added
+
+- **Error filters in the Log tab**: All / Warnings / Errors chips, with the live error count on the
+  Errors chip.
+- **Share errors button**: a bug icon with a badge showing the error count. It shares exactly the
+  entries the current filter shows, already redacted.
+- **Failed-upload banner on Home**: "N failed upload(s)" with the reason of the newest failure;
+  tapping it opens the queue, where each card carries its own message and a retry button.
+- 3 tests for the filter.
+
+### Notes
+
+The Log tab already keeps the last crash report at the top, so a single Share from that screen now
+carries both the crash trace and the error trail that led to it.
+
 ## [1.0.6] — 2026-12-14
 
 Two ways to get past a device-specific upload crash, and a self-check that proves the path works.
@@ -178,6 +197,7 @@ First complete release.
   logged.
 - Optional Shizuku support for privileged folder access, always with explicit consent.
 
+[1.0.7]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.7
 [1.0.6]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.6
 [1.0.5]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.5
 [1.0.4]: https://github.com/write2mustaf-cpu/ultragit-uploader/releases/tag/v1.0.4

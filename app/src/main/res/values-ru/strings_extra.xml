@@ -102,4 +102,12 @@
     <string name="selftest_run">Запустить самопроверку</string>
     <string name="selftest_running">Проверка…</string>
     <string name="selftest_dismiss">Скрыть результаты</string>
+
+    <string name="filter_all">Все</string>
+    <string name="filter_warnings">Предупреждения</string>
+    <string name="filter_errors">Ошибки</string>
+    <string name="share_errors">Отправить ошибки</string>
+    <string name="errors_subject">Ошибки UltraGit</string>
+
+    <string name="failed_count">%1$d неудачных загрузок</string>
 </resources>

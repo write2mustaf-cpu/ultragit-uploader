@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DataUsage
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Speed
@@ -55,6 +56,7 @@ import dev.ultragit.uploader.ui.components.SpeedSparkline
 import dev.ultragit.uploader.ui.components.StatTile
 import dev.ultragit.uploader.ui.components.StatusPill
 import dev.ultragit.uploader.ui.components.TaskCard
+import dev.ultragit.uploader.ui.errorText
 import dev.ultragit.uploader.ui.statusColor
 import dev.ultragit.uploader.ui.statusText
 import dev.ultragit.uploader.ui.theme.Emerald
@@ -86,6 +88,7 @@ fun HomeScreen(
 
     val totalSpeed = progress.values.sumOf { it.speedBps }
     val active = tasks.filter { !TaskStatus.valueOf(it.status).isTerminal }
+    val failedTasks = tasks.filter { it.status == TaskStatus.FAILED.name }
     val primary = progress.values.maxByOrNull { it.speedBps }
         ?: progress.values.firstOrNull()
 
@@ -271,6 +274,46 @@ fun HomeScreen(
                     Icon(Icons.Filled.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.pick_folder), maxLines = 1)
+                }
+            }
+        }
+
+        if (failedTasks.isNotEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glass(shape = RoundedCornerShape(18.dp))
+                        .clickable { onNavigate("uploads") }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Filled.ErrorOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.failed_count, failedTasks.size),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        Text(
+                            text = errorText(failedTasks.first().error),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.nav_logs),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }
