@@ -62,6 +62,7 @@ import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.ItemKeys
 import dev.ultragit.uploader.ui.components.BranchPickerDialog
 import dev.ultragit.uploader.ui.components.EmptyState
+import dev.ultragit.uploader.ui.components.ScreenHeading
 import dev.ultragit.uploader.ui.components.GlassCard
 import dev.ultragit.uploader.ui.components.IconBubble
 import dev.ultragit.uploader.ui.components.NewRepoDialog
@@ -145,24 +146,18 @@ fun FilesScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 110.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.files_title), style = MaterialTheme.typography.headlineSmall)
-                    Text(
-                        text = if (files.isEmpty()) stringResource(R.string.no_files)
-                        else stringResource(R.string.files_selected_count, files.size),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (files.isNotEmpty()) {
-                    TextButton(onClick = { vm.clearFiles() }) { Text(stringResource(R.string.clear_selection)) }
-                }
-            }
+            ScreenHeading(
+                title = stringResource(R.string.files_title),
+                subtitle = if (files.isEmpty()) stringResource(R.string.no_files)
+                else stringResource(R.string.files_selected_count, files.size),
+                trailing = if (files.isNotEmpty()) {
+                    { TextButton(onClick = { vm.clearFiles() }) { Text(stringResource(R.string.clear_selection)) } }
+                } else null
+            )
         }
 
         item {

@@ -23,6 +23,13 @@ object Formatting {
     fun speed(bytesPerSecond: Double, locale: Locale = Locale.US): String =
         bytes(bytesPerSecond.toLong(), locale) + "/s"
 
+    /**
+     * Numbers with Latin units ("0 B/s", "4.2 GiB / 10 GiB") are reordered by the bidi algorithm
+     * inside an Arabic sentence, turning "0 B/s" into "B/s 0". Isolating them keeps the reading
+     * order intact without changing the text itself.
+     */
+    fun ltr(value: String): String = "\u2066$value\u2069"
+
     fun eta(remainingBytes: Long, bytesPerSecond: Double): String {
         if (bytesPerSecond <= 1.0) return "—"
         val seconds = (remainingBytes / bytesPerSecond).toLong().coerceAtLeast(0)

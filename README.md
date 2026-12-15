@@ -261,14 +261,16 @@ GitHub test.
 
 ## User interface
 
-Six destinations: **Dashboard** (totals, live speed, success/failure counts), **Uploads** (queue and
-part detail), **Files** (picker + strategy preview), **Repositories** (repos, branches, releases,
-assets, restore), **Log** (levelled, filterable history) and **Settings** (theme, language, part
-size, parallelism, speed cap, retries, verification, LFS preference, Wi-Fi only, OAuth client id,
-Shizuku status, rate limit).
+Six destinations: **Dashboard** (hero transfer card, totals, quick actions, failures with retry),
+**Uploads** (queue and part detail), **Files** (picker + strategy preview), **Repositories** (repos,
+branches, releases, assets, restore), **Log** (levelled, filterable history) and **Settings** (theme,
+language, part size, parallelism, speed cap, retries, verification, LFS preference, Wi-Fi only,
+OAuth client id, Shizuku status, rate limit).
 
-Theme follows Material 3 with custom translucent surfaces; both light and dark are supported and the
-layout mirrors correctly under RTL.
+The shell is a glass wordmark bar plus a floating pill navigation; every screen shares one heading,
+one card, one empty state and one banner (`ui/components/Shell.kt`). Theme follows Material 3 with
+custom translucent surfaces, light and dark are both supported, and the layout mirrors under RTL —
+technical values such as `0 B/s` are bidi-isolated so they keep their reading order in Arabic.
 
 ### Screenshots
 
@@ -283,6 +285,10 @@ the PNGs. Regenerate them with `ULTRAGIT_SCREENSHOTS=1 ./gradlew :app:testDebugU
 | Repositories | Settings |
 | --- | --- |
 | ![Repositories](docs/screenshots/4-repositories.png) | ![Settings](docs/screenshots/5-settings.png) |
+
+| Dashboard, Arabic (RTL) |
+| --- |
+| ![Arabic dashboard](docs/screenshots/6-arabic-dashboard.png) |
 
 ## Security and privacy
 
@@ -384,7 +390,7 @@ paste it in Settings; it is encrypted at rest.
 ```bash
 ULTRAGIT_LARGE_TESTS=1 ./gradlew :app:testDebugUnitTest -PtestMaxHeap=256m \
   --tests '*LargeFileStreamingTest*'      # 4 GiB payload under a 256 MB heap
-./gradlew :app:testDebugUnitTest          # 103 JVM tests (+3 live, 1 large and 1 screenshot test that skip unless enabled)
+./gradlew :app:testDebugUnitTest          # 120 JVM tests (+3 live, 1 large and 1 screenshot test that skip unless enabled)
 ```
 
 The first run downloads Robolectric's Android runtime jars, so it needs network access once.

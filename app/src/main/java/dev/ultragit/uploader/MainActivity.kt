@@ -39,7 +39,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dev.ultragit.uploader.net.GhRelease
-import dev.ultragit.uploader.ui.AppBottomBar
+import dev.ultragit.uploader.ui.components.AppTopBar
+import dev.ultragit.uploader.ui.components.FloatingNav
 import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.components.DeviceCodeDialog
 import dev.ultragit.uploader.ui.components.TokenDialog
@@ -186,6 +187,8 @@ private fun AppRoot(
     val message by viewModel.message.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val authState by viewModel.auth.collectAsStateWithLifecycle()
+    val taskList by viewModel.tasks.collectAsStateWithLifecycle()
 
     var showToken by remember { mutableStateOf(false) }
     var deviceCode by remember { mutableStateOf<Triple<String, String, String>?>(null) }
@@ -245,12 +248,24 @@ private fun AppRoot(
 
     val backStack by navController.currentBackStackEntryAsState()
     val route = backStack?.destination?.route ?: startDestination
+    val activeUploads = taskList.count {
+        !dev.ultragit.uploader.core.TaskStatus.valueOf(it.status).isTerminal
+    }
 
     Scaffold(
         containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            AppTopBar(
+                connected = authState.isConnected,
+                login = authState.login,
+                onOpenSettings = {
+                    navController.navigate("settings") { launchSingleTop = true }
+                }
+            )
+        },
         bottomBar = {
-            AppBottomBar(current = route) { target ->
+            FloatingNav(current = route, activeUploads = activeUploads) { target ->
                 navController.navigate(target) {
                     popUpTo("home") { inclusive = false }
                     launchSingleTop = true

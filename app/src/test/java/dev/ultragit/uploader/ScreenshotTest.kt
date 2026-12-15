@@ -49,6 +49,15 @@ class ScreenshotTest {
         }
     }
 
+    /** Same dashboard in Arabic, to prove the shell mirrors instead of overlapping. */
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w411dp-h891dp-xxhdpi")
+    fun `capture the dashboard in arabic`() {
+        assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
+        rule.waitForIdle()
+        save("6-arabic-dashboard")
+    }
+
     private fun save(name: String) {
         val view = rule.activity.window.decorView
         view.measure(

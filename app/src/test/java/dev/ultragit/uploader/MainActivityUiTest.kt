@@ -24,16 +24,19 @@ class MainActivityUiTest {
     val rule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun `dashboard renders the app name, tagline and primary actions`() {
+    fun `dashboard renders the wordmark, its heading and the primary actions`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         rule.waitForIdle()
 
-        rule.onNodeWithText(context.getString(R.string.app_name), substring = true)
-            .assertIsDisplayed()
-        rule.onNodeWithText(context.getString(R.string.app_tagline), substring = true)
-            .assertIsDisplayed()
-        rule.onNodeWithText(context.getString(R.string.pick_files), substring = true)
-            .assertIsDisplayed()
+        listOf(
+            "UltraGit",
+            context.getString(R.string.dash_title),
+            context.getString(R.string.dash_quick),
+            context.getString(R.string.pick_files)
+        ).forEach { text ->
+            val found = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().size
+            assertTrue("\"$text\" did not render", found >= 1)
+        }
     }
 
     @Test
@@ -53,7 +56,7 @@ class MainActivityUiTest {
 
             val title = context.getString(heading)
             val matches = rule.onAllNodesWithText(title).fetchSemanticsNodes().size
-            assertTrue("$title did not render (found $matches nodes)", matches >= 2)
+            assertTrue("$title did not render (found $matches nodes)", matches >= 1)
         }
     }
 }

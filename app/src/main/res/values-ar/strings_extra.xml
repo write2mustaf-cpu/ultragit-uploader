@@ -123,4 +123,23 @@
 
     <string name="err_empty_repo">المستودع %1$s لا يحتوي أي التزام بعد، فلا يوجد فرع للرفع إليه. أنشئ أول التزام على GitHub ثم أعد المحاولة.</string>
     <string name="err_no_space_detail">لا توجد مساحة كافية لتجهيز هذا الملف: يحتاج %1$s والمتاح %2$s فقط.</string>
+    <string name="dash_title">لوحة التحكم</string>
+    <string name="dash_sign_in_hint">سجّل الدخول لعرض مستودعاتك</string>
+    <string name="dash_running">جارٍ الرفع</string>
+    <string name="dash_failures">إخفاقات</string>
+    <string name="dash_quick">إجراءات سريعة</string>
+    <string name="dash_pick_files_hint">ZIP وAPK وISO — أي ملف</string>
+    <string name="dash_pick_folder_hint">مجلد كامل بكل محتوياته</string>
+    <string name="dash_repos_hint">المستودعات والإصدارات والاستعادة</string>
+    <string name="dash_queue_hint">التقدم والإيقاف والاستئناف</string>
+    <string name="dash_recent_failures">أحدث الإخفاقات</string>
+    <string name="dash_active">عمليات الرفع النشطة</string>
+    <string name="dash_idle">لا يوجد نقل جارٍ</string>
+    <string name="dash_idle_hint">اختر ملفاً وسيشرح التطبيق طريقة الرفع التي اختارها له.</string>
+    <string name="view_all">عرض الكل</string>
+    <string name="dash_no_traffic">لا يوجد نقل بعد</string>
+    <string name="dash_idle_short">جاهز</string>
+    <string name="app_short">ملفات ضخمة ← GitHub</string>
+    <string name="settings_subtitle">الحساب والنقل والتخزين واللغة</string>
+    <string name="logs_count">%1$d سجلاً</string>
 </resources>

@@ -61,6 +61,7 @@ import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.ItemKeys
 import dev.ultragit.uploader.ui.components.ConfirmDialog
 import dev.ultragit.uploader.ui.components.EmptyState
+import dev.ultragit.uploader.ui.components.ScreenHeading
 import dev.ultragit.uploader.ui.components.GlassCard
 import dev.ultragit.uploader.ui.components.IconBubble
 import dev.ultragit.uploader.ui.components.NewReleaseDialog
@@ -84,19 +85,15 @@ fun ReposScreen(vm: AppViewModel, onRestoreRequest: (GhRelease) -> Unit) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.repos_title), style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    text = stringResource(R.string.repos_count, repos.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        ScreenHeading(
+            title = stringResource(R.string.repos_title),
+            subtitle = stringResource(R.string.repos_count, repos.size),
+            trailing = {
+                IconButton(onClick = { vm.refreshRepos() }) {
+                    Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.refresh))
+                }
             }
-            IconButton(onClick = { vm.refreshRepos() }) {
-                Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.refresh))
-            }
-        }
+        )
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = query,

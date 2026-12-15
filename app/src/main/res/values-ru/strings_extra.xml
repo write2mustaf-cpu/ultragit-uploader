@@ -123,4 +123,23 @@
 
     <string name="err_empty_repo">В %1$s ещё нет коммитов, поэтому нет ветки для загрузки. Создайте первый коммит на GitHub и повторите.</string>
     <string name="err_no_space_detail">Недостаточно места для подготовки файла: нужно %1$s, свободно только %2$s.</string>
+    <string name="dash_title">Панель</string>
+    <string name="dash_sign_in_hint">Войдите, чтобы видеть репозитории</string>
+    <string name="dash_running">Загрузка</string>
+    <string name="dash_failures">Сбои</string>
+    <string name="dash_quick">Быстрые действия</string>
+    <string name="dash_pick_files_hint">ZIP, APK, ISO — любой файл</string>
+    <string name="dash_pick_folder_hint">Целая папка рекурсивно</string>
+    <string name="dash_repos_hint">Репозитории, релизы, восстановление</string>
+    <string name="dash_queue_hint">Прогресс, пауза, продолжение</string>
+    <string name="dash_recent_failures">Недавние сбои</string>
+    <string name="dash_active">Активные загрузки</string>
+    <string name="dash_idle">Нет активной передачи</string>
+    <string name="dash_idle_hint">Выберите файл — приложение объяснит выбранную стратегию.</string>
+    <string name="view_all">Все</string>
+    <string name="dash_no_traffic">Передачи пока нет</string>
+    <string name="dash_idle_short">Ожидание</string>
+    <string name="app_short">Большие файлы → GitHub</string>
+    <string name="settings_subtitle">Аккаунт, передача, хранилище, язык</string>
+    <string name="logs_count">Записей: %1$d</string>
 </resources>

@@ -128,4 +128,23 @@
 
     <string name="err_empty_repo">%1$s has no commits yet, so there is no branch to upload to. Create the first commit on GitHub, then retry.</string>
     <string name="err_no_space_detail">Not enough space to stage this file: it needs %1$s and only %2$s is free.</string>
+    <string name="dash_title">Dashboard</string>
+    <string name="dash_sign_in_hint">Sign in to see your repositories</string>
+    <string name="dash_running">Uploading</string>
+    <string name="dash_failures">Failures</string>
+    <string name="dash_quick">Quick actions</string>
+    <string name="dash_pick_files_hint">ZIP, APK, ISO — any file</string>
+    <string name="dash_pick_folder_hint">A whole folder, recursively</string>
+    <string name="dash_repos_hint">Repos, releases, restore</string>
+    <string name="dash_queue_hint">Progress, pause, resume</string>
+    <string name="dash_recent_failures">Recent failures</string>
+    <string name="dash_active">Active uploads</string>
+    <string name="dash_idle">Nothing is transferring</string>
+    <string name="dash_idle_hint">Pick a file and the app will explain which upload strategy it chose for it.</string>
+    <string name="view_all">View all</string>
+    <string name="dash_no_traffic">No traffic yet</string>
+    <string name="dash_idle_short">Idle</string>
+    <string name="app_short">Large files → GitHub</string>
+    <string name="settings_subtitle">Account, transfer, storage, language</string>
+    <string name="logs_count">%1$d entries</string>
 </resources>

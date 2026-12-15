@@ -45,6 +45,7 @@ import dev.ultragit.uploader.BuildConfig
 import dev.ultragit.uploader.R
 import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.components.GlassCard
+import dev.ultragit.uploader.ui.components.ScreenHeading
 import dev.ultragit.uploader.ui.components.IconBubble
 import dev.ultragit.uploader.ui.components.KeyValueRow
 import dev.ultragit.uploader.ui.components.SectionHeader
@@ -72,11 +73,14 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 110.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall)
+            ScreenHeading(
+                title = stringResource(R.string.settings_title),
+                subtitle = stringResource(R.string.settings_subtitle)
+            )
         }
 
         item { SectionHeader(title = stringResource(R.string.account)) }

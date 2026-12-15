@@ -4,6 +4,41 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] — 2026-12-15
+
+The interface was rebuilt around the questions a transfer tool has to answer: what is running, how
+fast, how much is left, and what can I start next. The engine, the storage layer and the security
+model are unchanged; every pixel and every string in the shell is new.
+
+### Added
+
+- **New shell.** A glass wordmark bar (connection chip + settings), and a floating pill navigation
+  with an animated selection, active-upload badge, and RTL mirroring. The old full-width bar is gone.
+- **`ui/components/Shell.kt`.** `AppTopBar`, `FloatingNav`, `ScreenHeading`, `ProgressRing`,
+  `HeroTransfer`, `ActionTile`, `Banner` and `EmptyBlock` — the vocabulary the screens now share, so
+  headings, empty states and warnings look the same everywhere.
+- **Dashboard.** A single hero card (ring, live speed, transferred/total, ETA, speed chart), four
+  stat tiles, four quick actions, a rate-limit banner, recent failures with one-tap retry, and the
+  active queue inline.
+- **Arabic screenshot test.** `ScreenshotTest` now renders the dashboard in `ar-rSA-ldrtl` so RTL is
+  verified, not assumed.
+- **`ShellTest`.** Asserts navigation reachability, the hero's numbers, and that an idle card does
+  not reserve space for a chart.
+
+### Changed
+
+- All five destinations use `ScreenHeading`; duplicated titles between the top bar and the page are
+  gone, and list bottom padding now comes from the scaffold instead of a hard-coded 110 dp.
+- `SpeedSparkline` says "No traffic yet" instead of drawing a flat line that reads like a stalled
+  progress bar.
+- Empty states are shorter (18 dp vertical padding) so an empty queue fits without scrolling.
+
+### Fixed
+
+- **Numbers were reordered in Arabic.** "0 B/s" rendered as "B/s 0" and "0 B / 0 B" as "B / 0 B 0"
+  because the bidi algorithm treated the Latin unit as part of the sentence. `Formatting.ltr`
+  isolates technical values (U+2066…U+2069) in the hero, stat tiles and progress ring.
+
 ## [1.0.21] — 2026-12-15
 
 A partial restore could be wiped by the system's cache cleaner, and a full disk produced a message

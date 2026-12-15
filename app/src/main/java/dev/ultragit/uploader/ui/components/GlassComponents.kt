@@ -32,10 +32,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.ultragit.uploader.R
+import dev.ultragit.uploader.core.Formatting
 import dev.ultragit.uploader.ui.theme.LocalGlass
 import dev.ultragit.uploader.ui.theme.glass
 
@@ -105,7 +108,7 @@ fun StatTile(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = value,
+                    text = ltrValue(value),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -160,6 +163,17 @@ fun SpeedSparkline(
     color: Color = MaterialTheme.colorScheme.primary
 ) {
     val data = if (samples.size >= 2) samples else listOf(0f, 0f)
+    if (data.all { it <= 0.5f }) {
+        // A flat line reads as a stalled progress bar; say what is actually true instead.
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            Text(
+                text = stringResource(R.string.dash_no_traffic),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        return
+    }
     Canvas(modifier = modifier) {
         val maxValue = (data.maxOrNull() ?: 1f).coerceAtLeast(1f)
         val stepX = size.width / (data.size - 1).coerceAtLeast(1)
@@ -245,7 +259,7 @@ fun StatusPill(text: String, color: Color, modifier: Modifier = Modifier) {
 @Composable
 fun EmptyState(icon: ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.fillMaxWidth().padding(vertical = 34.dp),
+        modifier = modifier.fillMaxWidth().padding(vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(

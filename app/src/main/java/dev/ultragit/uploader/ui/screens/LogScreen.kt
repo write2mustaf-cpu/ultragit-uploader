@@ -47,6 +47,7 @@ import dev.ultragit.uploader.data.db.LogEntity
 import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.components.ConfirmDialog
 import dev.ultragit.uploader.ui.components.GlassCard
+import dev.ultragit.uploader.ui.components.ScreenHeading
 import dev.ultragit.uploader.ui.components.StatusPill
 import dev.ultragit.uploader.util.CrashReporter
 import dev.ultragit.uploader.ui.theme.Amber
@@ -79,14 +80,11 @@ fun LogScreen(vm: AppViewModel) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.logs_title), style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    text = stringResource(R.string.logs_title) + " · " + logs.size,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            ScreenHeading(
+                title = stringResource(R.string.logs_title),
+                subtitle = stringResource(R.string.logs_count, logs.size),
+                modifier = Modifier.weight(1f)
+            )
             if (errorCount > 0) {
                 IconButton(onClick = {
                     scope.launch {

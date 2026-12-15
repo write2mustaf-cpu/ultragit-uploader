@@ -43,6 +43,7 @@ import dev.ultragit.uploader.core.Formatting
 import dev.ultragit.uploader.core.TaskStatus
 import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.components.EmptyState
+import dev.ultragit.uploader.ui.components.ScreenHeading
 import dev.ultragit.uploader.ui.components.GlassCard
 import dev.ultragit.uploader.ui.components.KeyValueRow
 import dev.ultragit.uploader.ui.components.TaskCard
@@ -75,19 +76,15 @@ fun QueueScreen(vm: AppViewModel) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 110.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Column {
-                Text(stringResource(R.string.uploads_title), style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    text = stringResource(R.string.queue_summary, queued, activeCount) +
-                        if (running) " · " + stringResource(R.string.active_upload) else "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            ScreenHeading(
+                title = stringResource(R.string.uploads_title),
+                subtitle = stringResource(R.string.queue_summary, queued, activeCount) +
+                    if (running) " · " + stringResource(R.string.active_upload) else ""
+            )
         }
 
         item {
