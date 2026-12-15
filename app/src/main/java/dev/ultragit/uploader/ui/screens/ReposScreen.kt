@@ -58,6 +58,7 @@ import dev.ultragit.uploader.core.Formatting
 import dev.ultragit.uploader.net.GhRelease
 import dev.ultragit.uploader.net.GhRepo
 import dev.ultragit.uploader.ui.AppViewModel
+import dev.ultragit.uploader.ui.ItemKeys
 import dev.ultragit.uploader.ui.components.ConfirmDialog
 import dev.ultragit.uploader.ui.components.EmptyState
 import dev.ultragit.uploader.ui.components.GlassCard
@@ -132,7 +133,7 @@ fun ReposScreen(vm: AppViewModel, onRestoreRequest: (GhRelease) -> Unit) {
                     }
                 }
             }
-            items(filtered, key = { it.id }) { repo ->
+            items(filtered, key = { ItemKeys.repoRow(it.id) }) { repo ->
                 RepoRow(repo) { vm.openRepoDetail(repo) }
             }
         }
@@ -295,7 +296,7 @@ private fun RepoDetailDialog(
                             )
                         }
                     }
-                    items(releases, key = { it.id }) { release ->
+                    items(releases, key = { ItemKeys.releaseRow(it.id) }) { release ->
                         val releaseAssets = assets[release.id].orEmpty()
                         Column(
                             Modifier

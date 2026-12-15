@@ -4,6 +4,27 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.19] — 2026-12-15
+
+Selecting a file and scrolling the file list crashed the app. Found from a user's shared crash report
+(Android 13, Infinix X6528B).
+
+### Fixed
+
+- **Duplicate LazyColumn key.** The file list showed each selection twice in the same list — once as a
+  file row and once as its upload plan — and both rows were keyed by the bare URI
+  (`items(files, key = { it.uri })` and `items(plans, key = { it.file.uri })`). Compose keeps one key
+  namespace per list, so the second row threw
+  `IllegalArgumentException: Key "content://…/د.zip" was already used` as soon as both were composed,
+  which happens while scrolling. Each section now namespaces its keys (`file:` / `plan:`), and
+  repository and release rows got the same treatment (`repo:` / `release:`) since their ids are both
+  `Long`.
+
+### Tests
+
+- `ItemKeysTest` pins the invariant: a file's row key never equals its plan key, a repository id never
+  equals a release id, and every row of a selection is unique across both sections (107 JVM tests).
+
 ## [1.0.18] — 2026-12-15
 
 Uploads could fail to start on Android 11 and older, and a crash left the user with nothing to send.

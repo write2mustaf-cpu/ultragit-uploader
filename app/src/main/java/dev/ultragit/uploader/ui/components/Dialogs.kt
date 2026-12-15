@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import dev.ultragit.uploader.R
 import dev.ultragit.uploader.net.GhRepo
+import dev.ultragit.uploader.ui.ItemKeys
 import dev.ultragit.uploader.ui.theme.glass
 
 @Composable
@@ -145,7 +146,7 @@ fun RepoPickerDialog(
                     }
                 } else {
                     LazyColumn(Modifier.heightIn(max = 340.dp)) {
-                        items(filtered, key = { it.id }) { repo ->
+                        items(filtered, key = { ItemKeys.repoRow(it.id) }) { repo ->
                             Row(
                                 Modifier
                                     .fillMaxWidth()

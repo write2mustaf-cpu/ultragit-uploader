@@ -59,6 +59,7 @@ import dev.ultragit.uploader.R
 import dev.ultragit.uploader.core.Formatting
 import dev.ultragit.uploader.core.UploadStrategy
 import dev.ultragit.uploader.ui.AppViewModel
+import dev.ultragit.uploader.ui.ItemKeys
 import dev.ultragit.uploader.ui.components.BranchPickerDialog
 import dev.ultragit.uploader.ui.components.EmptyState
 import dev.ultragit.uploader.ui.components.GlassCard
@@ -218,7 +219,7 @@ fun FilesScreen(
                 }
             }
         } else {
-            items(files, key = { it.uri }) { file ->
+            items(files, key = { ItemKeys.fileRow(it.uri) }) { file ->
                 val hash = hashes[file.uri]
                 Row(
                     modifier = Modifier
@@ -388,7 +389,7 @@ fun FilesScreen(
 
         if (plans.isNotEmpty()) {
             item { SectionHeader(title = stringResource(R.string.strategy_label)) }
-            items(plans, key = { it.file.uri }) { plan ->
+            items(plans, key = { ItemKeys.planRow(it.file.uri) }) { plan ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
