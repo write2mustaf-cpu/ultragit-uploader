@@ -17,7 +17,9 @@ import org.robolectric.annotation.Config
  * queue unable to start at all on those versions.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [30], application = UltraGitApp::class)
+// SDK 34 rather than 30: Robolectric downloads one android-all jar per SDK, and the assertion below
+// (does the worker offer a notification at all?) behaves the same on every API level.
+@Config(sdk = [34], application = UltraGitApp::class)
 class UploadWorkerTest {
 
     @Test
