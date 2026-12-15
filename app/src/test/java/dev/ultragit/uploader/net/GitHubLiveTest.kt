@@ -31,6 +31,13 @@ import java.util.concurrent.TimeUnit
  *   gradle :app:testDebugUnitTest --tests '*GitHubLiveTest*'
  * ```
  *
+ * `ULTRAGIT_LIVE_BYTES` and `ULTRAGIT_LIVE_PART` change the payload and the part size, so the same
+ * test can prove a file above GitHub's 100 MiB single-file limit:
+ *
+ * ```
+ * ULTRAGIT_LIVE_BYTES=230686720 ULTRAGIT_LIVE_PART=104857600 ...
+ * ```
+ *
  * The test creates a throw-away release, uploads a multi-part payload, downloads it again and
  * reassembles it byte-for-byte, then deletes the release.
  */
@@ -39,6 +46,8 @@ class GitHubLiveTest {
     private val token: String? = System.getenv("GITHUB_TOKEN")
     private val slug: String? = System.getenv("ULTRAGIT_TEST_REPO")
     private val enabled: Boolean = System.getenv("ULTRAGIT_LIVE_TESTS") == "1"
+    private val size: Long = System.getenv("ULTRAGIT_LIVE_BYTES")?.toLongOrNull() ?: (12L * 1024 * 1024)
+    private val chunk: Long = System.getenv("ULTRAGIT_LIVE_PART")?.toLongOrNull() ?: (8L * 1024 * 1024)
 
     @Before
     fun requireEnvironment() {
@@ -48,7 +57,7 @@ class GitHubLiveTest {
     }
 
     @Test
-    fun `uploads two parts to a release and restores the original file`() = runBlocking {
+    fun `uploads a split file to a release and restores the original file`() = runBlocking {
         val (owner, repo) = slug!!.split("/")
         val http = OkHttpClient.Builder()
             .connectTimeout(30, TimeUnit.SECONDS)
@@ -58,8 +67,6 @@ class GitHubLiveTest {
         val api = GitHubApi(ApiConfig(), { token }, http, SpeedLimiter(0))
 
         val repoInfo = api.getRepo(owner, repo)
-        val size = 12L * 1024 * 1024
-        val chunk = 8L * 1024 * 1024
         val original = File.createTempFile("ultragit-live", ".bin").apply { deleteOnExit() }
         val random = Random(42)
         FileOutputStream(original).use { out ->
@@ -77,7 +84,7 @@ class GitHubLiveTest {
             StrategySelector.select(size, UploadStrategy.CHUNKED_RELEASE, releaseRequested = true, manualPartSize = chunk),
             "live-test.bin"
         )
-        assertEquals(2, plan.parts.size)
+        assertEquals(((size + chunk - 1) / chunk).toInt(), plan.parts.size)
 
         val source = FileRandomAccessSource(original)
         val hash = FileHasher.hashParts(source, plan.parts)
@@ -125,7 +132,7 @@ class GitHubLiveTest {
             )
 
             val assets = api.listAssets(owner, repo, release.id)
-            assertEquals(3, assets.size)
+            assertEquals(plan.parts.size + 1, assets.size)
 
             val workDir = File(original.parentFile, "ultragit-restore-${release.id}").apply { mkdirs() }
             try {
@@ -144,13 +151,30 @@ class GitHubLiveTest {
                 assertTrue("reassembly must verify", result.verified)
                 assertEquals(hash.fileSha256, Hashing.sha256(restored))
                 assertEquals(original.length(), restored.length())
-                assertEquals(original.readBytes().toList(), restored.readBytes().toList())
+                assertTrue("restored bytes differ from the original", sameBytes(original, restored))
             } finally {
                 workDir.deleteRecursively()
             }
         } finally {
             runCatching { api.deleteRelease(owner, repo, release.id) }
             original.delete()
+        }
+    }
+
+    /** Compares two files without loading either of them into memory. */
+    private fun sameBytes(a: File, b: File): Boolean {
+        if (a.length() != b.length()) return false
+        a.inputStream().buffered().use { left ->
+            b.inputStream().buffered().use { right ->
+                val x = ByteArray(1 shl 16)
+                val y = ByteArray(1 shl 16)
+                while (true) {
+                    val read = left.readNBytes(x, 0, x.size)
+                    if (read == 0) return right.readNBytes(y, 0, 1) == 0
+                    if (right.readNBytes(y, 0, read) != read) return false
+                    if (!x.copyOf(read).contentEquals(y.copyOf(read))) return false
+                }
+            }
         }
     }
 }
