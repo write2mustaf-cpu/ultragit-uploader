@@ -500,6 +500,9 @@ class UploadEngine(
                 is OutOfMemoryError -> "ERR_OOM"
                 is ThrottleException -> "RATE_LIMIT:${t.waitSeconds}"
                 is GitHubException -> when (t.status) {
+                    401 -> "AUTH_INVALID"
+                    403 -> if (t.message.contains("rate limit", ignoreCase = true)) "RATE_LIMIT"
+                    else "AUTH_NO_ACCESS"
                     413 -> context.getString(R.string.err_payload_too_large)
                     422 -> context.getString(R.string.err_rejected, t.message)
                     else -> "HTTP ${t.status}: ${t.message}"

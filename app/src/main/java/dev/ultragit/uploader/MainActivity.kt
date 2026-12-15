@@ -205,6 +205,16 @@ private fun AppRoot(
                 viewModel.signInWithToken(token)
                 showToken = false
             },
+            onOpenTokens = {
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse("https://github.com/settings/tokens/new?scopes=repo&description=UltraGit%20Uploader")
+                        )
+                    )
+                }
+            },
             onDeviceFlow = {
                 val clientId = settings.oauthClientId.ifBlank { BuildConfig.OAUTH_CLIENT_ID }
                 if (clientId.isBlank()) {

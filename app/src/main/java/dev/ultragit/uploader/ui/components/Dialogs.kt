@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import dev.ultragit.uploader.R
+import dev.ultragit.uploader.core.Tokens
 import dev.ultragit.uploader.net.GhRepo
 import dev.ultragit.uploader.ui.ItemKeys
 import dev.ultragit.uploader.ui.theme.glass
@@ -329,6 +330,7 @@ fun TokenDialog(
     busy: Boolean,
     onSignIn: (String) -> Unit,
     onDeviceFlow: () -> Unit,
+    onOpenTokens: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var token by remember { mutableStateOf("") }
@@ -358,6 +360,13 @@ fun TokenDialog(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (token.isNotBlank() && !Tokens.looksValid(Tokens.normalize(token))) {
+                    Text(
+                        stringResource(R.string.token_looks_odd),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = { onSignIn(token) },
@@ -365,6 +374,9 @@ fun TokenDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (busy) CircularProgressIndicator(Modifier.size(18.dp)) else Text(stringResource(R.string.sign_in))
+                }
+                TextButton(onClick = onOpenTokens, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.token_open_page))
                 }
                 TextButton(onClick = onDeviceFlow, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.use_device_flow))

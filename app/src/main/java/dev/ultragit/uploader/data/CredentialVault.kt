@@ -14,18 +14,18 @@ import javax.crypto.spec.GCMParameterSpec
  * Tokens live in an AES/GCM blob whose key never leaves the Android Keystore (hardware-backed when
  * available). Nothing is ever written to logs, and backups exclude this file.
  */
-class CredentialVault(context: Context) {
+class CredentialVault(context: Context) : TokenStore {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     @Volatile
     private var memoryToken: String? = null
 
-    fun saveToken(token: String) {
+    override fun saveToken(token: String) {
         memoryToken = token
         val encrypted = encrypt(token)
         prefs.edit().putString(KEY_TOKEN, encrypted).apply()
     }
 
-    fun token(): String? {
+    override fun token(): String? {
         memoryToken?.let { return it }
         val stored = prefs.getString(KEY_TOKEN, null) ?: return null
         val decrypted = decrypt(stored) ?: return null
@@ -33,16 +33,16 @@ class CredentialVault(context: Context) {
         return decrypted
     }
 
-    fun hasToken(): Boolean = memoryToken != null || prefs.contains(KEY_TOKEN)
+    override fun hasToken(): Boolean = memoryToken != null || prefs.contains(KEY_TOKEN)
 
-    fun clear() {
+    override fun clear() {
         memoryToken = null
         prefs.edit().remove(KEY_TOKEN).apply()
     }
 
-    fun saveLogin(login: String) = prefs.edit().putString(KEY_LOGIN, login).apply()
+    override fun saveLogin(login: String) = prefs.edit().putString(KEY_LOGIN, login).apply()
 
-    fun login(): String? = prefs.getString(KEY_LOGIN, null)
+    override fun login(): String? = prefs.getString(KEY_LOGIN, null)
 
     fun saveApiBase(url: String) = prefs.edit().putString(KEY_API, url).apply()
 

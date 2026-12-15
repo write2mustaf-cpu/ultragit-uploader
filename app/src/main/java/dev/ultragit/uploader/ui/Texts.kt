@@ -80,6 +80,7 @@ fun errorText(code: String?): String {
     if (code.isNullOrBlank()) return ""
     return when {
         code == "AUTH_INVALID" -> stringResource(R.string.err_auth)
+        code == "AUTH_NO_ACCESS" -> stringResource(R.string.err_no_access)
         code == "AUTH_REQUIRED" -> stringResource(R.string.auth_required)
         code == "RATE_LIMIT" -> stringResource(R.string.err_rate_limit)
         code == "ERR_OOM" -> stringResource(R.string.err_out_of_memory)
@@ -114,6 +115,7 @@ fun messageText(context: android.content.Context, code: String?): String {
     if (code.isNullOrBlank()) return ""
     return when {
         code == "AUTH_INVALID" -> context.getString(R.string.err_auth)
+        code == "AUTH_NO_ACCESS" -> context.getString(R.string.err_no_access)
         code == "AUTH_REQUIRED" -> context.getString(R.string.auth_required)
         code == "RATE_LIMIT" -> context.getString(R.string.err_rate_limit)
         code == "ERR_OOM" -> context.getString(R.string.err_out_of_memory)

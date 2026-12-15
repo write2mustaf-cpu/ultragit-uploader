@@ -1,5 +1,6 @@
 package dev.ultragit.uploader.data
 
+import dev.ultragit.uploader.core.Tokens
 import dev.ultragit.uploader.net.ApiConfig
 import dev.ultragit.uploader.net.DeviceCodeResponse
 import dev.ultragit.uploader.net.DeviceFlowAuth
@@ -19,12 +20,13 @@ data class AuthState(
     val checking: Boolean = false,
     val error: String? = null
 ) {
-    val isConnected: Boolean get() = !login.isNullOrBlank()
+    val isConnected: Boolean get() = hasToken && !login.isNullOrBlank()
 }
 
 class AuthRepository(
-    private val vault: CredentialVault,
+    private val vault: TokenStore,
     private val apiFactory: () -> GitHubApi,
+    private val tokenApiFactory: (String) -> GitHubApi,
     private val deviceFlowFactory: () -> DeviceFlowAuth,
     private val logger: AppLogger
 ) {
@@ -46,7 +48,15 @@ class AuthRepository(
             logger.info("auth", "Signed in as ${user.login}")
         } catch (e: GitHubException) {
             val message = if (e.status == 401) "AUTH_INVALID" else "HTTP ${e.status}: ${e.message}"
-            _state.value = _state.value.copy(checking = false, error = message)
+            // A rejected token stays rejected: drop it so the UI offers a fresh sign-in instead of
+            // repeating the same 401 on every request.
+            if (e.status == 401) {
+                vault.clear()
+                vault.saveLogin("")
+                _state.value = AuthState(hasToken = false, error = message)
+            } else {
+                _state.value = _state.value.copy(checking = false, error = message)
+            }
             logger.warn("auth", "Token check failed: $message")
         } catch (e: IOException) {
             _state.value = _state.value.copy(checking = false, error = e.message)
@@ -55,10 +65,21 @@ class AuthRepository(
     }
 
     suspend fun signInWithToken(token: String): GhUser {
-        val trimmed = token.trim()
-        if (trimmed.isEmpty()) throw IllegalArgumentException("EMPTY_TOKEN")
-        vault.saveToken(trimmed)
-        val user = apiFactory().currentUser()
+        val cleaned = Tokens.normalize(token)
+        if (cleaned.isEmpty()) throw IllegalArgumentException("EMPTY_TOKEN")
+        // Verify against the token itself before it reaches the vault: storing first meant a typo
+        // stayed stored and every later request repeated the same 401.
+        val user = try {
+            tokenApiFactory(cleaned).currentUser()
+        } catch (e: GitHubException) {
+            if (e.status == 401) {
+                vault.clear()
+                vault.saveLogin("")
+                _state.value = AuthState(hasToken = false, error = "AUTH_INVALID")
+            }
+            throw e
+        }
+        vault.saveToken(cleaned)
         vault.saveLogin(user.login)
         _state.value = AuthState(login = user.login, avatarUrl = user.avatarUrl, hasToken = true)
         logger.info("auth", "Signed in as ${user.login} with a personal access token")

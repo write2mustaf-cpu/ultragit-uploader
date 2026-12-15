@@ -247,7 +247,7 @@
     <string name="parts_remaining">Осталось</string>
 
     <string name="err_network">Ошибка сети: %1$s</string>
-    <string name="err_auth">Ошибка аутентификации. Войдите снова.</string>
+    <string name="err_auth">GitHub отклонил токен (401 Bad credentials). Он истёк, отозван или скопирован не полностью — создайте новый с правом repo и вставьте целиком.</string>
     <string name="err_rate_limit">Достигнут лимит GitHub. Повтор через %1$d с</string>
     <string name="err_restore_no_space">Недостаточно свободного места: для восстановления нужно %1$s, доступно только %2$s</string>
     <string name="err_storage">Недостаточно места для временных частей</string>
@@ -256,4 +256,7 @@
     <string name="err_no_token">Токен GitHub не настроен</string>
     <string name="err_repo_exists">Репозиторий с таким именем уже существует</string>
     <string name="err_asset_exists">Ассет с таким именем уже существует</string>
+    <string name="err_no_access">Токен действителен, но нет доступа к этому репозиторию (403). Включите Contents: Read and write для fine-grained токена или право repo для классического.</string>
+    <string name="token_open_page">Создать токен</string>
+    <string name="token_looks_odd">Это не похоже на токен GitHub (ghp_… или github_pat_…). Убедитесь, что скопировано всё значение.</string>
 </resources>

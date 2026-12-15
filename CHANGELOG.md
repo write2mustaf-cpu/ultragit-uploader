@@ -4,6 +4,34 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.20] — 2026-12-15
+
+`401 Bad credentials` was a dead end: the app stored the rejected token and kept retrying it.
+
+### Fixed
+
+- **A rejected token is no longer saved.** `AuthRepository.signInWithToken` wrote the token to the
+  vault *before* calling GitHub, so a typo, an expired token or a revoked one was persisted and every
+  later request repeated the same 401 — and the app still claimed to be signed in. The token is now
+  verified against `GET /user` first and stored only if GitHub accepts it.
+- **`refresh()` drops a dead token.** On 401 it clears the token and the cached login and returns to
+  the signed-out state with an actionable message, instead of showing a session that cannot work.
+- **Stray whitespace is stripped.** Tokens pasted from a browser or a chat app arrive with spaces and
+  newlines; `core/Tokens.kt` removes all whitespace before use (`ghp_ab\nc123` used to be sent
+  verbatim).
+- **Upload failures say what happened.** A 401 during an upload was stored and shown as
+  `HTTP 401: Bad credentials`; it now maps to the localized "GitHub rejected the token" text, and a
+  403 that is not a rate limit maps to a new message naming the missing permission
+  (`Contents: Read and write`, or `repo`).
+
+### Added
+
+- The sign-in dialog has a **Create a token** button that opens GitHub's token page with the `repo`
+  scope preselected, and warns when the pasted value does not look like a token
+  (`ghp_…`, `github_pat_…`, or a 40-character enterprise token).
+- `TokensTest` and `AuthRepositoryTest` (MockWebServer + a fake `TokenStore`): a 401 stores nothing,
+  a working token is stored trimmed, and `refresh()` erases a token GitHub rejects (113 JVM tests).
+
 ## [1.0.19] — 2026-12-15
 
 Selecting a file and scrolling the file list crashed the app. Found from a user's shared crash report

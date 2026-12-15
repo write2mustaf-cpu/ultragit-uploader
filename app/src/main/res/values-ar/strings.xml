@@ -247,7 +247,7 @@
     <string name="parts_remaining">أجزاء متبقية</string>
 
     <string name="err_network">خطأ في الشبكة: %1$s</string>
-    <string name="err_auth">فشل التحقق. سجّل الدخول مرة أخرى.</string>
+    <string name="err_auth">GitHub رفض الرمز (401 Bad credentials). الرمز منتهٍ أو أُلغي أو ناقص — أنشئ رمزاً جديداً بصلاحية repo والصقه كاملاً.</string>
     <string name="err_rate_limit">بلغت حد GitHub. إعادة المحاولة بعد %1$d ث</string>
     <string name="err_restore_no_space">لا توجد مساحة كافية: الاستعادة تحتاج %1$s والمتاح %2$s فقط</string>
     <string name="err_storage">لا توجد مساحة كافية للأجزاء المؤقتة</string>
@@ -256,4 +256,7 @@
     <string name="err_no_token">لا يوجد رمز GitHub مهيأ</string>
     <string name="err_repo_exists">يوجد مستودع بهذا الاسم بالفعل</string>
     <string name="err_asset_exists">يوجد أصل بهذا الاسم بالفعل</string>
+    <string name="err_no_access">الرمز صالح لكنه لا يملك وصولاً لهذا المستودع (403). فعّل Contents: Read and write في الرمز المُقيّد، أو صلاحية repo في الرمز الكلاسيكي.</string>
+    <string name="token_open_page">إنشاء رمز</string>
+    <string name="token_looks_odd">هذا لا يشبه رموز GitHub (ghp_… أو github_pat_…). تأكد من نسخ القيمة كاملة.</string>
 </resources>

@@ -55,7 +55,13 @@ class AppContainer(private val app: Application) {
     val deviceFlow: DeviceFlowAuth
         get() = DeviceFlowAuth(http, apiConfig.value)
 
-    val auth = AuthRepository(vault, { api }, { deviceFlow }, logger)
+    val auth = AuthRepository(
+        vault,
+        apiFactory = { api },
+        tokenApiFactory = { token -> GitHubApi(apiConfig.value, { token }, http, limiter) },
+        deviceFlowFactory = { deviceFlow },
+        logger = logger
+    )
 
     val engine = UploadEngine(
         context = app,
