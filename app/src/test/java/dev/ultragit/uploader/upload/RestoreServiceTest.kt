@@ -92,7 +92,7 @@ class RestoreServiceTest {
         assertTrue("expected a reported failure, got $status", status.error != null)
         assertEquals("failed", status.phase)
         assertTrue("the service stops itself when the work is over", shadowOf(service).isStoppedBySelf)
-        assertTrue("no partial work is left behind", !File(app.cacheDir, "restore/7").exists())
+        assertTrue("no partial work is left behind", !dev.ultragit.uploader.core.RestorePaths.workDir(app, 7L).exists())
     }
 
     @Test
@@ -120,6 +120,6 @@ class RestoreServiceTest {
             Thread.sleep(100)
         }
         assertEquals("cancelled", RestoreService.status.value.phase)
-        assertTrue("no partial work is left behind", !File(app.cacheDir, "restore/9").exists())
+        assertTrue("no partial work is left behind", !dev.ultragit.uploader.core.RestorePaths.workDir(app, 9L).exists())
     }
 }

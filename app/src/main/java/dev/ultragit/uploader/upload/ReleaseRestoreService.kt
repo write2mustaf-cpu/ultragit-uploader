@@ -6,6 +6,7 @@ import dev.ultragit.uploader.core.Formatting
 import dev.ultragit.uploader.core.Hashing
 import dev.ultragit.uploader.core.Reassembler
 import dev.ultragit.uploader.core.RestoreJournal
+import dev.ultragit.uploader.core.RestorePaths
 import dev.ultragit.uploader.core.RestoreSpace
 import dev.ultragit.uploader.core.SpeedLimiter
 import dev.ultragit.uploader.core.UploadManifest
@@ -37,7 +38,7 @@ class ReleaseRestoreService(
 ) {
     data class Progress(val phase: String, val done: Long, val total: Long, val message: String? = null)
 
-    fun workDir(releaseId: Long): File = File(context.cacheDir, "restore/$releaseId")
+    fun workDir(releaseId: Long): File = RestorePaths.workDir(context, releaseId)
 
     /** Non-null when a previous attempt left resumable work behind. */
     fun journal(releaseId: Long): RestoreJournal? = RestoreJournal.read(workDir(releaseId))

@@ -83,6 +83,7 @@ class AppContainer(private val app: Application) {
             }
         }
         scope.launch {
+            dev.ultragit.uploader.core.RestorePaths.migrateLegacy(app)
             auth.refresh()
             UploadWatchdog.consume(app)?.let { report ->
                 // The previous process vanished mid-upload: say so, with the memory it had.

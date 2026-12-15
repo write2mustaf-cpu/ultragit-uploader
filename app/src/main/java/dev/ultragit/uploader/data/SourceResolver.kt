@@ -7,6 +7,7 @@ import androidx.documentfile.provider.DocumentFile
 import dev.ultragit.uploader.R
 import dev.ultragit.uploader.core.BoundedInputStream
 import dev.ultragit.uploader.core.FileRandomAccessSource
+import dev.ultragit.uploader.core.Formatting
 import dev.ultragit.uploader.core.RandomAccessSource
 import dev.ultragit.uploader.core.SourceFile
 import kotlinx.coroutines.CancellationException
@@ -149,7 +150,13 @@ class SourceResolver(private val context: Context) {
         val target = File(dir, "source-${UUID.randomUUID()}.bin")
         val usable = dir.usableSpace
         if (expectedSize > 0 && usable in 1 until expectedSize + STAGING_MARGIN) {
-            throw IOException(context.getString(R.string.err_no_space))
+            throw IOException(
+                context.getString(
+                    R.string.err_no_space_detail,
+                    Formatting.bytes(expectedSize),
+                    Formatting.bytes(usable)
+                )
+            )
         }
         val input = context.contentResolver.openInputStream(uri)
             ?: throw IOException("Provider returned no stream for $uri")

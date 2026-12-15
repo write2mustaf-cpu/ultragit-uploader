@@ -189,7 +189,7 @@ class RestoreService : Service() {
 
     /** A process that died mid-restore leaves parts in the cache; keep journalled work for a week. */
     private fun cleanupStaleWork(releaseId: Long) {
-        val root = File(cacheDir, "restore")
+        val root = dev.ultragit.uploader.core.RestorePaths.root(this)
         val cutoff = System.currentTimeMillis() - RESUME_WINDOW_MS
         root.listFiles()
             ?.filter { it.name != releaseId.toString() }

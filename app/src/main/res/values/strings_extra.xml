@@ -127,4 +127,5 @@
     <string name="err_out_of_memory">The phone ran out of memory while preparing this file. Free some space in storage, or lower the part size in Settings, then retry.</string>
 
     <string name="err_empty_repo">%1$s has no commits yet, so there is no branch to upload to. Create the first commit on GitHub, then retry.</string>
+    <string name="err_no_space_detail">Not enough space to stage this file: it needs %1$s and only %2$s is free.</string>
 </resources>

@@ -4,6 +4,27 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.21] — 2026-12-15
+
+A partial restore could be wiped by the system's cache cleaner, and a full disk produced a message
+without numbers.
+
+### Fixed
+
+- **Restore work moved from `cacheDir` to `filesDir`.** The journal, the assembled output and the
+  downloaded parts are exactly what Android is allowed to delete under storage pressure, so a 40 GB
+  restore at 90% could vanish and force a full re-download. `core/RestorePaths.kt` owns the location;
+  work left in the cache by earlier versions is renamed into place on first launch
+  (`migrateLegacy`), so an upgrade keeps whatever was resumable.
+- **A full disk now says how full.** Staging a provider file that only streams (a browser download,
+  a chat attachment) failed with "not enough space" and nothing else. The message now carries the
+  size needed and the size free, localized in all three languages.
+
+### Tests
+
+- `RestorePathsTest`: work lives under `filesDir` and never under `cacheDir`, a legacy cache journal
+  is carried over intact, and running the migration twice changes nothing (116 JVM tests).
+
 ## [1.0.20] — 2026-12-15
 
 `401 Bad credentials` was a dead end: the app stored the rejected token and kept retrying it.

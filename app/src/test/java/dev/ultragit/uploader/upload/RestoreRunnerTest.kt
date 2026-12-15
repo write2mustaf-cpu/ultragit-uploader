@@ -119,7 +119,7 @@ class RestoreRunnerTest {
         assertEquals(sha256(payload), result.sha256)
         assertTrue("saw download phase", phases.contains("download"))
         assertTrue("saw reassemble phase", phases.contains("reassemble"))
-        val workDir = File(context.cacheDir, "restore/$RELEASE_ID")
+        val workDir = dev.ultragit.uploader.core.RestorePaths.workDir(context, RELEASE_ID)
         assertFalse("parts are deleted once appended", workDir.exists())
     }
 
@@ -137,7 +137,7 @@ class RestoreRunnerTest {
 
         assertTrue("expected a checksum failure, got $error", error is java.io.IOException)
         assertEquals("nothing is written when a part fails verification", 0L, out.length())
-        val journal = dev.ultragit.uploader.core.RestoreJournal.read(File(context.cacheDir, "restore/$RELEASE_ID"))
+        val journal = dev.ultragit.uploader.core.RestoreJournal.read(dev.ultragit.uploader.core.RestorePaths.workDir(context, RELEASE_ID))
         assertEquals("a failed first part leaves nothing to resume", 0L, journal?.appendedBytes ?: 0L)
     }
 
@@ -149,7 +149,7 @@ class RestoreRunnerTest {
 
         val first = runCatching { RestoreRunner.run(context, request, service()) { } }
         assertTrue("the first attempt must fail on part 2", first.isFailure)
-        val journal = dev.ultragit.uploader.core.RestoreJournal.read(File(context.cacheDir, "restore/$RELEASE_ID"))
+        val journal = dev.ultragit.uploader.core.RestoreJournal.read(dev.ultragit.uploader.core.RestorePaths.workDir(context, RELEASE_ID))
         assertEquals(listOf("archive.zip.part001"), journal?.appendedParts)
         assertEquals(splitAt.toLong(), journal?.appendedBytes)
 
@@ -164,7 +164,7 @@ class RestoreRunnerTest {
         assertEquals("part 1 must not be downloaded twice", 1, downloads["archive.zip.part001"])
         assertEquals("part 2 is fetched by the resume", 1, downloads["archive.zip.part002"])
         assertTrue("the prefix is re-hashed, not re-downloaded", phases.contains("verify"))
-        assertFalse("the work dir is gone once the file is verified", File(context.cacheDir, "restore/$RELEASE_ID").exists())
+        assertFalse("the work dir is gone once the file is verified", dev.ultragit.uploader.core.RestorePaths.workDir(context, RELEASE_ID).exists())
     }
 
     @Test
@@ -175,7 +175,7 @@ class RestoreRunnerTest {
         runCatching { RestoreRunner.run(context, request, service()) { } }
 
         // A kill during the append leaves bytes the journal never recorded.
-        val workDir = File(context.cacheDir, "restore/$RELEASE_ID")
+        val workDir = dev.ultragit.uploader.core.RestorePaths.workDir(context, RELEASE_ID)
         File(workDir, ReleaseRestoreService.ASSEMBLED).appendBytes(ByteArray(4096) { 7 })
 
         failPart = null

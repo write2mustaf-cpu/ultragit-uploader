@@ -642,7 +642,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     fun refreshResumable() {
         safeLaunch {
             val ids = withContext(Dispatchers.IO) {
-                File(container.context.cacheDir, "restore").listFiles()
+                dev.ultragit.uploader.core.RestorePaths.root(container.context).listFiles()
                     ?.mapNotNull { dir ->
                         dev.ultragit.uploader.core.RestoreJournal.read(dir)
                             ?.takeIf { it.appendedBytes > 0 }
