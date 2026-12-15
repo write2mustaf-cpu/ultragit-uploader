@@ -138,7 +138,7 @@ class UploadEngine(
         requested: UploadStrategy,
         manualPartSize: Long?,
         commitMessage: String?
-    ): Int {
+    ): Int = withContext(Dispatchers.IO) {
         val cfg = settings.current
         var created = 0
         for (file in files) {
@@ -164,7 +164,7 @@ class UploadEngine(
             kick()
             UploadWorker.schedule(context)
         }
-        return created
+        created
     }
 
     fun kick() {

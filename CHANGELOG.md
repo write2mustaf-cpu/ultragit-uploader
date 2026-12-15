@@ -4,6 +4,29 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.18] — 2026-12-15
+
+Uploads could fail to start on Android 11 and older, and a crash left the user with nothing to send.
+
+### Fixed
+
+- **`UploadWorker.getForegroundInfo()`** was never overridden. WorkManager runs expedited work inside
+  a foreground service on API ≤ 30 and asks the worker for its notification; the base implementation
+  throws `IllegalStateException: Not implemented`, so on Android 7–11 the queue could fail before the
+  first byte moved. It now returns the same progress notification the worker posts itself.
+- **Queue inserts left the main thread.** `UploadEngine.enqueue` wrote the task and part rows straight
+  from `viewModelScope`; the writes now happen on `Dispatchers.IO`, so a slow disk cannot stall or
+  trip the UI thread while a 50 GB file is queued.
+
+### Added
+
+- **Crash banner on Home.** When the last run ended in a fatal error, the home screen shows the top of
+  the stack trace with *Share* and *Dismiss*. "The app closes by itself" becomes one tap away from a
+  report that includes the version, Android release, device model and thread — the same file the log
+  screen already showed, now impossible to miss.
+- `UploadWorkerTest` builds the real worker through `work-testing` and asserts the foreground
+  notification exists and uses the upload channel (104 JVM tests).
+
 ## [1.0.17] — 2026-12-15
 
 A restore that dies now picks up where it stopped instead of starting a 50 GB download again.

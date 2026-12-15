@@ -1,5 +1,6 @@
 package dev.ultragit.uploader.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,15 +34,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,6 +68,7 @@ import dev.ultragit.uploader.ui.statusText
 import dev.ultragit.uploader.ui.theme.Emerald
 import dev.ultragit.uploader.ui.theme.Indigo
 import dev.ultragit.uploader.ui.theme.Sky
+import dev.ultragit.uploader.util.CrashReporter
 import dev.ultragit.uploader.ui.theme.Teal
 import dev.ultragit.uploader.ui.theme.Violet
 import dev.ultragit.uploader.ui.theme.glass
@@ -87,6 +93,9 @@ fun HomeScreen(
     val rateLimit by vm.rateLimit.collectAsStateWithLifecycle()
     val allParts by vm.allParts.collectAsStateWithLifecycle()
     val partsByTask = remember(allParts) { allParts.groupBy { it.taskId } }
+
+    val context = LocalContext.current
+    var crash by remember { mutableStateOf<String?>(CrashReporter.last(context)) }
 
     val totalSpeed = progress.values.sumOf { it.speedBps }
     val active = tasks.filter { !TaskStatus.valueOf(it.status).isTerminal }
@@ -133,6 +142,40 @@ fun HomeScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                     ) {
                         Text(stringResource(R.string.connect_github))
+                    }
+                }
+            }
+        }
+
+        if (crash != null) {
+            item {
+                GlassCard(contentPadding = PaddingValues(14.dp)) {
+                    Text(
+                        text = stringResource(R.string.crash_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = crash!!.lines().take(3).joinToString("\n"),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.crash_title))
+                                putExtra(Intent.EXTRA_TEXT, crash)
+                            }
+                            context.startActivity(Intent.createChooser(send, context.getString(R.string.crash_share)))
+                        }) { Text(stringResource(R.string.crash_share)) }
+                        TextButton(onClick = {
+                            CrashReporter.clear(context)
+                            crash = null
+                        }) { Text(stringResource(R.string.crash_dismiss)) }
                     }
                 }
             }

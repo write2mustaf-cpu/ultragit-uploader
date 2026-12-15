@@ -3,6 +3,7 @@ package dev.ultragit.uploader.upload
 import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
+import androidx.work.ForegroundInfo
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -19,6 +20,20 @@ import java.util.concurrent.TimeUnit
  * there is exactly one upload loop per process and no duplicated transfers.
  */
 class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+
+    /**
+     * WorkManager promotes expedited work to a foreground service on Android 11 and older, and the
+     * base implementation throws "Not implemented" — the queue would never start there.
+     */
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        val container = (applicationContext as UltraGitApp).container
+        return container.notifier.foregroundInfo(
+            title = applicationContext.getString(R.string.notif_title, applicationContext.getString(R.string.app_name)),
+            text = applicationContext.getString(R.string.home_subtitle),
+            percent = 0,
+            indeterminate = true
+        )
+    }
 
     override suspend fun doWork(): Result {
         val container = (applicationContext as UltraGitApp).container
