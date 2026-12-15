@@ -149,4 +149,6 @@
     <string name="repo_read_only_hint">Этот токен имеет доступ только для чтения, поэтому любая загрузка будет отклонена. Создайте классический токен с правом repo или выдайте fine-grained токену Contents: Read and write.</string>
     <string name="err_no_file_access">Приложение потеряло доступ к файлу (разрешение истекло или файл перемещён). Выберите его снова и повторите.</string>
     <string name="token_no_write_scope">У токена нет права записи. Любая загрузка будет отклонена — включите repo (классический токен) или Contents: Read and write (fine-grained) и войдите снова.</string>
+    <string name="err_branch_tip">Ветка %1$s не перешла на новый коммит. Правило защиты ветки может запрещать прямой push: загрузите в другую ветку или разрешите токену push.</string>
+    <string name="err_blob_unconfirmed">GitHub не показывает %1$s в ветке %2$s после коммита. Обновите ветку и проверьте правила защиты.</string>
 </resources>

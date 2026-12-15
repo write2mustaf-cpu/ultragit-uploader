@@ -236,7 +236,8 @@ class GitHubApi(
     suspend fun getRef(owner: String, repo: String, branch: String): GhRef? = try {
         getJson("/repos/$owner/$repo/git/ref/heads/${encPath(branch)}", GhRef.serializer())
     } catch (e: GitHubException) {
-        if (e.isNotFound) null else throw e
+        // 404: no such branch. 409 "Git Repository is empty": no refs at all yet.
+        if (e.isNotFound || e.isConflict) null else throw e
     }
 
     suspend fun blobExists(owner: String, repo: String, sha: String): Boolean = try {
@@ -275,11 +276,11 @@ class GitHubApi(
         repo: String,
         message: String,
         tree: String,
-        parent: String
+        parent: String?
     ): GhCommit {
         val payload = json.encodeToString(
             CommitRequest.serializer(),
-            CommitRequest(message, tree, listOf(parent))
+            CommitRequest(message, tree, listOfNotNull(parent))
         )
         return sendJson("/repos/$owner/$repo/git/commits", "POST", payload, GhCommit.serializer())
     }
@@ -334,13 +335,14 @@ class GitHubApi(
         path: String,
         contentBase64: String,
         message: String,
-        branch: String,
+        branch: String?,
         existingSha: String? = null
     ): GhCreatedFile {
         val payload = buildString {
             append("{\"message\":\"").append(message.replace("\"", "\\\"")).append("\"")
             append(",\"content\":\"").append(contentBase64).append("\"")
-            append(",\"branch\":\"").append(branch.replace("\"", "\\\"")).append("\"")
+            // An empty repository has no branch yet; GitHub creates the default one from this commit.
+            if (branch != null) append(",\"branch\":\"").append(branch.replace("\"", "\\\"")).append("\"")
             if (existingSha != null) append(",\"sha\":\"").append(existingSha).append("\"")
             append("}")
         }

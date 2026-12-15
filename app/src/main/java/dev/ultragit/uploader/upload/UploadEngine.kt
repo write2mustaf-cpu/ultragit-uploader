@@ -452,6 +452,34 @@ class UploadEngine(
         }
         val canPush = repo.permissions?.push
         if (canPush == false) throw LocalizedException(context.getString(R.string.err_no_push_access, target))
+        val strategy = strategyOf(task)
+        if (strategy.isReleaseFamily || strategy == UploadStrategy.LFS) {
+            ensureFirstCommit(task, api, repo.defaultBranch)
+        }
+    }
+
+    /**
+     * GitHub refuses to tag or release in a repository without commits. A README commit on the
+     * default branch costs one request and turns "Repository is empty" into a working upload.
+     */
+    private suspend fun ensureFirstCommit(task: UploadTaskEntity, api: GitHubApi, defaultBranch: String) {
+        val owner = task.owner
+        val repo = task.repo
+        if (api.getRef(owner, repo, task.branch) != null) return
+        if (api.getRef(owner, repo, defaultBranch) != null) return
+        val body = Base64Codec.encode(
+            "# ${task.repo}\n\nFirst commit created by Ultra Git Uploader so this repository can receive uploads.\n"
+                .toByteArray()
+        )
+        api.putFile(
+            owner = owner,
+            repo = repo,
+            path = "README.md",
+            contentBase64 = body,
+            message = "Initial commit via Ultra Git Uploader",
+            branch = null
+        )
+        logger.info("repo", "Created the first commit in $owner/$repo so releases and LFS work")
     }
 
     private suspend fun replan(task: UploadTaskEntity, size: Long, cfg: AppSettings): UploadTaskEntity {
@@ -706,20 +734,26 @@ class UploadEngine(
 
         val message = task.commitMessage?.takeIf { it.isNotBlank() }
             ?: "Upload ${task.fileName} via Ultra Git Uploader"
+        val entries = listOf(GhTreeEntry(path = path, mode = "100644", type = "blob", sha = sha))
         var attempt = 0
         while (true) {
             attempt++
             try {
                 val ref = api.getRef(task.owner, task.repo, branch)
-                    ?: throw IOException("Branch $branch does not exist in ${task.owner}/${task.repo}")
-                val parent = api.getCommit(task.owner, task.repo, ref.target.sha)
-                val tree = api.createTree(
-                    task.owner, task.repo, parent.tree?.sha,
-                    listOf(GhTreeEntry(path = path, mode = "100644", type = "blob", sha = sha))
-                )
-                val commit = api.createCommit(task.owner, task.repo, message, tree.sha, ref.target.sha)
-                api.updateRef(task.owner, task.repo, branch, commit.sha)
-                logger.info("commit", "Committed $path to $branch (${commit.sha.take(8)})")
+                if (ref == null) {
+                    // A repository with no commits has no ref to build on, so the first commit is
+                    // parentless and the branch is created from it.
+                    val tree = api.createTree(task.owner, task.repo, null, entries)
+                    val commit = api.createCommit(task.owner, task.repo, message, tree.sha, null)
+                    api.createRef(task.owner, task.repo, branch, commit.sha)
+                    logger.info("commit", "Started $branch in an empty repository with $path")
+                } else {
+                    val parent = api.getCommit(task.owner, task.repo, ref.target.sha)
+                    val tree = api.createTree(task.owner, task.repo, parent.tree?.sha, entries)
+                    val commit = api.createCommit(task.owner, task.repo, message, tree.sha, ref.target.sha)
+                    api.updateRef(task.owner, task.repo, branch, commit.sha)
+                    logger.info("commit", "Committed $path to $branch (${commit.sha.take(8)})")
+                }
                 break
             } catch (e: GitHubException) {
                 if ((e.isConflict || e.isUnprocessable) && attempt < 3) {
@@ -818,13 +852,21 @@ class UploadEngine(
                 attempt++
                 try {
                     val ref = api.getRef(task.owner, task.repo, task.branch)
-                        ?: throw IOException("Branch ${task.branch} does not exist in ${task.owner}/${task.repo}")
-                    val parent = api.getCommit(task.owner, task.repo, ref.target.sha)
-                    val tree = api.createTree(task.owner, task.repo, parent.tree?.sha, treeEntries)
-                    val commit = api.createCommit(task.owner, task.repo, message, tree.sha, ref.target.sha)
-                    api.updateRef(task.owner, task.repo, task.branch, commit.sha)
-                    logger.info("commit", "Committed ${treeEntries.size} files to $folder/ on ${task.branch} (${commit.sha.take(8)})")
-                    dao.update((dao.task(task.id) ?: task).copy(gitBlobSha1 = commit.sha))
+                    val commitSha = if (ref == null) {
+                        val tree = api.createTree(task.owner, task.repo, null, treeEntries)
+                        val commit = api.createCommit(task.owner, task.repo, message, tree.sha, null)
+                        api.createRef(task.owner, task.repo, task.branch, commit.sha)
+                        logger.info("commit", "Started ${task.branch} in an empty repository with ${treeEntries.size} files")
+                        commit.sha
+                    } else {
+                        val parent = api.getCommit(task.owner, task.repo, ref.target.sha)
+                        val tree = api.createTree(task.owner, task.repo, parent.tree?.sha, treeEntries)
+                        val commit = api.createCommit(task.owner, task.repo, message, tree.sha, ref.target.sha)
+                        api.updateRef(task.owner, task.repo, task.branch, commit.sha)
+                        logger.info("commit", "Committed ${treeEntries.size} files to $folder/ on ${task.branch} (${commit.sha.take(8)})")
+                        commit.sha
+                    }
+                    dao.update((dao.task(task.id) ?: task).copy(gitBlobSha1 = commitSha))
                     break
                 } catch (e: GitHubException) {
                     if ((e.isConflict || e.isUnprocessable) && attempt < 3) {
@@ -1008,14 +1050,19 @@ class UploadEngine(
             UploadStrategy.REPO_COMMIT -> {
                 val path = task.remotePath.ifBlank { task.fileName }
                 val remote = api.getFileSha(task.owner, task.repo, path, task.branch)
-                if (remote != task.gitBlobSha1) throw IOException("Remote blob $remote does not match ${task.gitBlobSha1}")
+                if (remote != task.gitBlobSha1) {
+                    throw LocalizedException(
+                        context.getString(R.string.err_blob_unconfirmed, path, task.branch)
+                    )
+                }
             }
             UploadStrategy.REPO_TREE -> {
                 // The commit is atomic, so the branch tip is the proof that every entry landed.
                 val commitSha = task.gitBlobSha1 ?: throw IOException("Missing commit id")
                 val head = api.getBranch(task.owner, task.repo, task.branch)
                 if (head?.commit?.sha != commitSha) {
-                    throw IOException("${task.branch} does not point at the uploaded commit")
+                    // A protection rule that rejects direct pushes leaves the old tip in place.
+                    throw LocalizedException(context.getString(R.string.err_branch_tip, task.branch))
                 }
             }
             UploadStrategy.LFS -> {

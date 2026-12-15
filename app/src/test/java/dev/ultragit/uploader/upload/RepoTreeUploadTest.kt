@@ -67,6 +67,10 @@ class RepoTreeUploadTest {
     private var commits = 0
     private var treeRequested = false
 
+    /** A repository that has never received a commit: no refs, and ref reads answer 409. */
+    private var emptyRepo = false
+    private val commitParents = mutableListOf<List<String>>()
+
     @Before
     fun setUp() {
         server = MockWebServer().apply { dispatcher = FakeGit(); start() }
@@ -220,6 +224,28 @@ class RepoTreeUploadTest {
         assertEquals(listOf("release/1.0"), createdBranches)
     }
 
+    @Test
+    fun `an empty repository receives its first commit on the requested branch`() = runBlocking {
+        emptyRepo = true
+        val (source, _) = zipOf(mapOf("hello.txt" to "hello".toByteArray()))
+
+        engine.enqueue(
+            files = listOf(source),
+            destination = Destination("o", "r", "main", path = "extracted"),
+            requested = UploadStrategy.REPO_TREE,
+            manualPartSize = null,
+            commitMessage = null
+        )
+        engine.kick()
+        withTimeout(180_000) { engine.awaitIdle() }
+
+        val task = db.uploadDao().observeTasks().first().single()
+        assertEquals(task.error, TaskStatus.COMPLETED.name, task.status)
+        assertEquals("the first commit has no parent", listOf(emptyList<String>()), commitParents)
+        assertEquals("the branch is created from that commit", listOf("main"), createdBranches)
+        assertEquals(listOf("extracted/hello.txt"), treePaths)
+    }
+
     private inner class FakeGit : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse {
             val path = request.requestUrl?.encodedPath ?: ""
@@ -228,9 +254,9 @@ class RepoTreeUploadTest {
                 path == "/repos/o/r" -> json(
                     """{"name":"r","full_name":"o/r","default_branch":"main","permissions":{"push":true,"pull":true}}"""
                 )
-                path == "/repos/o/r/git/ref/heads/main" -> json(
-                    """{"ref":"refs/heads/main","object":{"sha":"$branchTip"}}"""
-                )
+                path == "/repos/o/r/git/ref/heads/main" ->
+                    if (emptyRepo) json("""{"message":"Git Repository is empty."}""", 409)
+                    else json("""{"ref":"refs/heads/main","object":{"sha":"$branchTip"}}""")
                 path.startsWith("/repos/o/r/branches/") -> {
                     val name = decode(path.removePrefix("/repos/o/r/branches/"))
                     if (name == "main" || createdBranches.contains(name)) {
@@ -251,6 +277,8 @@ class RepoTreeUploadTest {
                     val body = request.body.readUtf8()
                     val name = body.substringAfter("refs/heads/").substringBefore('"')
                     createdBranches += name
+                    branchTip = Regex("\"sha\":\"([^\"]+)\"").find(body)!!.groupValues[1]
+                    emptyRepo = false
                     json("""{"ref":"refs/heads/$name","object":{"sha":"$branchTip"}}""", 201)
                 }
                 path.startsWith("/repos/o/r/git/refs/heads/") && method == "PATCH" -> {
@@ -290,6 +318,9 @@ class RepoTreeUploadTest {
                 }
                 path == "/repos/o/r/git/commits" && method == "POST" -> {
                     commits++
+                    val body = request.body.readUtf8()
+                    commitParents += Regex("\"sha\":\"([^\"]+)\"").findAll(body.substringAfter("\"parents\":"))
+                        .map { it.groupValues[1] }.toList()
                     json("""{"sha":"commit-$commits","tree":{"sha":"tree1"}}""", 201)
                 }
                 else -> json("""{"message":"Not Found $method $path"}""", 404)

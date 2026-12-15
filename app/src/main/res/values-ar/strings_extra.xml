@@ -149,4 +149,6 @@
     <string name="repo_read_only_hint">هذا الرمز يقرأ المستودع فقط، لذا سيُرفض كل رفع. أنشئ رمزًا كلاسيكيًا بصلاحية repo، أو امنح الرمز المُقيّد Contents: Read and write.</string>
     <string name="err_no_file_access">فقد التطبيق صلاحية الوصول إلى هذا الملف (انتهت الصلاحية أو تغيّر مكان الملف). أعد اختياره ثم حاول مجددًا.</string>
     <string name="token_no_write_scope">رمزك لا يملك صلاحية الكتابة. سيُرفض الرفع إلى أي مستودع — فعّل repo في الرمز الكلاسيكي أو Contents: Read and write في الرمز المُقيّد، ثم أعد تسجيل الدخول.</string>
+    <string name="err_branch_tip">لم ينتقل الفرع %1$s إلى الالتزام الجديد. قد تمنع قاعدة حماية الفرع الدفع المباشر: ارفع إلى فرع آخر أو اسمح لرمزك بالدفع.</string>
+    <string name="err_blob_unconfirmed">لا يعرض GitHub الملف %1$s في الفرع %2$s بعد الالتزام. أعد تحميل الفرع وتحقّق من قواعد الحماية.</string>
 </resources>

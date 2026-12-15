@@ -4,6 +4,21 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.3] — 2026-12-15
+
+A repository created a minute ago has no commits, and GitHub answers `409 Git Repository is empty`
+to every ref read and refuses tags. Uploading there used to fail with "Branch main does not exist",
+which the app reported as a network error. It now works.
+
+### Fixed
+
+- **Uploading into an empty repository.** `getRef` treats `409` as "no ref yet", and both the single
+  file and the unpacked-tree strategies create a parentless first commit and the branch from it.
+- **Releases and LFS in an empty repository** create a one-line `README.md` commit on the default
+  branch first, because GitHub cannot tag a repository without commits.
+- The branch-tip and blob verification failures are localised and name the likely cause (a branch
+  protection rule rejecting direct pushes) instead of surfacing as a network error.
+
 ## [2.0.2] — 2026-12-15
 
 The app now says the token cannot write before a single byte is hashed, instead of after a failed upload.

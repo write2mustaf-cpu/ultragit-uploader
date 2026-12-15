@@ -346,6 +346,26 @@ class ReleaseUploadEngineTest {
         assertTrue(task.error!!.contains("o/r"))
     }
 
+    @Test
+    fun `a release upload into an empty repository creates the first commit`() = runBlocking {
+        fake.hasCommits = false
+        val (source, payload) = archive(1024 * 1024)
+        engine.enqueue(
+            files = listOf(source),
+            destination = Destination("o", "r", "main", releaseTag = "v1"),
+            requested = UploadStrategy.RELEASE_ASSET,
+            manualPartSize = null,
+            commitMessage = null
+        )
+        runQueue()
+
+        val task = db.uploadDao().observeTasks().first().single()
+        assertEquals(task.error, TaskStatus.COMPLETED.name, task.status)
+        assertEquals("the repository gets a README commit", setOf("README.md"), fake.committed.keys)
+        assertTrue("the release is created afterwards", fake.releaseCreated)
+        assertArrayEquals(payload, fake.assets.getValue("archive.zip").bytes)
+    }
+
     private class StoredAsset(val id: Long, val name: String, val bytes: ByteArray, val digest: String)
 
     private class FakeGitHub : Dispatcher() {
@@ -355,6 +375,9 @@ class ReleaseUploadEngineTest {
         var releaseCreated = false
         var canPush = true
         var repoMissing = false
+
+        /** False models a repository that has never received a commit. */
+        var hasCommits = true
 
         /** Set to make release creation fail the way a read-only token does. */
         var releaseError: Pair<Int, String>? = null
@@ -391,6 +414,10 @@ class ReleaseUploadEngineTest {
                         """{"id":1,"full_name":"o/r","default_branch":"main","private":true,""" +
                             """"permissions":{"admin":false,"push":$canPush,"pull":true}}"""
                     )
+
+                path.startsWith("/repos/o/r/git/ref/heads/") ->
+                    if (hasCommits) json(200, """{"ref":"refs/heads/main","object":{"sha":"base1"}}""")
+                    else json(409, """{"message":"Git Repository is empty."}""")
 
                 path == "/repos/o/r/releases/tags/v1" -> json(404, """{"message":"Not Found"}""")
 

@@ -154,4 +154,6 @@
     <string name="repo_read_only_hint">This token can only read this repository, so every upload will be refused. Create a classic token with the repo scope, or give a fine-grained token Contents: Read and write.</string>
     <string name="err_no_file_access">The app lost access to this file (the grant expired or the file moved). Pick it again and retry.</string>
     <string name="token_no_write_scope">Your token has no write scope. Uploads to any repository will be refused — enable repo (classic) or Contents: Read and write (fine-grained), then sign in again.</string>
+    <string name="err_branch_tip">The branch %1$s did not move to the new commit. A branch protection rule may reject direct pushes: upload to another branch, or allow this token to push.</string>
+    <string name="err_blob_unconfirmed">GitHub does not report %1$s in branch %2$s after the commit. Reload the branch and check for a protection rule.</string>
 </resources>
