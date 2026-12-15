@@ -142,4 +142,10 @@
     <string name="app_short">ملفات ضخمة ← GitHub</string>
     <string name="settings_subtitle">الحساب والنقل والتخزين واللغة</string>
     <string name="logs_count">%1$d سجلاً</string>
+    <string name="err_sso">هذه المؤسسة تتطلب تفويض SSO. فوّض الرمز للمؤسسة على GitHub ثم أعد المحاولة.</string>
+    <string name="err_not_found">غير موجود. يعيد GitHub الرمز 404 أيضًا عندما لا يملك رمزك صلاحية الكتابة، أو إذا حُذف الإصدار — تحقق من Contents: Read and write.</string>
+    <string name="err_server">أعاد GitHub خطأ في الخادم. سيُعاد المحاولة تلقائيًا؛ أعد المحاولة بعد قليل إن استمر.</string>
+    <string name="repo_read_only">الرمز للقراءة فقط</string>
+    <string name="repo_read_only_hint">هذا الرمز يقرأ المستودع فقط، لذا سيُرفض كل رفع. أنشئ رمزًا كلاسيكيًا بصلاحية repo، أو امنح الرمز المُقيّد Contents: Read and write.</string>
+    <string name="err_no_file_access">فقد التطبيق صلاحية الوصول إلى هذا الملف (انتهت الصلاحية أو تغيّر مكان الملف). أعد اختياره ثم حاول مجددًا.</string>
 </resources>

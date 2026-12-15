@@ -24,7 +24,9 @@ import kotlin.math.max
 class GitHubException(
     val status: Int,
     override val message: String,
-    val responseBody: String? = null
+    val responseBody: String? = null,
+    /** `x-oauth-scopes` of the token that made the call; null for fine-grained tokens. */
+    val scopes: String? = null
 ) : Exception(message) {
     val isNotFound: Boolean get() = status == 404
     val isConflict: Boolean get() = status == 409
@@ -88,6 +90,9 @@ class GitHubApi(
     @Volatile
     var lastLogin: String? = null
 
+    /** Scopes reported by the last response; classic tokens send them, fine-grained ones do not. */
+    var lastScopes: String? = null
+
     // ---------------------------------------------------------------- core plumbing
 
     private fun url(path: String, upload: Boolean = false): String {
@@ -115,6 +120,7 @@ class GitHubApi(
                 reset = response.header("x-ratelimit-reset")?.toLongOrNull() ?: 0L
             )
         }
+        response.header("x-oauth-scopes")?.let { lastScopes = it }
         if (!response.isSuccessful) {
             val text = runCatching { response.body?.string() }.getOrNull()
             val remaining = response.header("x-ratelimit-remaining")
@@ -128,8 +134,9 @@ class GitHubApi(
             }
             val message = runCatching { json.decodeFromString(GhErrorBody.serializer(), text ?: "") }
                 .getOrNull()?.message ?: "HTTP ${response.code}"
+            val scopes = response.header("x-oauth-scopes") ?: lastScopes
             response.close()
-            throw GitHubException(response.code, message, text)
+            throw GitHubException(response.code, message, text, scopes)
         }
         return response
     }

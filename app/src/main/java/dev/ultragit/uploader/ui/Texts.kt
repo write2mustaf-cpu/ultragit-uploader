@@ -78,25 +78,34 @@ fun reasonText(reason: String): String {
 @Composable
 fun errorText(code: String?): String {
     if (code.isNullOrBlank()) return ""
+    val (key, detail) = splitCode(code)
     return when {
-        code == "AUTH_INVALID" -> stringResource(R.string.err_auth)
-        code == "AUTH_NO_ACCESS" -> stringResource(R.string.err_no_access)
-        code == "AUTH_REQUIRED" -> stringResource(R.string.auth_required)
-        code == "RATE_LIMIT" -> stringResource(R.string.err_rate_limit)
-        code == "ERR_OOM" -> stringResource(R.string.err_out_of_memory)
-        code == "WAITING_NETWORK" -> stringResource(R.string.waiting_network)
-        code == "NO_MANIFEST" -> stringResource(R.string.manifest_missing)
-        code == "MANIFEST_MISSING" -> stringResource(R.string.manifest_missing)
-        code == "EMPTY_FOLDER" -> stringResource(R.string.select_folder_empty)
-        code == "NO_FILES" -> stringResource(R.string.no_files)
-        code == "NO_DESTINATION" -> stringResource(R.string.destination_required)
-        code == "TAG_REQUIRED" -> stringResource(R.string.tag_required)
-        code == "SIGNED_IN" -> stringResource(R.string.auth_ok)
-        code == "RESTORED" -> stringResource(R.string.restored)
-        code.startsWith("VERIFIED:") -> stringResource(R.string.verify_ok)
-        code.startsWith("QUEUED:") -> stringResource(R.string.upload_started, code.substringAfter(':').toIntOrNull() ?: 0)
-        code.startsWith("FILES_FOUND:") -> stringResource(R.string.folder_files_found, code.substringAfter(':').toIntOrNull() ?: 0)
-        code.startsWith("RATE_LIMIT:") -> stringResource(R.string.err_rate_limit)
+        key == "AUTH_INVALID" -> stringResource(R.string.err_auth)
+        key == "AUTH_NO_ACCESS" || key == "TOKEN_SCOPE" -> withDetail(stringResource(R.string.err_no_access), detail)
+        key == "AUTH_REQUIRED" -> stringResource(R.string.auth_required)
+        key == "SSO_REQUIRED" -> withDetail(stringResource(R.string.err_sso), detail)
+        key == "RATE_LIMIT" -> stringResource(R.string.err_rate_limit)
+        key == "ERR_OOM" -> stringResource(R.string.err_out_of_memory)
+        key == "WAITING_NETWORK" -> stringResource(R.string.waiting_network)
+        key == "NETWORK" -> stringResource(R.string.err_network, detail ?: "")
+        key == "NOT_FOUND" -> withDetail(stringResource(R.string.err_not_found), detail)
+        key == "NO_FILE_ACCESS" -> withDetail(stringResource(R.string.err_no_file_access), detail)
+        key == "TOO_LARGE" -> stringResource(R.string.err_payload_too_large)
+        key == "REJECTED" -> stringResource(R.string.err_rejected, detail ?: "")
+        key == "SERVER" -> stringResource(R.string.err_server)
+        key == "LOCALIZED" -> detail ?: ""
+        key == "NO_MANIFEST" -> stringResource(R.string.manifest_missing)
+        key == "MANIFEST_MISSING" -> stringResource(R.string.manifest_missing)
+        key == "EMPTY_FOLDER" -> stringResource(R.string.select_folder_empty)
+        key == "NO_FILES" -> stringResource(R.string.no_files)
+        key == "NO_DESTINATION" -> stringResource(R.string.destination_required)
+        key == "TAG_REQUIRED" -> stringResource(R.string.tag_required)
+        key == "SIGNED_IN" -> stringResource(R.string.auth_ok)
+        key == "RESTORED" -> stringResource(R.string.restored)
+        key.startsWith("VERIFIED:") -> stringResource(R.string.verify_ok)
+        key.startsWith("QUEUED:") -> stringResource(R.string.upload_started, key.substringAfter(':').toIntOrNull() ?: 0)
+        key.startsWith("FILES_FOUND:") -> stringResource(R.string.folder_files_found, key.substringAfter(':').toIntOrNull() ?: 0)
+        key.startsWith("RATE_LIMIT:") -> stringResource(R.string.err_rate_limit)
         else -> code
     }
 }
@@ -110,38 +119,57 @@ fun strategyTint(strategy: UploadStrategy): Color = when (strategy) {
     UploadStrategy.AUTO -> Amber
 }
 
+/** Splits `CODE|detail` without allocating when there is no detail. */
+private fun splitCode(raw: String): Pair<String, String?> {
+    val bar = raw.indexOf('|')
+    return if (bar < 0) raw to null else raw.substring(0, bar) to raw.substring(bar + 1).takeIf { it.isNotBlank() }
+}
+
+/** GitHub's own sentence is kept next to the translated one: it names the exact refusal. */
+private fun withDetail(base: String, detail: String?): String = if (detail == null) base else "$base · $detail"
+
 /** Non-composable resolver so snackbars and notifications can share the same wording. */
 fun messageText(context: android.content.Context, code: String?): String {
     if (code.isNullOrBlank()) return ""
+    val (key, detail) = splitCode(code)
     return when {
-        code == "AUTH_INVALID" -> context.getString(R.string.err_auth)
-        code == "AUTH_NO_ACCESS" -> context.getString(R.string.err_no_access)
-        code == "AUTH_REQUIRED" -> context.getString(R.string.auth_required)
-        code == "RATE_LIMIT" -> context.getString(R.string.err_rate_limit)
-        code == "ERR_OOM" -> context.getString(R.string.err_out_of_memory)
-        code == "WAITING_NETWORK" -> context.getString(R.string.waiting_network)
-        code == "NO_MANIFEST" || code == "MANIFEST_MISSING" -> context.getString(R.string.manifest_missing)
-        code == "EMPTY_FOLDER" -> context.getString(R.string.select_folder_empty)
-        code == "NO_FILES" -> context.getString(R.string.no_files)
-        code == "NO_DESTINATION" -> context.getString(R.string.destination_required)
-        code == "TAG_REQUIRED" -> context.getString(R.string.tag_required)
-        code == "SIGNED_IN" -> context.getString(R.string.auth_ok)
-        code == "RESTORED" -> context.getString(R.string.restored)
-        code == "SHIZUKU_DENIED" -> context.getString(R.string.shizuku_denied)
-        code == "REPO_CREATED" -> context.getString(R.string.repo_created)
-        code == "RELEASE_CREATED" -> context.getString(R.string.create_release)
-        code == "RELEASE_DELETED" -> context.getString(R.string.delete_release)
-        code == "ASSET_DELETED" -> context.getString(R.string.delete_asset)
-        code.startsWith("VERIFIED:") -> context.getString(R.string.verify_ok)
-        code.startsWith("QUEUED:") -> context.getString(
+        key == "AUTH_INVALID" -> context.getString(R.string.err_auth)
+        key == "AUTH_NO_ACCESS" || key == "TOKEN_SCOPE" ->
+            withDetail(context.getString(R.string.err_no_access), detail)
+        key == "AUTH_REQUIRED" -> context.getString(R.string.auth_required)
+        key == "SSO_REQUIRED" -> withDetail(context.getString(R.string.err_sso), detail)
+        key == "RATE_LIMIT" -> context.getString(R.string.err_rate_limit)
+        key == "ERR_OOM" -> context.getString(R.string.err_out_of_memory)
+        key == "WAITING_NETWORK" -> context.getString(R.string.waiting_network)
+        key == "NETWORK" -> context.getString(R.string.err_network, detail ?: "")
+        key == "NOT_FOUND" -> withDetail(context.getString(R.string.err_not_found), detail)
+        key == "NO_FILE_ACCESS" -> withDetail(context.getString(R.string.err_no_file_access), detail)
+        key == "TOO_LARGE" -> context.getString(R.string.err_payload_too_large)
+        key == "REJECTED" -> context.getString(R.string.err_rejected, detail ?: "")
+        key == "SERVER" -> context.getString(R.string.err_server)
+        key == "LOCALIZED" -> detail ?: ""
+        key == "NO_MANIFEST" || key == "MANIFEST_MISSING" -> context.getString(R.string.manifest_missing)
+        key == "EMPTY_FOLDER" -> context.getString(R.string.select_folder_empty)
+        key == "NO_FILES" -> context.getString(R.string.no_files)
+        key == "NO_DESTINATION" -> context.getString(R.string.destination_required)
+        key == "TAG_REQUIRED" -> context.getString(R.string.tag_required)
+        key == "SIGNED_IN" -> context.getString(R.string.auth_ok)
+        key == "RESTORED" -> context.getString(R.string.restored)
+        key == "SHIZUKU_DENIED" -> context.getString(R.string.shizuku_denied)
+        key == "REPO_CREATED" -> context.getString(R.string.repo_created)
+        key == "RELEASE_CREATED" -> context.getString(R.string.create_release)
+        key == "RELEASE_DELETED" -> context.getString(R.string.delete_release)
+        key == "ASSET_DELETED" -> context.getString(R.string.delete_asset)
+        key.startsWith("VERIFIED:") -> context.getString(R.string.verify_ok)
+        key.startsWith("QUEUED:") -> context.getString(
             R.string.upload_started,
-            code.substringAfter(':').toIntOrNull() ?: 0
+            key.substringAfter(':').toIntOrNull() ?: 0
         )
-        code.startsWith("FILES_FOUND:") -> context.getString(
+        key.startsWith("FILES_FOUND:") -> context.getString(
             R.string.folder_files_found,
-            code.substringAfter(':').toIntOrNull() ?: 0
+            key.substringAfter(':').toIntOrNull() ?: 0
         )
-        code.startsWith("RATE_LIMIT:") -> context.getString(R.string.err_rate_limit)
-        else -> code
+        key.startsWith("RATE_LIMIT:") -> context.getString(R.string.err_rate_limit)
+        else -> if (detail == null) key else "$key · $detail"
     }
 }

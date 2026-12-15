@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ultragit.uploader.BuildConfig
 import dev.ultragit.uploader.R
 import dev.ultragit.uploader.ui.AppViewModel
+import dev.ultragit.uploader.ui.errorText
 import dev.ultragit.uploader.ui.components.GlassCard
 import dev.ultragit.uploader.ui.components.ScreenHeading
 import dev.ultragit.uploader.ui.components.IconBubble
@@ -273,7 +274,8 @@ fun SettingsScreen(
                             Text(step.key, style = MaterialTheme.typography.labelLarge)
                             if (step.detail.isNotBlank()) {
                                 Text(
-                                    step.detail,
+                                    // Failed steps carry CODE|detail; ok steps carry plain values.
+                                    if (step.ok) step.detail else errorText(step.detail),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 3,

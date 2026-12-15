@@ -170,9 +170,11 @@ fun RepoPickerDialog(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        repo.defaultBranch,
+                                        if (repo.canPush) repo.defaultBranch
+                                        else "${repo.defaultBranch} · " + stringResource(R.string.repo_read_only),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = if (repo.canPush) MaterialTheme.colorScheme.onSurfaceVariant
+                                        else MaterialTheme.colorScheme.error
                                     )
                                 }
                             }

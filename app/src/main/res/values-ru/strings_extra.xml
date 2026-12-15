@@ -142,4 +142,10 @@
     <string name="app_short">Большие файлы → GitHub</string>
     <string name="settings_subtitle">Аккаунт, передача, хранилище, язык</string>
     <string name="logs_count">Записей: %1$d</string>
+    <string name="err_sso">Организация требует авторизации SSO. Авторизуйте токен для организации на GitHub и повторите.</string>
+    <string name="err_not_found">Не найдено. GitHub также отвечает 404, если у токена нет прав на запись или релиз удалён — проверьте Contents: Read and write.</string>
+    <string name="err_server">GitHub вернул ошибку сервера. Загрузка повторится; если ошибка остаётся, повторите позже.</string>
+    <string name="repo_read_only">токен только для чтения</string>
+    <string name="repo_read_only_hint">Этот токен имеет доступ только для чтения, поэтому любая загрузка будет отклонена. Создайте классический токен с правом repo или выдайте fine-grained токену Contents: Read and write.</string>
+    <string name="err_no_file_access">Приложение потеряло доступ к файлу (разрешение истекло или файл перемещён). Выберите его снова и повторите.</string>
 </resources>

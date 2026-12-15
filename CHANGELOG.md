@@ -4,6 +4,36 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] — 2026-12-15
+
+A failed upload now says what GitHub actually refused, in the user's language, instead of a guess.
+
+### Fixed
+
+- **403 was always reported as a rate limit.** GitHub answers 403 both for an exhausted quota and
+  for a token that may not touch the repository, so a read-only token produced "rate limit reached"
+  and the real fix was never shown. `net/ErrorReport.kt` now separates the two by reading GitHub's
+  message: quota → rate limit, permission → token scope, SAML → SSO, with the API's own sentence
+  kept next to the translated one.
+- **404 during an asset upload was a dead end.** GitHub returns 404, not 403, when the token cannot
+  write, so "not found" now names both possibilities and the permission to enable.
+- **Localized engine failures were re-labelled as network errors.** `LocalizedException` marks text
+  that is already worded for the user, so "your token cannot push" no longer appears as
+  "Network error: your token cannot push".
+- **Exhausted retries hid their cause.** The last error of a retry run is now diagnosed instead of
+  showing the wrapper message.
+- **Revoked document grants** (after a reboot or a reinstall) are reported as a lost file grant with
+  the instruction to pick the file again, not as a network failure.
+
+### Added
+
+- **Read-only repositories are visible before you start.** The repository picker marks them, the
+  files screen shows a banner explaining the two token fixes, and `Start upload` refuses immediately
+  instead of hashing a multi-gigabyte file first.
+- **Self-check reports the token's scopes** and words each failed step through the same translator.
+- 18 new tests: `ErrorReportTest` (status/message/scope matrix, retry causes, encode round trip) and
+  `TextsTest` (English and Arabic wording, unknown codes, `CODE|detail` splitting).
+
 ## [2.0.0] — 2026-12-15
 
 The interface was rebuilt around the questions a transfer tool has to answer: what is running, how

@@ -60,6 +60,7 @@ import dev.ultragit.uploader.core.Formatting
 import dev.ultragit.uploader.core.UploadStrategy
 import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.ItemKeys
+import dev.ultragit.uploader.ui.components.Banner
 import dev.ultragit.uploader.ui.components.BranchPickerDialog
 import dev.ultragit.uploader.ui.components.EmptyState
 import dev.ultragit.uploader.ui.components.ScreenHeading
@@ -261,6 +262,15 @@ fun FilesScreen(
         }
 
         item { SectionHeader(title = stringResource(R.string.destination)) }
+
+        if (repo?.canPush == false) {
+            item {
+                Banner(
+                    text = stringResource(R.string.repo_read_only_hint),
+                    tint = MaterialTheme.colorScheme.error
+                )
+            }
+        }
 
         item {
             GlassCard {

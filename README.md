@@ -54,6 +54,7 @@ Being explicit here is more useful than a feature list:
 | Chunk planning, part naming, size accounting | `ChunkPlannerTest`, `StrategySelectorTest` (JVM) |
 | Per-part SHA-256, manifest round-trip, reassembly, corruption detection | `FileHasherAndManifestTest` (JVM) |
 | Retry/backoff policy, rate-limit handling, speed limiter | `RetryTest`, `SpeedLimiterTest` (JVM) |
+| **Telling a quota 403 from a permission 403, a 404 from a lost grant** | `ErrorReportTest` (JVM), `TextsTest` (EN/AR wording), `ReleaseUploadEngineTest` (stored task error) |
 | GitHub API request shapes (release, asset, blob, LFS batch) | `GitHubApiTest` with MockWebServer |
 | **App boots: container, Room schema, DataStore, resources** | `AppStartupTest` with Robolectric (SDK 34) |
 | **Real upload → download → reassembly against github.com** | `GitHubLiveTest` (opt-in, see [Tests](#tests)) |
@@ -421,6 +422,27 @@ adb push big.iso /sdcard/Download/big.iso
 sha256sum big.iso   # must equal the manifest's top-level sha256
 ```
 
+## When an upload fails
+
+GitHub uses one status code for several problems, so the app reads GitHub's own sentence and keeps
+it next to the translated one. A failed task in the queue shows a code you can act on:
+
+| What you see | What it means | What to do |
+| --- | --- | --- |
+| *Token is valid but has no access* + `Resource not accessible by personal access token` | The token may read the repository but not write to it (403) | Classic token: enable `repo`. Fine-grained: **Contents → Read and write**. The repository picker marks such repos as *read-only* before you start. |
+| *Not found* + `Not Found` | 404 — the repository/tag is gone **or** the token may not write (GitHub hides that as 404 on asset uploads) | Check the name, then the permission above. |
+| *GitHub rate limit reached* | A quota really was exhausted (403/429 with `x-ratelimit-remaining: 0`, or `Retry-After`) | The task retries by itself when the window resets. |
+| *GitHub rejected the request* + `Validation Failed` | 422 — for example a tag that already points elsewhere, or a branch that does not exist | Read the sentence after the code; it names the field. |
+| *Payload too large* | 413 — the part exceeded GitHub's limit for that destination | Lower the part size in Settings and retry. |
+| *Lost access to this file* | The Storage Access Framework grant expired (reboot, reinstall, file moved) | Pick the file again; nothing was uploaded. |
+| *Organization requires SSO* | The token is not authorized for the organization (403 + SAML) | Authorize the token for that organization on GitHub. |
+
+Two tools make this concrete on a phone:
+
+- **Settings → self-check** runs token → scopes → repository permission → release creation → a real
+  64 KiB asset upload with digest verification → cleanup, and names the first step that fails.
+- **Log → share errors** exports the failing calls (never the token) so a report can be reproduced.
+
 ## Known limits and non-goals
 
 - GitHub itself is the limit: 100 MiB per file in a normal repository, 2 GiB per release asset,
@@ -452,6 +474,9 @@ sha256sum big.iso   # must equal the manifest's top-level sha256
 - استكمال حقيقي على مستوى الأجزاء بعد انقطاع الشبكة، وإعادة المحاولة التلقائية، وطوابير، وإيقاف
   واستئناف، وتحديد سرعة الرفع، وتحقق SHA-256 قبل وبعد الرفع.
 - واجهة عربية كاملة (RTL) مع الإنجليزية والروسية، ووضع فاتح/داكن، وسجل أخطاء ولوحة إحصاءات.
+- رسائل فشل دقيقة: يميّز التطبيق بين تجاوز الحصة (403 حصة) ونقص صلاحية الرمز (403 صلاحية)، ويعرض
+  نص GitHub الأصلي بجانب الترجمة، ويوسم المستودعات التي لا يملك الرمز فيها صلاحية كتابة قبل بدء
+  الرفع. وأداة «فحص ذاتي» في الإعدادات تسمّي أول خطوة فاشلة.
 - الأمان: تخزين الرمز مشفّرًا عبر Android Keystore، عدم كتابة الرموز في السجلات، وعدم إرسال
   الملفات إلى أي خادم وسيط.
 - APK موقّع جاهز في `dist/`، مع سكربتات بناء وتوقيع وتوثيق كامل.

@@ -194,6 +194,26 @@ class ReleaseUploadEngineTest {
     }
 
     @Test
+    fun `a token that cannot write is stored as a scope problem, not a rate limit`() = runBlocking {
+        fake.releaseError = 403 to """{"message":"Resource not accessible by personal access token"}"""
+        val (source, _) = archive(1024 * 1024)
+        engine.enqueue(
+            files = listOf(source),
+            destination = Destination("o", "r", "main", releaseTag = "v1"),
+            requested = UploadStrategy.RELEASE_ASSET,
+            manualPartSize = null,
+            commitMessage = null
+        )
+        runQueue()
+
+        val task = db.uploadDao().observeTasks().first().single()
+        assertEquals(TaskStatus.FAILED.name, task.status)
+        assertTrue(task.error!!, task.error!!.startsWith("TOKEN_SCOPE|"))
+        assertTrue(task.error!!, task.error!!.contains("Resource not accessible"))
+        assertTrue(fake.assets.isEmpty())
+    }
+
+    @Test
     fun `a missing repository reports a readable error`() = runBlocking {
         fake.repoMissing = true
         val (source, _) = archive(1024 * 1024)
@@ -335,6 +355,9 @@ class ReleaseUploadEngineTest {
         var releaseCreated = false
         var canPush = true
         var repoMissing = false
+
+        /** Set to make release creation fail the way a read-only token does. */
+        var releaseError: Pair<Int, String>? = null
         var badDigestOnce: String? = null
         var rejectPart: String? = null
         var lfsDisabled = false
@@ -428,10 +451,11 @@ class ReleaseUploadEngineTest {
                     json(201, """{"sha":"z","path":"${path.removePrefix("/repos/o/r/contents/")}"}""")
                 }
 
-                path == "/repos/o/r/releases" && request.method == "POST" -> {
-                    releaseCreated = true
-                    json(201, """{"id":1,"tag_name":"v1","name":"v1","draft":false,"prerelease":false}""")
-                }
+                path == "/repos/o/r/releases" && request.method == "POST" ->
+                    releaseError?.let { (code, body) -> json(code, body) } ?: run {
+                        releaseCreated = true
+                        json(201, """{"id":1,"tag_name":"v1","name":"v1","draft":false,"prerelease":false}""")
+                    }
 
                 path == "/repos/o/r/releases/1/assets" && request.method == "GET" ->
                     json(200, assets.values.joinToString(",", "[", "]") { assetJson(it) })

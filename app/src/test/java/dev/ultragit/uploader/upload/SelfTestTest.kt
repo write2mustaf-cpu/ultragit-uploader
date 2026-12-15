@@ -96,7 +96,7 @@ class SelfTestTest {
     fun `a healthy account passes every step and cleans up after itself`() = runBlocking {
         val steps = subject.run("o", "r")
 
-        assertEquals(listOf("token", "repo", "release", "upload", "cleanup"), steps.map { it.key })
+        assertEquals(listOf("token", "scopes", "repo", "release", "upload", "cleanup"), steps.map { it.key })
         assertTrue("all steps pass: $steps", steps.all { it.ok })
         assertEquals(64 * 1024, uploadedBytes)
         assertTrue(uploadedDigest!!.matches(Regex("[0-9a-f]{64}")))
@@ -108,9 +108,10 @@ class SelfTestTest {
         repoStatus = 404
         val steps = subject.run("o", "r")
 
-        assertEquals(listOf("token", "repo"), steps.map { it.key })
+        assertEquals(listOf("token", "scopes", "repo"), steps.map { it.key })
         assertTrue(steps[0].ok)
-        assertFalse(steps[1].ok)
+        assertTrue("scopes are reported, not judged", steps[1].ok)
+        assertFalse(steps[2].ok)
         assertEquals(0, uploadedBytes)
         assertFalse(releaseDeleted)
     }

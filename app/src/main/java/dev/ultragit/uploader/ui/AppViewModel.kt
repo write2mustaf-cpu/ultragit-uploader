@@ -6,6 +6,7 @@ import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.ultragit.uploader.AppContainer
+import dev.ultragit.uploader.R
 import dev.ultragit.uploader.core.ChunkPlanner
 import dev.ultragit.uploader.core.Destination
 import dev.ultragit.uploader.core.FileHasher
@@ -21,6 +22,8 @@ import dev.ultragit.uploader.data.AppSettings
 import dev.ultragit.uploader.data.db.LogEntity
 import dev.ultragit.uploader.data.db.PartEntity
 import dev.ultragit.uploader.data.db.UploadTaskEntity
+import dev.ultragit.uploader.net.Diagnosis
+import dev.ultragit.uploader.net.ErrorReport
 import dev.ultragit.uploader.net.GhAsset
 import dev.ultragit.uploader.net.GhBranch
 import dev.ultragit.uploader.net.GhRateResource
@@ -164,12 +167,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     // ---------------------------------------------------------------- helpers
 
-    private fun friendly(t: Throwable): String = when {
-        t is GitHubException && t.status == 401 -> "AUTH_INVALID"
-        t is GitHubException && (t.status == 403 || t.status == 429) -> "RATE_LIMIT"
-        t is IOException -> t.message ?: "NETWORK"
-        else -> t.message ?: t::class.java.simpleName
-    }
+    private fun friendly(t: Throwable): String = ErrorReport.from(t).encode()
 
     fun consumeMessage() {
         message.value = null
@@ -411,6 +409,14 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         }
         if (repo == null) {
             message.value = "NO_DESTINATION"
+            return
+        }
+        if (!repo.canPush) {
+            // The list already knows the answer; failing here beats hashing a large file first.
+            message.value = Diagnosis(
+                ErrorReport.LOCALIZED,
+                container.context.getString(R.string.err_no_push_access, "${ownerOf(repo)}/${repo.name}")
+            ).encode()
             return
         }
         val destination = Destination(

@@ -14,6 +14,7 @@ import dev.ultragit.uploader.core.FileHasher
 import dev.ultragit.uploader.core.Formatting
 import dev.ultragit.uploader.core.GitHubLimits
 import dev.ultragit.uploader.core.Hashing
+import dev.ultragit.uploader.core.LocalizedException
 import dev.ultragit.uploader.core.PartSpec
 import dev.ultragit.uploader.core.PartStatus
 import dev.ultragit.uploader.core.RandomAccessSource
@@ -29,6 +30,8 @@ import dev.ultragit.uploader.core.ThrottleException
 import dev.ultragit.uploader.core.UploadManifest
 import dev.ultragit.uploader.core.UploadStrategy
 import dev.ultragit.uploader.core.retrying
+import dev.ultragit.uploader.net.ErrorReport
+import dev.ultragit.uploader.ui.messageText
 import dev.ultragit.uploader.data.AppSettings
 import dev.ultragit.uploader.data.SettingsStore
 import dev.ultragit.uploader.data.SourceResolver
@@ -338,7 +341,7 @@ class UploadEngine(
             )
             source = opened
             if (opened is TrackedSource) opened.deleteOnClose = cfg.deleteChunks
-            if (opened.size <= 0L) throw IOException(context.getString(R.string.err_empty_file))
+            if (opened.size <= 0L) throw LocalizedException(context.getString(R.string.err_empty_file))
 
             if (opened.size != task.fileSize && opened.size > 0) {
                 task = replan(task, opened.size, cfg)
@@ -444,11 +447,11 @@ class UploadEngine(
         val repo = try {
             api.getRepo(task.owner, task.repo)
         } catch (e: GitHubException) {
-            if (e.isNotFound) throw IOException(context.getString(R.string.err_repo_not_found, target), e)
+            if (e.isNotFound) throw LocalizedException(context.getString(R.string.err_repo_not_found, target), e)
             throw e
         }
         val canPush = repo.permissions?.push
-        if (canPush == false) throw IOException(context.getString(R.string.err_no_push_access, target))
+        if (canPush == false) throw LocalizedException(context.getString(R.string.err_no_push_access, target))
     }
 
     private suspend fun replan(task: UploadTaskEntity, size: Long, cfg: AppSettings): UploadTaskEntity {
@@ -496,24 +499,10 @@ class UploadEngine(
     private suspend fun fail(taskId: String, t: Throwable) {
         withContext(NonCancellable) {
             val latest = dao.task(taskId) ?: return@withContext
-            val message = when (t) {
-                is OutOfMemoryError -> "ERR_OOM"
-                is ThrottleException -> "RATE_LIMIT:${t.waitSeconds}"
-                is GitHubException -> when (t.status) {
-                    401 -> "AUTH_INVALID"
-                    403 -> if (t.message.contains("rate limit", ignoreCase = true)) "RATE_LIMIT"
-                    else "AUTH_NO_ACCESS"
-                    413 -> context.getString(R.string.err_payload_too_large)
-                    422 -> context.getString(R.string.err_rejected, t.message)
-                    else -> "HTTP ${t.status}: ${t.message}"
-                }
-                is RetryExhaustedException -> t.message ?: "Retries exhausted"
-                is IOException -> t.message ?: "Network error"
-                else -> t.message ?: t::class.java.simpleName
-            }
+            val message = ErrorReport.from(t).encode()
             dao.update(latest.copy(status = TaskStatus.FAILED.name, error = message, speedBps = 0, updatedAt = now()))
             logger.error("upload", "Failed ${latest.fileName}: $message", t)
-            notifier.failed(latest.fileName, message)
+            notifier.failed(latest.fileName, messageText(context, message))
             report(
                 latest.copy(status = TaskStatus.FAILED.name), TaskStatus.FAILED.name,
                 latest.completedParts, latest.uploadedBytes, 0, 0, 0, message = message, force = true
@@ -870,7 +859,7 @@ class UploadEngine(
             api.lfsBatch(task.owner, task.repo, oid, part.size)
         } catch (e: GitHubException) {
             if (e.isNotFound || e.isUnprocessable) {
-                throw IOException(context.getString(R.string.err_lfs_disabled, "${task.owner}/${task.repo}"), e)
+                throw LocalizedException(context.getString(R.string.err_lfs_disabled, "${task.owner}/${task.repo}"), e)
             }
             throw e
         }

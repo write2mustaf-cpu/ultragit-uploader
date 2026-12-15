@@ -147,4 +147,10 @@
     <string name="app_short">Large files → GitHub</string>
     <string name="settings_subtitle">Account, transfer, storage, language</string>
     <string name="logs_count">%1$d entries</string>
+    <string name="err_sso">This organization requires SSO authorization. Authorize the token for the organization on GitHub, then retry.</string>
+    <string name="err_not_found">Not found. GitHub also answers 404 when the token may not write to the repository or the release was deleted — check Contents: Read and write.</string>
+    <string name="err_server">GitHub returned a server error. The upload will retry; try again in a moment if it persists.</string>
+    <string name="repo_read_only">read-only token</string>
+    <string name="repo_read_only_hint">This token can only read this repository, so every upload will be refused. Create a classic token with the repo scope, or give a fine-grained token Contents: Read and write.</string>
+    <string name="err_no_file_access">The app lost access to this file (the grant expired or the file moved). Pick it again and retry.</string>
 </resources>

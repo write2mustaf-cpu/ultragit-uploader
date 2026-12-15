@@ -1,6 +1,7 @@
 package dev.ultragit.uploader.upload
 
 import dev.ultragit.uploader.core.Hashing
+import dev.ultragit.uploader.net.ErrorReport
 import dev.ultragit.uploader.net.GitHubApi
 import dev.ultragit.uploader.util.AppLogger
 import kotlinx.coroutines.Dispatchers
@@ -31,24 +32,25 @@ class SelfTest(
         try {
             val user = runCatching { api.currentUser() }
                 .getOrElse { e ->
-                    steps += Step("token", false, e.message ?: e::class.java.simpleName)
+                    steps += Step("token", false, ErrorReport.from(e).encode())
                     return@withContext steps
                 }
             steps += Step("token", true, user.login ?: "?")
+            steps += Step("scopes", true, api.lastScopes?.ifBlank { null } ?: "fine-grained token (no scope header)")
 
             val ghRepo = runCatching { api.getRepo(owner, repo) }
                 .getOrElse { e ->
-                    steps += Step("repo", false, e.message ?: e::class.java.simpleName)
+                    steps += Step("repo", false, ErrorReport.from(e).encode())
                     return@withContext steps
                 }
             val canPush = ghRepo.permissions?.push != false
-            steps += Step("repo", canPush, if (canPush) "$owner/$repo" else "no push permission")
+            steps += Step("repo", canPush, if (canPush) "$owner/$repo" else "NO_PUSH|$owner/$repo")
             if (!canPush) return@withContext steps
 
             val release = runCatching { api.getReleaseByTag(owner, repo, tag) }.getOrNull()
                 ?: runCatching { api.createRelease(owner, repo, tag, "UltraGit self-check", "Temporary release created by the in-app self-check.", ghRepo.defaultBranch ?: "main") }
                     .getOrElse { e ->
-                        steps += Step("release", false, e.message ?: e::class.java.simpleName)
+                        steps += Step("release", false, ErrorReport.from(e).encode())
                         return@withContext steps
                     }
             releaseId = release.id
@@ -67,7 +69,7 @@ class SelfTest(
                     label = "UltraGit self-check"
                 )
             }.getOrElse { e ->
-                steps += Step("upload", false, e.message ?: e::class.java.simpleName)
+                steps += Step("upload", false, ErrorReport.from(e).encode())
                 return@withContext steps
             }
             assetId = asset.id
@@ -84,7 +86,7 @@ class SelfTest(
             releaseId = null
             steps
         } catch (e: IOException) {
-            steps += Step("network", false, e.message ?: "IO error")
+            steps += Step("network", false, ErrorReport.from(e).encode())
             steps
         } finally {
             runCatching { assetId?.let { api.deleteAsset(owner, repo, it) } }

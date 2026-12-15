@@ -22,6 +22,12 @@ class ThrottleException(message: String, val waitSeconds: Long) : Exception(mess
 class RetryExhaustedException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
+ * A failure whose message is already worded for the user (a localized string from the engine).
+ * It is never re-wrapped as a network error.
+ */
+class LocalizedException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
  * Retries only transient failures. [ThrottleException] waits exactly as long as the server asked,
  * [isRetryable] filters the rest so permanent errors surface immediately.
  */
