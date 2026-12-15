@@ -86,7 +86,7 @@
     <string name="reason_exceeds_api_payload">أكبر من 50 ميبي بايت، حيث يحتاج الالتزام إلى جسم base64 ضخم؛ أصل الإصدار هو المسار الأوثق</string>
     <string name="err_no_space">لا توجد مساحة تخزين كافية لتجهيز هذا الملف. أفرغ مساحة ثم أعد المحاولة.</string>
     <string name="err_repo_not_found">المستودع %1$s غير موجود أو أن رمزك لا يستطيع رؤيته</string>
-    <string name="err_no_push_access">رمزك لا يملك صلاحية الكتابة في %1$s (وصول للقراءة فقط)</string>
+    <string name="err_no_push_access">رمزك لا يملك صلاحية الكتابة في %1$s (وصول للقراءة فقط). فعّل repo في الرمز الكلاسيكي، أو Contents: Read and write في الرمز المُقيّد.</string>
     <string name="err_lfs_disabled">Git LFS غير مُفعّل في %1$s. فعّله من إعدادات المستودع أو ارفع الملف كأصل إصدار.</string>
     <string name="err_payload_too_large">رفض GitHub حجم الطلب. اختر حجم جزء أصغر ثم أعد المحاولة.</string>
     <string name="err_rejected">رفض GitHub الطلب: %1$s</string>
@@ -148,4 +148,5 @@
     <string name="repo_read_only">الرمز للقراءة فقط</string>
     <string name="repo_read_only_hint">هذا الرمز يقرأ المستودع فقط، لذا سيُرفض كل رفع. أنشئ رمزًا كلاسيكيًا بصلاحية repo، أو امنح الرمز المُقيّد Contents: Read and write.</string>
     <string name="err_no_file_access">فقد التطبيق صلاحية الوصول إلى هذا الملف (انتهت الصلاحية أو تغيّر مكان الملف). أعد اختياره ثم حاول مجددًا.</string>
+    <string name="token_no_write_scope">رمزك لا يملك صلاحية الكتابة. سيُرفض الرفع إلى أي مستودع — فعّل repo في الرمز الكلاسيكي أو Contents: Read and write في الرمز المُقيّد، ثم أعد تسجيل الدخول.</string>
 </resources>

@@ -54,6 +54,7 @@ Being explicit here is more useful than a feature list:
 | Chunk planning, part naming, size accounting | `ChunkPlannerTest`, `StrategySelectorTest` (JVM) |
 | Per-part SHA-256, manifest round-trip, reassembly, corruption detection | `FileHasherAndManifestTest` (JVM) |
 | Retry/backoff policy, rate-limit handling, speed limiter | `RetryTest`, `SpeedLimiterTest` (JVM) |
+| Token scopes are judged before an upload starts | `TokensTest` (classic, fine-grained, empty header) |
 | **Telling a quota 403 from a permission 403, a 404 from a lost grant** | `ErrorReportTest` (JVM), `TextsTest` (EN/AR wording), `ReleaseUploadEngineTest` (stored task error) |
 | **A file above GitHub's 100 MiB limit, against the real API** | `GitHubLiveTest` run with `ULTRAGIT_LIVE_BYTES=230686720 ULTRAGIT_LIVE_PART=104857600`: 220 MiB split into 3 parts, uploaded to a throw-away release, downloaded, reassembled, SHA-256 matched (22 s) |
 | **The 5 GiB path, streaming under a 256 MB heap** | `LargeFileStreamingTest` run with `ULTRAGIT_LARGE_BYTES=5368709120`: split, hashed, reassembled byte for byte (167 s, no OOM) |
@@ -393,7 +394,7 @@ paste it in Settings; it is encrypted at rest.
 ```bash
 ULTRAGIT_LARGE_TESTS=1 ./gradlew :app:testDebugUnitTest -PtestMaxHeap=256m \
   --tests '*LargeFileStreamingTest*'      # 4 GiB payload under a 256 MB heap
-./gradlew :app:testDebugUnitTest          # 138 JVM tests (+1 live, 1 large and 1 screenshot test that skip unless enabled)
+./gradlew :app:testDebugUnitTest          # 139 JVM tests (+1 live, 1 large and 1 screenshot test that skip unless enabled)
 
 # The live test is parameterised, so the same code path proves a file above GitHub's 100 MiB limit:
 ULTRAGIT_LIVE_TESTS=1 GITHUB_TOKEN=... ULTRAGIT_TEST_REPO=owner/repo \

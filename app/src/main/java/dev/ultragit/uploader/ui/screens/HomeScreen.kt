@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ultragit.uploader.R
 import dev.ultragit.uploader.core.Formatting
 import dev.ultragit.uploader.core.TaskStatus
+import dev.ultragit.uploader.core.Tokens
 import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.components.ActionTile
 import dev.ultragit.uploader.ui.components.Banner
@@ -112,6 +113,15 @@ fun HomeScreen(
                     { TextButton(onClick = onSignIn) { Text(stringResource(R.string.connect_github)) } }
                 }
             )
+        }
+
+        if (Tokens.canWrite(auth.scopes) == false) {
+            item {
+                Banner(
+                    text = stringResource(R.string.token_no_write_scope),
+                    tint = MaterialTheme.colorScheme.error
+                )
+            }
         }
 
         if (crash != null) {

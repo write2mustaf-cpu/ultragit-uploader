@@ -86,7 +86,7 @@
     <string name="reason_exceeds_api_payload">больше 50 МиБ: коммит потребовал бы огромное base64-тело, надёжнее выпустить ассет релиза</string>
     <string name="err_no_space">Недостаточно свободного места для подготовки файла. Освободите место и повторите.</string>
     <string name="err_repo_not_found">Репозиторий %1$s не найден или недоступен вашему токену</string>
-    <string name="err_no_push_access">У токена нет прав на запись в %1$s (доступ только для чтения)</string>
+    <string name="err_no_push_access">У токена нет прав на запись в %1$s (доступ только для чтения). Включите repo для классического токена или Contents: Read and write для fine-grained.</string>
     <string name="err_lfs_disabled">Git LFS не включён в %1$s. Включите его в настройках репозитория или загружайте как ассет релиза.</string>
     <string name="err_payload_too_large">GitHub отклонил размер запроса. Выберите меньший размер части и повторите.</string>
     <string name="err_rejected">GitHub отклонил запрос: %1$s</string>
@@ -148,4 +148,5 @@
     <string name="repo_read_only">токен только для чтения</string>
     <string name="repo_read_only_hint">Этот токен имеет доступ только для чтения, поэтому любая загрузка будет отклонена. Создайте классический токен с правом repo или выдайте fine-grained токену Contents: Read and write.</string>
     <string name="err_no_file_access">Приложение потеряло доступ к файлу (разрешение истекло или файл перемещён). Выберите его снова и повторите.</string>
+    <string name="token_no_write_scope">У токена нет права записи. Любая загрузка будет отклонена — включите repo (классический токен) или Contents: Read and write (fine-grained) и войдите снова.</string>
 </resources>

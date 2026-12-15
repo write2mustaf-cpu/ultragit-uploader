@@ -18,7 +18,9 @@ data class AuthState(
     val avatarUrl: String? = null,
     val hasToken: Boolean = false,
     val checking: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    /** Scopes from `x-oauth-scopes`; null for fine-grained tokens, which send no header. */
+    val scopes: String? = null
 ) {
     val isConnected: Boolean get() = hasToken && !login.isNullOrBlank()
 }
@@ -42,9 +44,15 @@ class AuthRepository(
         }
         _state.value = _state.value.copy(checking = true, error = null)
         try {
-            val user = apiFactory().currentUser()
+            val api = apiFactory()
+            val user = api.currentUser()
             vault.saveLogin(user.login)
-            _state.value = AuthState(login = user.login, avatarUrl = user.avatarUrl, hasToken = true)
+            _state.value = AuthState(
+                login = user.login,
+                avatarUrl = user.avatarUrl,
+                hasToken = true,
+                scopes = api.lastScopes
+            )
             logger.info("auth", "Signed in as ${user.login}")
         } catch (e: GitHubException) {
             val message = if (e.status == 401) "AUTH_INVALID" else "HTTP ${e.status}: ${e.message}"
@@ -69,8 +77,9 @@ class AuthRepository(
         if (cleaned.isEmpty()) throw IllegalArgumentException("EMPTY_TOKEN")
         // Verify against the token itself before it reaches the vault: storing first meant a typo
         // stayed stored and every later request repeated the same 401.
+        val api = tokenApiFactory(cleaned)
         val user = try {
-            tokenApiFactory(cleaned).currentUser()
+            api.currentUser()
         } catch (e: GitHubException) {
             if (e.status == 401) {
                 vault.clear()
@@ -81,7 +90,12 @@ class AuthRepository(
         }
         vault.saveToken(cleaned)
         vault.saveLogin(user.login)
-        _state.value = AuthState(login = user.login, avatarUrl = user.avatarUrl, hasToken = true)
+        _state.value = AuthState(
+            login = user.login,
+            avatarUrl = user.avatarUrl,
+            hasToken = true,
+            scopes = api.lastScopes
+        )
         logger.info("auth", "Signed in as ${user.login} with a personal access token")
         return user
     }

@@ -4,6 +4,23 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.2] — 2026-12-15
+
+The app now says the token cannot write before a single byte is hashed, instead of after a failed upload.
+
+### Added
+
+- **Dashboard warning for a token without a write scope.** `x-oauth-scopes` is captured at sign-in and
+  on every refresh, and `core/Tokens.canWrite` decides: `repo`, `public_repo` or any `write:*` scope
+  means write access, an empty header means a classic token with no scopes (warning), and a missing
+  header means a fine-grained token, where only the API can answer (no warning).
+- `AuthState.scopes` carries that value; `TokensTest` covers classic, fine-grained and empty headers.
+
+### Changed
+
+- **The read-only messages name the fix**, in all three languages: enable `repo` on a classic token,
+  or `Contents: Read and write` on a fine-grained one.
+
 ## [2.0.1] — 2026-12-15
 
 A failed upload now says what GitHub actually refused, in the user's language, instead of a guess.

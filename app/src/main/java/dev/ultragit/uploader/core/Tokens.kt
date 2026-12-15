@@ -12,6 +12,16 @@ object Tokens {
 
     fun normalize(raw: String): String = raw.filterNot { it.isWhitespace() }
 
+    /**
+     * Whether the scopes GitHub reported allow a write, or `null` when GitHub sent no scope header
+     * (fine-grained tokens and GitHub Apps), in which case only the API can answer.
+     */
+    fun canWrite(scopes: String?): Boolean? {
+        if (scopes == null) return null
+        val list = scopes.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        return list.any { it == "repo" || it == "public_repo" || it.startsWith("write:") }
+    }
+
     /** A hint for the UI only: enterprise installs still hand out plain 40-character hex tokens. */
     fun looksValid(token: String): Boolean =
         LEGACY.matches(token) || (token.length >= 30 && PREFIXES.any { token.startsWith(it) })

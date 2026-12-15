@@ -91,7 +91,7 @@
     <string name="reason_exceeds_api_payload">over 50 MiB, where a commit would need a huge base64 body; a release asset is the reliable path</string>
     <string name="err_no_space">Not enough free storage to stage this file. Free up space and try again.</string>
     <string name="err_repo_not_found">Repository %1$s was not found or your token cannot see it</string>
-    <string name="err_no_push_access">Your token cannot push to %1$s (read-only access)</string>
+    <string name="err_no_push_access">Your token cannot push to %1$s (read-only access). Enable repo on a classic token, or Contents: Read and write on a fine-grained one.</string>
     <string name="err_lfs_disabled">Git LFS is not enabled for %1$s. Enable it in the repository settings or upload as a release asset.</string>
     <string name="err_payload_too_large">GitHub rejected the payload size. Pick a smaller part size and retry.</string>
     <string name="err_rejected">GitHub rejected the request: %1$s</string>
@@ -153,4 +153,5 @@
     <string name="repo_read_only">read-only token</string>
     <string name="repo_read_only_hint">This token can only read this repository, so every upload will be refused. Create a classic token with the repo scope, or give a fine-grained token Contents: Read and write.</string>
     <string name="err_no_file_access">The app lost access to this file (the grant expired or the file moved). Pick it again and retry.</string>
+    <string name="token_no_write_scope">Your token has no write scope. Uploads to any repository will be refused — enable repo (classic) or Contents: Read and write (fine-grained), then sign in again.</string>
 </resources>
