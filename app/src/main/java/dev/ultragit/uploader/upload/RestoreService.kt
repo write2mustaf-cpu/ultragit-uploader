@@ -52,13 +52,17 @@ class RestoreService : Service() {
             }
             return START_NOT_STICKY
         }
-        val request = intent?.let(::readRequest)
+        val container = (application as UltraGitApp).container
+        val request = when {
+            intent?.action == ACTION_RESUME -> resumeRequest(intent.getLongExtra(EXTRA_RELEASE_ID, 0L), container)
+            else -> intent?.let(::readRequest)
+        }
         if (request == null) {
+            _status.value = RestoreRunner.Status(running = false, phase = "failed", error = getString(R.string.restore_notif_nothing_to_resume))
             stopSelf()
             return START_NOT_STICKY
         }
 
-        val container = (application as UltraGitApp).container
         val notifier = container.restoreNotifier
         val title = getString(R.string.restore_notif_title, request.releaseName)
         startForeground(notifier.progress(title, getString(R.string.restore_notif_prepare), 0, true))
@@ -95,6 +99,7 @@ class RestoreService : Service() {
                 // A blocking read keeps running after cancel(); report what the user asked for, not
                 // whatever the interrupted call threw on the way out.
                 if (cancelled || t is CancellationException) {
+                    service.discard(request.releaseId)
                     val text = getString(R.string.restore_notif_cancelled, request.releaseName)
                     _status.value = RestoreRunner.Status(running = false, phase = "cancelled", error = text)
                     notifier.clearProgress()
@@ -102,10 +107,25 @@ class RestoreService : Service() {
                     container.logger.warn("restore", "Restore of ${request.releaseName} cancelled")
                 } else {
                     val message = t.message ?: t.javaClass.simpleName
-                    _status.value = RestoreRunner.Status(running = false, phase = "failed", error = message)
+                    val resumable = keepPartialWork(service, request.releaseId)
+                    _status.value = RestoreRunner.Status(
+                        running = false,
+                        phase = "failed",
+                        error = message,
+                        resumable = resumable
+                    )
                     notifier.clearProgress()
-                    notifier.failed(message)
-                    container.logger.error("restore", "Restore of ${request.releaseName} failed: $message")
+                    if (resumable) {
+                        notifier.interrupted(request.releaseName)
+                        container.logger.warn(
+                            "restore",
+                            "Restore of ${request.releaseName} interrupted at " +
+                                "${service.journal(request.releaseId)?.appendedBytes ?: 0} bytes: $message"
+                        )
+                    } else {
+                        notifier.failed(message)
+                        container.logger.error("restore", "Restore of ${request.releaseName} failed: $message")
+                    }
                 }
             } finally {
                 ServiceCompat.stopForeground(this@RestoreService, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -138,12 +158,46 @@ class RestoreService : Service() {
         notifier.update(title, text, percent, indeterminate = false)
     }
 
-    /** A process that died mid-restore leaves parts in the cache; drop anything but this release. */
+    private fun resumeRequest(releaseId: Long, container: dev.ultragit.uploader.AppContainer): RestoreRunner.Request? {
+        val journal = ReleaseRestoreService(
+            context = applicationContext,
+            apiFactory = { container.api },
+            logger = container.logger,
+            limiter = container.limiter
+        ).journal(releaseId) ?: return null
+        return RestoreRunner.Request(
+            owner = journal.owner,
+            repo = journal.repo,
+            releaseId = journal.releaseId,
+            releaseName = journal.releaseName,
+            target = Uri.parse(journal.target)
+        )
+    }
+
+    /**
+     * Leftovers are worth keeping only when the failure was a transfer problem and something was
+     * already appended; anything else (no manifest, wrong digest, no space) would fail the same way.
+     */
+    private fun keepPartialWork(service: ReleaseRestoreService, releaseId: Long): Boolean {
+        val journal = service.journal(releaseId) ?: return false
+        if (journal.appendedBytes <= 0) {
+            service.discard(releaseId)
+            return false
+        }
+        return true
+    }
+
+    /** A process that died mid-restore leaves parts in the cache; keep journalled work for a week. */
     private fun cleanupStaleWork(releaseId: Long) {
         val root = File(cacheDir, "restore")
+        val cutoff = System.currentTimeMillis() - RESUME_WINDOW_MS
         root.listFiles()
             ?.filter { it.name != releaseId.toString() }
-            ?.forEach { runCatching { it.deleteRecursively() } }
+            ?.forEach { dir ->
+                val journal = File(dir, dev.ultragit.uploader.core.RestoreJournal.FILE_NAME)
+                val keep = journal.exists() && journal.lastModified() >= cutoff
+                if (!keep) runCatching { dir.deleteRecursively() }
+            }
     }
 
     private fun readRequest(intent: Intent): RestoreRunner.Request? {
@@ -169,6 +223,7 @@ class RestoreService : Service() {
 
     companion object {
         const val ACTION_CANCEL = "dev.ultragit.uploader.action.RESTORE_CANCEL"
+        const val ACTION_RESUME = "dev.ultragit.uploader.action.RESTORE_RESUME"
 
         private const val EXTRA_OWNER = "owner"
         private const val EXTRA_REPO = "repo"
@@ -176,6 +231,7 @@ class RestoreService : Service() {
         private const val EXTRA_RELEASE_NAME = "releaseName"
         private const val EXTRA_TARGET = "target"
         private const val NOTIFY_INTERVAL_MS = 400L
+        private const val RESUME_WINDOW_MS = 7L * 24 * 60 * 60 * 1000
 
         private val _status = MutableStateFlow(RestoreRunner.Status())
 
@@ -189,6 +245,14 @@ class RestoreService : Service() {
                 .putExtra(EXTRA_RELEASE_ID, request.releaseId)
                 .putExtra(EXTRA_RELEASE_NAME, request.releaseName)
                 .putExtra(EXTRA_TARGET, request.target.toString())
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        /** Continues a journalled restore without asking for the destination again. */
+        fun resume(context: Context, releaseId: Long) {
+            val intent = Intent(context, RestoreService::class.java)
+                .setAction(ACTION_RESUME)
+                .putExtra(EXTRA_RELEASE_ID, releaseId)
             ContextCompat.startForegroundService(context, intent)
         }
 

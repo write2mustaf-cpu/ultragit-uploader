@@ -156,6 +156,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     status.finished -> detailMessage.value = "RESTORED"
                     status.error != null -> detailError.value = status.error
                 }
+                if (status.resumable || status.finished) refreshResumable()
             }
         }
         refreshShizuku()
@@ -633,6 +634,30 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     fun cancelRestore() {
         dev.ultragit.uploader.upload.RestoreService.cancel(container.context)
+    }
+
+    /** Releases whose restore left a journal behind, so the dialog can offer "Resume". */
+    val resumableReleases = MutableStateFlow<Set<Long>>(emptySet())
+
+    fun refreshResumable() {
+        safeLaunch {
+            val ids = withContext(Dispatchers.IO) {
+                File(container.context.cacheDir, "restore").listFiles()
+                    ?.mapNotNull { dir ->
+                        dev.ultragit.uploader.core.RestoreJournal.read(dir)
+                            ?.takeIf { it.appendedBytes > 0 }
+                            ?.releaseId
+                    }
+                    ?.toSet()
+                    .orEmpty()
+            }
+            resumableReleases.value = ids
+        }
+    }
+
+    fun resumeRestore(releaseId: Long) {
+        restoreState.value = RestoreState(running = true, phase = "verify")
+        dev.ultragit.uploader.upload.RestoreService.resume(container.context, releaseId)
     }
 
     // ---------------------------------------------------------------- settings

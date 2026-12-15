@@ -59,6 +59,9 @@ class RestoreNotifier(private val context: Context) {
 
     fun cancelled(name: String) = result(context.getString(R.string.restore_notif_cancelled, name))
 
+    /** The transfer broke, but the journal kept the progress: offer a resume. */
+    fun interrupted(name: String) = result(context.getString(R.string.restore_notif_interrupted, name))
+
     fun clearProgress() {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         runCatching { manager.cancel(PROGRESS_ID) }

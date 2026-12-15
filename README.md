@@ -174,6 +174,27 @@ cat archive.zip.part0* > archive.zip
 sha256sum archive.zip   # must equal the manifest's top-level sha256
 ```
 
+### Resuming a restore
+
+A restore that dies — network drop, process kill, phone reboot — does not start over. After every
+appended part the app writes `cache/restore/<release-id>/journal.json` with the parts it has already
+appended and how many bytes they hold, then deletes the part file (so the peak disk cost stays at one
+copy). The next attempt:
+
+1. truncates the assembled file to the journalled byte count, in case the process died mid-append;
+2. re-hashes that prefix from disk — no re-download, but no false claim either: the full SHA-256 is
+   recomputed from real bytes before anything reaches the destination;
+3. downloads only the parts the journal has not recorded, appending and journalling as it goes;
+4. verifies the whole digest, copies to the destination and deletes the work directory.
+
+A failure only keeps the leftovers when something was actually appended; a missing manifest, a bad
+digest or a full disk would fail identically on retry, so those are discarded. Cancelling discards
+too. The release dialog shows a **Resume** button while a journal exists, and resumes straight to the
+destination the user already picked. Journalled work is kept for a week, then cleaned up.
+
+The cost of a resume is one read of the existing prefix (minutes for 50 GB), not a re-download
+(hours).
+
 ### Restoring in the background
 
 A 50 GB restore takes hours, so it does not run in the screen's coroutine. Tapping *Restore* starts
@@ -284,7 +305,8 @@ the PNGs. Regenerate them with `ULTRAGIT_SCREENSHOTS=1 ./gradlew :app:testDebugU
 - The throttle is a shared token bucket, so the cap applies to the sum of parallel parts.
 - Progress is emitted at most every 250 ms, persisted at most once per second and pushed to the
   notification at most every 1.5 s, so a long transfer does not hammer the database or the UI.
-- Restores run in a `dataSync` foreground service, so the transfer survives the app leaving the screen.
+- Restores run in a `dataSync` foreground service, so the transfer survives the app leaving the screen,
+  and resume from a journal if the process dies anyway.
 - WorkManager constraints (`NetworkType.CONNECTED`, optional unmetered-only) avoid waking the radio
   for nothing.
 
@@ -362,7 +384,7 @@ paste it in Settings; it is encrypted at rest.
 ```bash
 ULTRAGIT_LARGE_TESTS=1 ./gradlew :app:testDebugUnitTest -PtestMaxHeap=256m \
   --tests '*LargeFileStreamingTest*'      # 4 GiB payload under a 256 MB heap
-./gradlew :app:testDebugUnitTest          # 101 JVM tests (+3 live, 1 large and 1 screenshot test that skip unless enabled)
+./gradlew :app:testDebugUnitTest          # 103 JVM tests (+3 live, 1 large and 1 screenshot test that skip unless enabled)
 ```
 
 The first run downloads Robolectric's Android runtime jars, so it needs network access once.

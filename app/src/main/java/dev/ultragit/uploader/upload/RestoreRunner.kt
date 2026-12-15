@@ -28,7 +28,9 @@ object RestoreRunner {
         val total: Long = 0,
         val message: String? = null,
         val finished: Boolean = false,
-        val error: String? = null
+        val error: String? = null,
+        /** A failed attempt left journalled progress that a resume can continue from. */
+        val resumable: Boolean = false
     )
 
     suspend fun run(
@@ -37,10 +39,11 @@ object RestoreRunner {
         service: ReleaseRestoreService,
         onStatus: (Status) -> Unit
     ): UploadManifest = withContext(Dispatchers.IO) {
-        val stream = context.contentResolver.openOutputStream(request.target)
+        // "wt" truncates: the destination is rewritten in full from the assembled file.
+        val stream = context.contentResolver.openOutputStream(request.target, "wt")
             ?: throw IOException("Cannot open destination ${request.target}")
         stream.use { out ->
-            service.restoreAndWrite(request.owner, request.repo, request.releaseId, out) { progress ->
+            service.restoreAndWrite(request, out) { progress ->
                 onStatus(
                     Status(
                         running = true,

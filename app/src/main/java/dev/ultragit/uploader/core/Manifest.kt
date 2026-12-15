@@ -144,4 +144,46 @@ object Reassembler {
         val sha = Hashing.hex(digest.digest())
         return Result(written, sha, expectedSha256 == null || expectedSha256 == sha)
     }
+
+    /** Appends one part to an open output stream, feeding [digest] as it copies. */
+    fun appendPart(
+        spec: ManifestPart,
+        file: java.io.File,
+        out: java.io.OutputStream,
+        digest: java.security.MessageDigest,
+        onProgress: (Long) -> Unit = {}
+    ) {
+        if (file.length() != spec.size) {
+            throw java.io.IOException("Part ${spec.name} has size ${file.length()}, expected ${spec.size}")
+        }
+        var copied = 0L
+        file.inputStream().use { input ->
+            val buffer = ByteArray(BUFFER)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                if (read == 0) continue
+                digest.update(buffer, 0, read)
+                out.write(buffer, 0, read)
+                copied += read
+                onProgress(copied)
+            }
+        }
+    }
+
+    /** Feeds an existing prefix back into [digest] when a restore resumes mid-file. */
+    fun hashInto(file: java.io.File, digest: java.security.MessageDigest, limit: Long, onProgress: (Long) -> Unit = {}) {
+        var read = 0L
+        file.inputStream().use { input ->
+            val buffer = ByteArray(BUFFER)
+            while (read < limit) {
+                val n = input.read(buffer, 0, minOf(buffer.size.toLong(), limit - read).toInt())
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+                read += n
+                onProgress(read)
+            }
+        }
+        if (read != limit) throw java.io.IOException("Assembled file is $read bytes, journal says $limit")
+    }
 }

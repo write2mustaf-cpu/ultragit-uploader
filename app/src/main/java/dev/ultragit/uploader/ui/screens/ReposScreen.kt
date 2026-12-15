@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -38,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -187,6 +189,9 @@ private fun RepoDetailDialog(
     val busy by vm.detailBusy.collectAsStateWithLifecycle()
     val error by vm.detailError.collectAsStateWithLifecycle()
     val restore by vm.restoreState.collectAsStateWithLifecycle()
+    val resumable by vm.resumableReleases.collectAsStateWithLifecycle()
+
+    LaunchedEffect(repo.id) { vm.refreshResumable() }
     val verifyingId by vm.verifyingReleaseId.collectAsStateWithLifecycle()
     val verifiedId by vm.verifiedReleaseId.collectAsStateWithLifecycle()
 
@@ -361,6 +366,17 @@ private fun RepoDetailDialog(
                                         Icon(Icons.Filled.Verified, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
                                         Text(stringResource(R.string.verify_release), maxLines = 1)
+                                    }
+                                }
+                                if (release.id in resumable) {
+                                    Button(
+                                        onClick = { vm.resumeRestore(release.id) },
+                                        enabled = !restore.running,
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) {
+                                        Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(stringResource(R.string.resume_restore), maxLines = 1)
                                     }
                                 }
                                 TextButton(onClick = { onRestoreRequest(release) }) {

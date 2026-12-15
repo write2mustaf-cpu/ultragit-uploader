@@ -1,11 +1,11 @@
 package dev.ultragit.uploader.upload
 
 import android.content.Context
-import dev.ultragit.uploader.core.Hashing
-import dev.ultragit.uploader.core.ManifestPart
 import dev.ultragit.uploader.R
 import dev.ultragit.uploader.core.Formatting
+import dev.ultragit.uploader.core.Hashing
 import dev.ultragit.uploader.core.Reassembler
+import dev.ultragit.uploader.core.RestoreJournal
 import dev.ultragit.uploader.core.RestoreSpace
 import dev.ultragit.uploader.core.SpeedLimiter
 import dev.ultragit.uploader.core.UploadManifest
@@ -18,10 +18,16 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.io.RandomAccessFile
+import java.security.MessageDigest
 
 /**
- * Downloads a release's parts, checks every SHA-256 against the manifest, reassembles the original
- * file byte-for-byte and only then writes it to the user-selected destination.
+ * Downloads a release's parts, checks every SHA-256 against the manifest, appends them straight into
+ * one growing file and only writes that file to the user's destination once the whole digest matches.
+ *
+ * Parts are appended as they arrive and deleted right after, so the peak disk cost is the file plus
+ * one part. Progress is journalled per part: a restore that dies at 90% of a 50 GB release resumes
+ * from the last appended part instead of starting over.
  */
 class ReleaseRestoreService(
     private val context: Context,
@@ -31,15 +37,26 @@ class ReleaseRestoreService(
 ) {
     data class Progress(val phase: String, val done: Long, val total: Long, val message: String? = null)
 
+    fun workDir(releaseId: Long): File = File(context.cacheDir, "restore/$releaseId")
+
+    /** Non-null when a previous attempt left resumable work behind. */
+    fun journal(releaseId: Long): RestoreJournal? = RestoreJournal.read(workDir(releaseId))
+
+    fun discard(releaseId: Long) {
+        runCatching { workDir(releaseId).deleteRecursively() }
+    }
+
+    /**
+     * Keeps the work directory on failure on purpose: the next attempt picks the journal up. The
+     * caller decides whether the leftovers are worth keeping and calls [discard] when they are not.
+     */
     suspend fun restoreAndWrite(
-        owner: String,
-        repo: String,
-        releaseId: Long,
+        request: RestoreRunner.Request,
         output: OutputStream,
         onProgress: (Progress) -> Unit
     ): UploadManifest = withContext(Dispatchers.IO) {
         val api = apiFactory()
-        val assets = api.listAssets(owner, repo, releaseId)
+        val assets = api.listAssets(request.owner, request.repo, request.releaseId)
         val manifestAsset = assets.firstOrNull { it.name.endsWith(UploadManifest.ASSET_SUFFIX) }
             ?: throw IOException("NO_MANIFEST")
         val manifest = readManifest(api, manifestAsset)
@@ -47,54 +64,96 @@ class ReleaseRestoreService(
         if (errors.isNotEmpty()) throw IOException(errors.joinToString("; "))
 
         val byName = assets.associateBy { it.name }
-        val workDir = File(context.cacheDir, "restore/$releaseId").apply { mkdirs() }
-        val largestPart = manifest.parts.maxOfOrNull { it.size } ?: 0L
-        val available = workDir.usableSpace
-        if (!RestoreSpace.enough(manifest.size, largestPart, available)) {
+        val dir = workDir(request.releaseId).apply { mkdirs() }
+        val partsDir = File(dir, "parts").apply { mkdirs() }
+        val assembled = File(dir, ASSEMBLED)
+
+        val previous = journal(request.releaseId)
+            ?.takeIf { it.size == manifest.size && it.sha256.equals(manifest.sha256, true) }
+        var appended = previous?.appendedParts?.toSet().orEmpty()
+        var written = previous?.appendedBytes ?: 0L
+        if (written > 0) {
+            if (!assembled.exists() || assembled.length() < written) {
+                // The prefix is gone or short; stitching a hole would corrupt the file silently.
+                assembled.delete()
+                appended = emptySet()
+                written = 0
+            } else if (assembled.length() > written) {
+                RandomAccessFile(assembled, "rw").use { it.setLength(written) }
+            }
+        }
+
+        val pending = manifest.parts.filter { it.name !in appended }
+        val largestPart = pending.maxOfOrNull { it.size } ?: 0L
+        val remaining = (manifest.size - written).coerceAtLeast(0)
+        val available = dir.usableSpace
+        if (!RestoreSpace.enough(remaining, largestPart, available)) {
             throw IOException(
                 context.getString(
                     R.string.err_restore_no_space,
-                    Formatting.bytes(RestoreSpace.required(manifest.size, largestPart)),
+                    Formatting.bytes(RestoreSpace.required(remaining, largestPart)),
                     Formatting.bytes(available)
                 )
             )
         }
-        try {
-            val partFiles = mutableListOf<Pair<ManifestPart, File>>()
-            var downloaded = 0L
-            for (part in manifest.parts) {
+
+        var state = RestoreJournal(
+            owner = request.owner,
+            repo = request.repo,
+            releaseId = request.releaseId,
+            releaseName = request.releaseName,
+            target = request.target.toString(),
+            originalName = manifest.originalName,
+            size = manifest.size,
+            sha256 = manifest.sha256,
+            appendedParts = appended.toList(),
+            appendedBytes = written
+        )
+        RestoreJournal.write(dir, state)
+
+        val digest = MessageDigest.getInstance("SHA-256")
+        if (written > 0) {
+            onProgress(Progress("verify", 0, written, null))
+            Reassembler.hashInto(assembled, digest, written) { n -> onProgress(Progress("verify", n, written, null)) }
+        }
+
+        FileOutputStream(assembled, true).use { out ->
+            var done = written
+            for (part in pending) {
                 val asset = byName[part.name] ?: throw IOException("Missing part ${part.name}")
                 val url = asset.url ?: asset.downloadUrl ?: throw IOException("Part ${part.name} has no download URL")
-                val dest = File(workDir, part.name)
-                downloadVerified(api, url, dest, part.size, part.sha256) { written ->
-                    onProgress(Progress("download", downloaded + written, manifest.size, part.name))
+                val dest = File(partsDir, part.name)
+                downloadVerified(api, url, dest, part.size, part.sha256) { w ->
+                    onProgress(Progress("download", done + w, manifest.size, part.name))
                 }
-                downloaded += part.size
-                partFiles += part to dest
-                onProgress(Progress("download", downloaded, manifest.size, part.name))
+                Reassembler.appendPart(part, dest, out, digest) { w ->
+                    onProgress(Progress("reassemble", done + w, manifest.size, part.name))
+                }
+                done += part.size
+                dest.delete()
+                appended = appended + part.name
+                state = state.copy(appendedParts = appended.toList(), appendedBytes = done)
+                RestoreJournal.write(dir, state)
+                onProgress(Progress("download", done, manifest.size, part.name))
             }
-
-            onProgress(Progress("reassemble", 0, manifest.size, null))
-            val reassembled = File(workDir, "reassembled.bin")
-            val result = Reassembler.reassemble(
-                partFiles,
-                reassembled,
-                manifest.sha256,
-                onProgress = { written, total -> onProgress(Progress("reassemble", written, total, null)) },
-                onPartConsumed = { part -> part.delete() }
-            )
-            if (!result.verified) {
-                throw IOException("Reassembled SHA-256 does not match the manifest")
-            }
-
-            onProgress(Progress("write", 0, manifest.size, null))
-            reassembled.inputStream().use { input -> input.copyTo(output, 256 * 1024) }
-            onProgress(Progress("done", manifest.size, manifest.size, null))
-            logger.info("restore", "Restored ${manifest.originalName} (${manifest.size} bytes) and verified SHA-256")
-            manifest
-        } finally {
-            workDir.deleteRecursively()
         }
+
+        val sha = Hashing.hex(digest.digest())
+        if (!sha.equals(manifest.sha256, true)) {
+            discard(request.releaseId)
+            throw IOException("Reassembled SHA-256 does not match the manifest")
+        }
+
+        onProgress(Progress("write", 0, manifest.size, null))
+        assembled.inputStream().use { input -> input.copyTo(output, 256 * 1024) }
+        onProgress(Progress("done", manifest.size, manifest.size, null))
+        logger.info(
+            "restore",
+            "Restored ${manifest.originalName} (${manifest.size} bytes) and verified SHA-256" +
+                if (written > 0) " after resuming at $written bytes" else ""
+        )
+        discard(request.releaseId)
+        manifest
     }
 
     private fun readManifest(api: GitHubApi, asset: dev.ultragit.uploader.net.GhAsset): UploadManifest {
@@ -147,5 +206,9 @@ class ReleaseRestoreService(
             }
             return
         }
+    }
+
+    companion object {
+        const val ASSEMBLED = "reassembled.bin"
     }
 }

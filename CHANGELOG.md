@@ -4,6 +4,39 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.17] — 2026-12-15
+
+A restore that dies now picks up where it stopped instead of starting a 50 GB download again.
+
+### Added
+
+- **Resumable restores.** After every appended part the app writes a journal
+  (`cache/restore/<id>/journal.json`) recording which parts are in the assembled file and how many
+  bytes they hold. A new attempt truncates the file to the journalled size, re-hashes that prefix from
+  disk, downloads only the missing parts and verifies the whole SHA-256 before writing to the
+  destination. Parts are still appended and deleted as they arrive, so the peak disk cost stays at one
+  copy of the file.
+- **Resume** button in the release dialog whenever a journal exists; it continues to the destination
+  the user already chose, without a second file picker (`RestoreService.ACTION_RESUME`).
+- An interrupted transfer now reports *paused* (and says where to resume it) instead of *failed*, and
+  the app log records the byte offset it stopped at.
+- Journalled work survives for a week; anything older, or without a journal, is cleaned up.
+
+### Changed
+
+- The restore service streams parts straight into one growing file instead of downloading everything
+  first and reassembling afterwards — the same disk cost as 1.0.15, but restartable at any part.
+- A failure keeps partial work only when something was appended; a missing manifest, a digest
+  mismatch or a full disk is discarded, because a retry would fail the same way.
+- `ReleaseRestoreService` takes a `RestoreRunner.Request` and no longer deletes its work directory on
+  failure (the service decides).
+
+### Tests
+
+- `RestoreRunnerTest` grew two cases: a transfer that breaks on part 2 must resume without fetching
+  part 1 again (counted at the fake API) and still produce the original bytes; an assembled file that
+  grew past the journal must be truncated, not stitched. 103 JVM tests.
+
 ## [1.0.16] — 2026-12-15
 
 A restore now survives the app leaving the screen, and the test suite drives the real service.

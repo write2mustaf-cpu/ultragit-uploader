@@ -211,6 +211,9 @@
     <string name="token_saved">الرمز مشفَّر بمخزن مفاتيح Android</string>
     <string name="token_required">أدخل الرمز أولاً</string>
 
+    <string name="restore_notif_interrupted">توقفت استعادة %1$s — تابِعها من صفحة الإصدار</string>
+    <string name="restore_notif_nothing_to_resume">لا توجد استعادة للمتابعة</string>
+    <string name="resume_restore">متابعة</string>
     <string name="channel_restore">عمليات الاستعادة</string>
     <string name="restore_channel_note">تنزيل أجزاء الإصدار والتحقق منها</string>
     <string name="restore_notif_title">استعادة %1$s</string>

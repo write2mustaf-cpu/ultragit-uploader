@@ -221,6 +221,9 @@
     <string name="token_required">Enter a token first</string>
 
     <!-- Notifications -->
+    <string name="restore_notif_interrupted">Restore of %1$s paused — resume it from the release</string>
+    <string name="restore_notif_nothing_to_resume">Nothing left to resume</string>
+    <string name="resume_restore">Resume</string>
     <string name="channel_restore">Restores</string>
     <string name="restore_channel_note">Downloading and verifying release parts</string>
     <string name="restore_notif_title">Restoring %1$s</string>

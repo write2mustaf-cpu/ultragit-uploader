@@ -137,10 +137,56 @@ class RestoreRunnerTest {
 
         assertTrue("expected a checksum failure, got $error", error is java.io.IOException)
         assertEquals("nothing is written when a part fails verification", 0L, out.length())
-        assertFalse(File(context.cacheDir, "restore/$RELEASE_ID").exists())
+        val journal = dev.ultragit.uploader.core.RestoreJournal.read(File(context.cacheDir, "restore/$RELEASE_ID"))
+        assertEquals("a failed first part leaves nothing to resume", 0L, journal?.appendedBytes ?: 0L)
+    }
+
+    @Test
+    fun `resumes after a broken transfer without re-downloading finished parts`() = runBlocking {
+        failPart = "archive.zip.part002"
+        val out = File(folder.root, "resumed.zip")
+        val request = RestoreRunner.Request("o", "r", RELEASE_ID, "v1", Uri.fromFile(out))
+
+        val first = runCatching { RestoreRunner.run(context, request, service()) { } }
+        assertTrue("the first attempt must fail on part 2", first.isFailure)
+        val journal = dev.ultragit.uploader.core.RestoreJournal.read(File(context.cacheDir, "restore/$RELEASE_ID"))
+        assertEquals(listOf("archive.zip.part001"), journal?.appendedParts)
+        assertEquals(splitAt.toLong(), journal?.appendedBytes)
+
+        failPart = null
+        val phases = mutableListOf<String>()
+        val result = RestoreRunner.run(context, request, service()) { status ->
+            synchronized(phases) { phases += status.phase }
+        }
+
+        assertArrayEquals(payload, out.readBytes())
+        assertEquals(sha256(payload), result.sha256)
+        assertEquals("part 1 must not be downloaded twice", 1, downloads["archive.zip.part001"])
+        assertEquals("part 2 is fetched by the resume", 1, downloads["archive.zip.part002"])
+        assertTrue("the prefix is re-hashed, not re-downloaded", phases.contains("verify"))
+        assertFalse("the work dir is gone once the file is verified", File(context.cacheDir, "restore/$RELEASE_ID").exists())
+    }
+
+    @Test
+    fun `truncates a prefix that grew past the journal before resuming`() = runBlocking {
+        failPart = "archive.zip.part002"
+        val out = File(folder.root, "truncated.zip")
+        val request = RestoreRunner.Request("o", "r", RELEASE_ID, "v1", Uri.fromFile(out))
+        runCatching { RestoreRunner.run(context, request, service()) { } }
+
+        // A kill during the append leaves bytes the journal never recorded.
+        val workDir = File(context.cacheDir, "restore/$RELEASE_ID")
+        File(workDir, ReleaseRestoreService.ASSEMBLED).appendBytes(ByteArray(4096) { 7 })
+
+        failPart = null
+        RestoreRunner.run(context, request, service()) { }
+
+        assertArrayEquals(payload, out.readBytes())
     }
 
     private var corrupted = false
+    private var failPart: String? = null
+    private val downloads = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
     private inner class FakeAssets : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse {
@@ -149,7 +195,11 @@ class RestoreRunnerTest {
                 path == "/repos/o/r/releases/$RELEASE_ID/assets" -> json(assetsJson())
                 path.startsWith("/download/") -> {
                     val name = path.removePrefix("/download/")
+                    if (name == failPart) {
+                        return MockResponse().setResponseCode(500).setBody("{\"message\":\"boom\"}")
+                    }
                     val bytes = partBytes(name) ?: return MockResponse().setResponseCode(404)
+                    downloads.merge(name, 1, Int::plus)
                     MockResponse().setResponseCode(200).setBody(Buffer().write(bytes))
                 }
                 else -> MockResponse().setResponseCode(404)

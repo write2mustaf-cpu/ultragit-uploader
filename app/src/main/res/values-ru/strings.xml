@@ -211,6 +211,9 @@
     <string name="token_saved">Токен зашифрован в Android Keystore</string>
     <string name="token_required">Сначала введите токен</string>
 
+    <string name="restore_notif_interrupted">Восстановление %1$s приостановлено — продолжите его из релиза</string>
+    <string name="restore_notif_nothing_to_resume">Нечего продолжать</string>
+    <string name="resume_restore">Продолжить</string>
     <string name="channel_restore">Восстановления</string>
     <string name="restore_channel_note">Загрузка и проверка частей релиза</string>
     <string name="restore_notif_title">Восстановление %1$s</string>
