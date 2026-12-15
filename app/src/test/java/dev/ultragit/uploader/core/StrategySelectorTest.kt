@@ -84,6 +84,23 @@ class StrategySelectorTest {
     }
 
     @Test
+    fun `a repository choice that cannot fit the file falls back to releases`() {
+        val tooBig = 3L * 1024 * 1024 * 1024
+        val commit = StrategySelector.select(tooBig, UploadStrategy.REPO_COMMIT)
+        assertEquals(UploadStrategy.CHUNKED_RELEASE, commit.strategy)
+        assertEquals(StrategyReason.EXCEEDS_REPO_LIMIT, commit.reason)
+        assertEquals("the plan still covers every byte", tooBig, commit.parts.sumOf { it.size })
+
+        val tree = StrategySelector.select(tooBig, UploadStrategy.REPO_TREE)
+        assertEquals(UploadStrategy.CHUNKED_RELEASE, tree.strategy)
+        assertEquals(StrategyReason.EXCEEDS_REPO_LIMIT, tree.reason)
+
+        val fits = StrategySelector.select(60 * mib, UploadStrategy.REPO_COMMIT)
+        assertEquals(UploadStrategy.REPO_COMMIT, fits.strategy)
+        assertEquals(StrategyReason.USER_CHOSEN, fits.reason)
+    }
+
+    @Test
     fun `manual part size splits files that fit in a single asset`() {
         val plan = StrategySelector.select(
             size = 12 * mib,

@@ -54,6 +54,8 @@ Being explicit here is more useful than a feature list:
 | Chunk planning, part naming, size accounting | `ChunkPlannerTest`, `StrategySelectorTest` (JVM) |
 | Per-part SHA-256, manifest round-trip, reassembly, corruption detection | `FileHasherAndManifestTest` (JVM) |
 | Retry/backoff policy, rate-limit handling, speed limiter | `RetryTest`, `SpeedLimiterTest` (JVM) |
+| A manual "Repository" choice for a file over 100 MiB becomes a release plan | `StrategySelectorTest` |
+| The real engine pushes a file into a real branch of github.com | `EngineLiveTest` (opt-in, deletes the branch) |
 | A repository with no commits accepts an upload | `RepoTreeUploadTest` (parentless first commit), `ReleaseUploadEngineTest` (README bootstrap before the release) |
 | Token scopes are judged before an upload starts | `TokensTest` (classic, fine-grained, empty header) |
 | **Telling a quota 403 from a permission 403, a 404 from a lost grant** | `ErrorReportTest` (JVM), `TextsTest` (EN/AR wording), `ReleaseUploadEngineTest` (stored task error) |
@@ -62,6 +64,7 @@ Being explicit here is more useful than a feature list:
 | GitHub API request shapes (release, asset, blob, LFS batch) | `GitHubApiTest` with MockWebServer |
 | **App boots: container, Room schema, DataStore, resources** | `AppStartupTest` with Robolectric (SDK 34) |
 | **Real upload → download → reassembly against github.com** | `GitHubLiveTest` (opt-in, see [Tests](#tests)) |
+| **The real engine pushes a file into a real branch** | `EngineLiveTest` (opt-in): 3 MB through `UploadEngine` → `REPO_COMMIT`, task `COMPLETED`, GitHub reports the same blob, raw Contents API returns identical bytes, branch deleted afterwards |
 | Release APK builds, is signed and installs (manifest/badging inspected) | `scripts/build-dist.sh`, `apksigner verify` |
 
 Not verified here, because it needs hardware or a special repository:
@@ -395,7 +398,7 @@ paste it in Settings; it is encrypted at rest.
 ```bash
 ULTRAGIT_LARGE_TESTS=1 ./gradlew :app:testDebugUnitTest -PtestMaxHeap=256m \
   --tests '*LargeFileStreamingTest*'      # 4 GiB payload under a 256 MB heap
-./gradlew :app:testDebugUnitTest          # 141 JVM tests (+1 live, 1 large and 1 screenshot test that skip unless enabled)
+./gradlew :app:testDebugUnitTest          # 143 JVM tests (+1 live, 1 large and 1 screenshot test that skip unless enabled)
 
 # The live test is parameterised, so the same code path proves a file above GitHub's 100 MiB limit:
 ULTRAGIT_LIVE_TESTS=1 GITHUB_TOKEN=... ULTRAGIT_TEST_REPO=owner/repo \
@@ -422,6 +425,18 @@ It uploads a 12 MiB random payload as two assets (8 MiB + 4 MiB) plus a manifest
 digests GitHub reports, downloads both parts through the API, reassembles them and asserts the
 original SHA-256 and a byte-for-byte match. It works on private repositories, which is where the
 authenticated download path matters.
+
+`EngineLiveTest` drives the whole engine instead of the API client, so it covers queue, hashing,
+commit and verification together:
+
+```bash
+ULTRAGIT_LIVE_TESTS=1 ULTRAGIT_TEST_REPO=owner/repo GITHUB_TOKEN=... \
+  ./gradlew :app:testDebugUnitTest --tests '*EngineLiveTest*'
+```
+
+It commits a 3 MiB file to a branch named `ultragit-live-<timestamp>`, asserts the task reached
+`COMPLETED`, reads the bytes back through the raw Contents API and compares them with the file on
+disk, then deletes the branch. The default branch is never touched.
 
 Manual large-file check (recommended before shipping a build):
 

@@ -53,7 +53,13 @@ object StrategySelector {
     }
 
     private fun userChoice(size: Long, requested: UploadStrategy, partSize: Long?): UploadPlan = when (requested) {
-        UploadStrategy.REPO_COMMIT -> single(size, UploadStrategy.REPO_COMMIT, StrategyReason.USER_CHOSEN)
+        // A manual choice still has to fit the transport: streaming 2 GB into a blob endpoint that
+        // rejects anything above 100 MiB only wastes the user's data before failing.
+        UploadStrategy.REPO_COMMIT -> if (size <= GitHubLimits.REPO_FILE_LIMIT) {
+            single(size, UploadStrategy.REPO_COMMIT, StrategyReason.USER_CHOSEN)
+        } else {
+            releasePlan(size, partSize, StrategyReason.EXCEEDS_REPO_LIMIT)
+        }
         UploadStrategy.LFS -> if (size <= GitHubLimits.LFS_OBJECT_LIMIT) {
             single(size, UploadStrategy.LFS, StrategyReason.USER_CHOSEN)
         } else {
@@ -61,7 +67,11 @@ object StrategySelector {
         }
         UploadStrategy.RELEASE_ASSET -> releasePlan(size, partSize, StrategyReason.USER_CHOSEN)
         UploadStrategy.CHUNKED_RELEASE -> releasePlan(size, partSize, StrategyReason.USER_CHOSEN)
-        UploadStrategy.REPO_TREE -> single(size, UploadStrategy.REPO_TREE, StrategyReason.EXTRACTED_ARCHIVE)
+        UploadStrategy.REPO_TREE -> if (size <= GitHubLimits.REPO_FILE_LIMIT) {
+            single(size, UploadStrategy.REPO_TREE, StrategyReason.EXTRACTED_ARCHIVE)
+        } else {
+            releasePlan(size, partSize, StrategyReason.EXCEEDS_REPO_LIMIT)
+        }
         UploadStrategy.AUTO -> releasePlan(size, partSize, StrategyReason.EXCEEDS_REPO_LIMIT)
     }
 

@@ -4,6 +4,23 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.4] — 2026-12-15
+
+Picking "Repository" by hand for a 3 GB file used to stream all 3 GB into an endpoint that rejects
+anything above 100 MiB, then fail. A manual choice now still has to fit the transport.
+
+### Fixed
+
+- **A manual repository choice is checked against the transport.** Above 100 MiB the plan becomes a
+  release plan and says why (`EXCEEDS_REPO_LIMIT`), so the data is never spent on a guaranteed
+  rejection. The unpacked-tree strategy gets the same guard.
+
+### Added
+
+- `EngineLiveTest` — the real `UploadEngine` against github.com: 3 MB through `REPO_COMMIT` into a
+  throw-away branch, task `COMPLETED`, same blob sha, raw Contents API returns identical bytes, the
+  branch is deleted afterwards.
+
 ## [2.0.3] — 2026-12-15
 
 A repository created a minute ago has no commits, and GitHub answers `409 Git Repository is empty`
