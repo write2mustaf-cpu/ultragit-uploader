@@ -8,6 +8,7 @@ import dev.ultragit.uploader.core.ArchiveExtractor
 import dev.ultragit.uploader.core.ArchiveTooLargeException
 import dev.ultragit.uploader.core.ArchiveLimits
 import dev.ultragit.uploader.core.Base64Codec
+import dev.ultragit.uploader.core.RemotePath
 import dev.ultragit.uploader.core.ChunkPlanner
 import dev.ultragit.uploader.core.Destination
 import dev.ultragit.uploader.core.FileHasher
@@ -693,7 +694,7 @@ class UploadEngine(
     ) {
         val parts = dao.parts(task.id)
         val part = parts.firstOrNull() ?: throw IOException("No part planned")
-        val path = task.remotePath.ifBlank { task.fileName }
+        val path = RemotePath.file(task.remotePath, task.fileName)
         val branch = task.branch
         var blobSha = task.gitBlobSha1
 
@@ -882,12 +883,7 @@ class UploadEngine(
     }
 
     /** Folder that receives the extracted entries: the requested path, else the archive name. */
-    private fun treeFolder(task: UploadTaskEntity): String {
-        val requested = task.remotePath.trim().trim('/')
-        if (requested.isNotEmpty()) return requested
-        val base = task.fileName.substringBeforeLast('.', task.fileName)
-        return base.ifBlank { "archive" }
-    }
+    private fun treeFolder(task: UploadTaskEntity): String = RemotePath.folder(task.remotePath, task.fileName)
 
     private suspend fun uploadLfs(
         task: UploadTaskEntity,
@@ -935,7 +931,7 @@ class UploadEngine(
         dao.markPart(task.id, part.idx, PartStatus.VERIFIED.name, null, part.size)
         report(task, TaskStatus.UPLOADING.name, 1, part.size, 1, part.size, part.size, force = true)
 
-        val path = task.remotePath.ifBlank { task.fileName }
+        val path = RemotePath.file(task.remotePath, task.fileName)
         ensureGitAttributes(task, api, path)
         val pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:$oid\nsize ${part.size}\n"
         val pointerSha = Hashing.gitBlobSha1(pointer.toByteArray(Charsets.UTF_8))
@@ -1048,7 +1044,7 @@ class UploadEngine(
                 }
             }
             UploadStrategy.REPO_COMMIT -> {
-                val path = task.remotePath.ifBlank { task.fileName }
+                val path = RemotePath.file(task.remotePath, task.fileName)
                 val remote = api.getFileSha(task.owner, task.repo, path, task.branch)
                 if (remote != task.gitBlobSha1) {
                     throw LocalizedException(
@@ -1072,7 +1068,7 @@ class UploadEngine(
                 val obj = batch.objects.firstOrNull()
                 if (obj == null) throw IOException("LFS object $oid not found after upload")
                 if (obj.actions.containsKey("upload")) throw IOException("LFS still requests an upload for $oid")
-                val path = task.remotePath.ifBlank { task.fileName }
+                val path = RemotePath.file(task.remotePath, task.fileName)
                 if (api.getFileSha(task.owner, task.repo, path, task.branch) == null) {
                     throw IOException("LFS pointer $path is missing")
                 }

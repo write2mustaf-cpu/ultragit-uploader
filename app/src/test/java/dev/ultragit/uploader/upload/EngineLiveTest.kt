@@ -131,17 +131,91 @@ class EngineLiveTest {
             val remote = rawFile(owner, repo, "engine-live.bin", branch)
             assertArrayEquals("github stored different bytes", payload, remote)
         } finally {
-            runCatching {
-                http.newCall(
-                    Request.Builder()
-                        .url("https://api.github.com/repos/$owner/$repo/git/refs/heads/$branch")
-                        .header("Authorization", "Bearer $token")
-                        .delete()
-                        .build()
-                ).execute().close()
-            }
+            runCatching { deleteBranch(owner, repo, branch) }
             db.close()
         }
+    }
+
+    @Test
+    fun `an archive is unpacked into a new branch with every file intact`() = runBlocking {
+        val (owner, repo) = slug!!.split("/")
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, UltraGitDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val api = GitHubApi(ApiConfig(), { token }, http, SpeedLimiter(0))
+        val engine = UploadEngine(
+            context = context,
+            dao = db.uploadDao(),
+            settings = SettingsStore(context, scope),
+            sourceResolver = SourceResolver(context),
+            apiFactory = { api },
+            logger = AppLogger(db.logDao(), scope),
+            notifier = UploadNotifier(context),
+            limiter = SpeedLimiter(0),
+            versionName = "engine-live"
+        )
+        val entries = mapOf(
+            "readme.txt" to "unpacked by UltraGit Uploader".toByteArray(),
+            "nested/data.bin" to ByteArray(64 * 1024) { (it % 251).toByte() }
+        )
+        val archive = folder.newFile("bundle.zip")
+        java.util.zip.ZipOutputStream(archive.outputStream()).use { out ->
+            entries.forEach { (name, bytes) ->
+                out.putNextEntry(java.util.zip.ZipEntry(name))
+                out.write(bytes)
+                out.closeEntry()
+            }
+        }
+        val branch = "ultragit-tree-${System.currentTimeMillis()}"
+        val prefix = "extracted"
+
+        try {
+            engine.enqueue(
+                files = listOf(
+                    SourceFile(
+                        uri = Uri.fromFile(archive).toString(),
+                        displayName = "bundle.zip",
+                        size = archive.length(),
+                        mimeType = "application/zip"
+                    )
+                ),
+                destination = Destination(owner, repo, branch, releaseTag = null, path = prefix),
+                requested = UploadStrategy.REPO_TREE,
+                manualPartSize = null,
+                commitMessage = "Engine live tree test"
+            )
+            engine.kick()
+            val task = withTimeout(300_000) {
+                while (true) {
+                    val row = db.uploadDao().observeTasks().first().single()
+                    if (row.status in setOf(TaskStatus.COMPLETED.name, TaskStatus.FAILED.name)) return@withTimeout row
+                    kotlinx.coroutines.delay(200)
+                }
+                @Suppress("UNREACHABLE_CODE") error("unreachable")
+            }
+
+            assertEquals(task.error, TaskStatus.COMPLETED.name, task.status)
+            assertEquals("the branch points at the uploaded commit", task.gitBlobSha1, api.getBranch(owner, repo, branch)?.commit?.sha)
+            entries.forEach { (name, bytes) ->
+                val remote = rawFile(owner, repo, "$prefix/$name", branch)
+                assertArrayEquals("$name came back different", bytes, remote)
+            }
+        } finally {
+            runCatching { deleteBranch(owner, repo, branch) }
+            db.close()
+        }
+    }
+
+    private fun deleteBranch(owner: String, repo: String, branch: String) {
+        http.newCall(
+            Request.Builder()
+                .url("https://api.github.com/repos/$owner/$repo/git/refs/heads/$branch")
+                .header("Authorization", "Bearer $token")
+                .delete()
+                .build()
+        ).execute().close()
     }
 
     private fun rawFile(owner: String, repo: String, path: String, branch: String): ByteArray {

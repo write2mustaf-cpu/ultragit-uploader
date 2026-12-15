@@ -225,6 +225,31 @@ class RepoTreeUploadTest {
     }
 
     @Test
+    fun `a folder path ending in a slash keeps the file inside that folder`() = runBlocking {
+        val file = folder.newFile("archive.zip").apply { writeBytes(ByteArray(2048) { it.toByte() }) }
+        val source = SourceFile(
+            uri = Uri.fromFile(file).toString(),
+            displayName = "archive.zip",
+            size = file.length(),
+            mimeType = "application/zip"
+        )
+
+        engine.enqueue(
+            files = listOf(source),
+            destination = Destination("o", "r", "main", path = "/dist//"),
+            requested = UploadStrategy.REPO_COMMIT,
+            manualPartSize = null,
+            commitMessage = null
+        )
+        engine.kick()
+        withTimeout(180_000) { engine.awaitIdle() }
+
+        val task = db.uploadDao().observeTasks().first().single()
+        assertEquals(task.error, TaskStatus.COMPLETED.name, task.status)
+        assertEquals("the stray slashes are gone and the file keeps its name", listOf("dist/archive.zip"), treePaths)
+    }
+
+    @Test
     fun `an empty repository receives its first commit on the requested branch`() = runBlocking {
         emptyRepo = true
         val (source, _) = zipOf(mapOf("hello.txt" to "hello".toByteArray()))

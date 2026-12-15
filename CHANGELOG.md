@@ -4,6 +4,22 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.5] — 2026-12-15
+
+A path typed as `/dist//` or `dist/` used to reach the tree API verbatim, which rejects it, and
+`dist` alone turned the archive into a file named `dist` with no extension.
+
+### Fixed
+
+- **Repository paths are normalised** (`RemotePath`): whitespace, leading and duplicate slashes and
+  `.`/`..` segments are removed, and a trailing slash means "put the file in this folder". The same
+  rules pick the folder that receives an unpacked archive.
+
+### Added
+
+- `EngineLiveTest` now also unpacks a ZIP through the real engine against github.com and reads every
+  entry back byte for byte.
+
 ## [2.0.4] — 2026-12-15
 
 Picking "Repository" by hand for a 3 GB file used to stream all 3 GB into an endpoint that rejects
