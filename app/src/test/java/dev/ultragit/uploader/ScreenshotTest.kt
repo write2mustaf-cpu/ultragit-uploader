@@ -49,6 +49,24 @@ class ScreenshotTest {
         }
     }
 
+    /** A 320dp phone: the smallest width the app claims to support. */
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-mdpi")
+    fun `capture the dashboard on a small screen`() {
+        assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
+        rule.waitForIdle()
+        save("7-small-screen")
+    }
+
+    /** Landscape with a cutout on the side: the horizontal inset path. */
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
+    fun `capture the dashboard in landscape`() {
+        assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
+        rule.waitForIdle()
+        save("8-landscape")
+    }
+
     /** Same dashboard in Arabic, to prove the shell mirrors instead of overlapping. */
     @Test
     @Config(qualifiers = "ar-rSA-ldrtl-w411dp-h891dp-xxhdpi")

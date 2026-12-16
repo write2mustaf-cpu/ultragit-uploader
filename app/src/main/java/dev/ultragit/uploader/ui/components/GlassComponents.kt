@@ -10,7 +10,13 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.platform.LocalDensity
+import dev.ultragit.uploader.ui.theme.Layout
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,12 +41,16 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.ultragit.uploader.R
 import dev.ultragit.uploader.core.Formatting
 import dev.ultragit.uploader.ui.theme.LocalGlass
+import dev.ultragit.uploader.ui.theme.Radius
+import dev.ultragit.uploader.ui.theme.Sizes
+import dev.ultragit.uploader.ui.theme.Space
 import dev.ultragit.uploader.ui.theme.glass
 
 @Composable
@@ -87,21 +98,114 @@ fun StatTile(
     tint: Color,
     modifier: Modifier = Modifier
 ) {
-    GlassCard(modifier = modifier, contentPadding = PaddingValues(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    GlassCard(
+        modifier = modifier.heightIn(min = Sizes.statMinHeight),
+        contentPadding = PaddingValues(Space.md)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
                     .size(34.dp)
-                    .clip(RoundedCornerShape(11.dp))
+                    .clip(RoundedCornerShape(Radius.chip))
                     .background(tint.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(Space.md))
             Column(Modifier.weight(1f)) {
                 Text(
+                    text = ltrValue(value),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
                     text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Two lines always: a one-line label next to a two-line one used to shift the
+                    // numbers out of alignment across the row.
+                    minLines = 2,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/** One dashboard number: what it counts, the number, and the accent that identifies it. */
+data class StatSpec(
+    val label: String,
+    val value: String,
+    val icon: ImageVector,
+    val tint: Color
+)
+
+/**
+ * The dashboard grid. Two columns while the labels fit; below 300dp or at a 200% font a label such
+ * as "Failures" cannot be broken across a half-width tile, so the grid falls back to one column.
+ */
+@Composable
+fun StatGrid(items: List<StatSpec>, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val twoColumns = maxWidth >= 300.dp && LocalDensity.current.fontScale < 1.6f
+        Column(verticalArrangement = Arrangement.spacedBy(Layout.sectionGap)) {
+            if (twoColumns) {
+                items.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(Layout.sectionGap)
+                    ) {
+                        pair.forEach { spec ->
+                            StatTile(
+                                label = spec.label,
+                                value = spec.value,
+                                icon = spec.icon,
+                                tint = spec.tint,
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                            )
+                        }
+                    }
+                }
+            } else {
+                items.forEach { spec ->
+                    StatTile(
+                        label = spec.label,
+                        value = spec.value,
+                        icon = spec.icon,
+                        tint = spec.tint,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A number that only makes sense with its ceiling: "4962 / 5000" is the GitHub API budget, not disk
+ * space. The card states what is being counted, draws the proportion and says when it refills.
+ */
+@Composable
+fun MeterCard(
+    title: String,
+    value: String,
+    fraction: Float,
+    caption: String?,
+    tint: Color,
+    icon: ImageVector,
+    modifier: Modifier = Modifier
+) {
+    GlassCard(modifier = modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBubble(icon, tint, size = 34.dp)
+            Spacer(Modifier.width(Space.md))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -115,6 +219,26 @@ fun StatTile(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+        }
+        Spacer(Modifier.height(Space.md))
+        LinearProgressIndicator(
+            progress = { fraction.coerceIn(0f, 1f) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(Radius.pill)),
+            color = tint,
+            trackColor = tint.copy(alpha = 0.16f)
+        )
+        if (!caption.isNullOrBlank()) {
+            Spacer(Modifier.height(Space.sm))
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -257,7 +381,13 @@ fun StatusPill(text: String, color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun EmptyState(icon: ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier) {
+fun EmptyState(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null
+) {
     Column(
         modifier = modifier.fillMaxWidth().padding(vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -272,13 +402,24 @@ fun EmptyState(icon: ImageVector, title: String, subtitle: String, modifier: Mod
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.height(12.dp))
-        Text(title, style = MaterialTheme.typography.titleSmall)
-        Spacer(Modifier.height(4.dp))
+        Text(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = Space.lg)
+        )
+        Spacer(Modifier.height(Space.xs))
         Text(
             subtitle,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = Space.lg)
         )
+        if (action != null) {
+            Spacer(Modifier.height(Space.md))
+            action()
+        }
     }
 }
 

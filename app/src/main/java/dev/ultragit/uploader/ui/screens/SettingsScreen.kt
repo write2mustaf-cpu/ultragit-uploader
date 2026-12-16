@@ -1,12 +1,12 @@
 package dev.ultragit.uploader.ui.screens
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -45,6 +45,7 @@ import dev.ultragit.uploader.BuildConfig
 import dev.ultragit.uploader.R
 import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.errorText
+import dev.ultragit.uploader.ui.components.ChipFlow
 import dev.ultragit.uploader.ui.components.GlassCard
 import dev.ultragit.uploader.ui.components.ScreenHeading
 import dev.ultragit.uploader.ui.components.IconBubble
@@ -55,6 +56,8 @@ import dev.ultragit.uploader.ui.theme.Amber
 import dev.ultragit.uploader.ui.theme.Emerald
 import dev.ultragit.uploader.ui.theme.Indigo
 import dev.ultragit.uploader.ui.theme.Sky
+import dev.ultragit.uploader.ui.theme.Layout
+import dev.ultragit.uploader.ui.theme.Space
 import dev.ultragit.uploader.ui.theme.Violet
 
 @Composable
@@ -73,8 +76,13 @@ fun SettingsScreen(
     var oauthDraft by remember(settings.oauthClientId) { mutableStateOf(settings.oauthClientId) }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+        modifier = Modifier.fillMaxSize().imePadding(),
+        contentPadding = PaddingValues(
+            start = Layout.gutter,
+            end = Layout.gutter,
+            top = Layout.screenTop,
+            bottom = Layout.screenBottom
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -121,10 +129,7 @@ fun SettingsScreen(
         item { SectionHeader(title = stringResource(R.string.theme)) }
         item {
             GlassCard {
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                ChipFlow {
                     Chip(stringResource(R.string.theme_system), settings.theme == "system") {
                         vm.updateSettings { it.copy(theme = "system") }
                     }
@@ -142,10 +147,7 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(6.dp))
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                ChipFlow {
                     Chip(stringResource(R.string.language_system), settings.language == "system") { vm.setLanguage("system") }
                     Chip(stringResource(R.string.language_en), settings.language == "en") { vm.setLanguage("en") }
                     Chip(stringResource(R.string.language_ar), settings.language == "ar") { vm.setLanguage("ar") }
@@ -159,7 +161,7 @@ fun SettingsScreen(
             GlassCard {
                 Text(stringResource(R.string.chunk_size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(6.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipFlow {
                     listOf(0, 64, 128, 256, 512).forEach { value ->
                         Chip(
                             if (value == 0) stringResource(R.string.chunk_size_auto, "90 MiB")
@@ -172,7 +174,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.parallel_uploads), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipFlow {
                     listOf(1, 2, 3, 4).forEach { value ->
                         Chip(value.toString(), settings.parallelParts == value) {
                             vm.updateSettings { it.copy(parallelParts = value) }
@@ -183,7 +185,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.speed_limit), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(6.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipFlow {
                     listOf(0, 1024, 2048, 5120, 10240).forEach { value ->
                         Chip(
                             if (value == 0) stringResource(R.string.unlimited) else "$value KiB/s",
@@ -195,7 +197,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.retry_count), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipFlow {
                     listOf(3, 5, 8, 10).forEach { value ->
                         Chip(value.toString(), settings.maxRetries == value) {
                             vm.updateSettings { it.copy(maxRetries = value) }
@@ -206,7 +208,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.wait_for_network), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipFlow {
                     listOf(0, 5, 10, 30, 60).forEach { value ->
                         Chip(
                             if (value == 0) stringResource(R.string.off) else stringResource(R.string.minutes_short, value),

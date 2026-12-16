@@ -130,7 +130,7 @@
     <string name="dash_quick">Быстрые действия</string>
     <string name="dash_pick_files_hint">ZIP, APK, ISO — любой файл</string>
     <string name="dash_pick_folder_hint">Целая папка рекурсивно</string>
-    <string name="dash_repos_hint">Репозитории, релизы, восстановление</string>
+    <string name="dash_repos_hint">Релизы и восстановление</string>
     <string name="dash_queue_hint">Прогресс, пауза, продолжение</string>
     <string name="dash_recent_failures">Недавние сбои</string>
     <string name="dash_active">Активные загрузки</string>
@@ -156,4 +156,12 @@
     <string name="wait_for_network_hint">При обрыве связи загрузка ждёт, а не падает. 0 — падать сразу.</string>
     <string name="off">Выкл.</string>
     <string name="minutes_short">%1$d мин</string>
+    <string name="account_signed_in">Вход выполнен</string>
+    <string name="rate_limit_title">Осталось запросов к API GitHub</string>
+    <string name="rate_limit_resets">Обновится в %1$s</string>
+    <string name="home_connect_title">Подключите аккаунт GitHub</string>
+    <string name="home_connect_body">Войдите, чтобы выбрать репозиторий и начать загрузку.</string>
+    <string name="connect_short">Войти</string>
+    <string name="no_repos_hint">У этого аккаунта пока нет доступных репозиториев. Создайте первый.</string>
+    <string name="connect_github_hint">Ваши репозитории появятся здесь после входа.</string>
 </resources>

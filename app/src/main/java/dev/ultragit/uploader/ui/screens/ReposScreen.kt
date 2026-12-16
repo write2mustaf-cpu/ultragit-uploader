@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudOff
@@ -70,11 +72,14 @@ import dev.ultragit.uploader.ui.components.StatusPill
 import dev.ultragit.uploader.ui.errorText
 import dev.ultragit.uploader.ui.theme.Emerald
 import dev.ultragit.uploader.ui.theme.Sky
+import dev.ultragit.uploader.ui.theme.Layout
+import dev.ultragit.uploader.ui.theme.Space
 import dev.ultragit.uploader.ui.theme.Violet
 import dev.ultragit.uploader.ui.theme.glass
 
 @Composable
-fun ReposScreen(vm: AppViewModel, onRestoreRequest: (GhRelease) -> Unit) {
+fun ReposScreen(vm: AppViewModel, onRestoreRequest: (GhRelease) -> Unit, onSignIn: () -> Unit) {
+    val auth by vm.auth.collectAsStateWithLifecycle()
     val repos by vm.repos.collectAsStateWithLifecycle()
     val loading by vm.loadingRepos.collectAsStateWithLifecycle()
     val error by vm.remoteError.collectAsStateWithLifecycle()
@@ -83,7 +88,7 @@ fun ReposScreen(vm: AppViewModel, onRestoreRequest: (GhRelease) -> Unit) {
 
     val filtered = repos.filter { it.fullName.contains(query, ignoreCase = true) }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().imePadding().padding(horizontal = Layout.gutter)) {
         Spacer(Modifier.height(8.dp))
         ScreenHeading(
             title = stringResource(R.string.repos_title),
@@ -116,7 +121,7 @@ fun ReposScreen(vm: AppViewModel, onRestoreRequest: (GhRelease) -> Unit) {
             )
         }
         LazyColumn(
-            contentPadding = PaddingValues(bottom = 110.dp, top = 4.dp),
+            contentPadding = PaddingValues(bottom = Layout.screenBottom, top = Space.xs),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (filtered.isEmpty() && !loading) {
@@ -125,7 +130,16 @@ fun ReposScreen(vm: AppViewModel, onRestoreRequest: (GhRelease) -> Unit) {
                         EmptyState(
                             icon = Icons.Filled.CloudOff,
                             title = stringResource(R.string.no_repos),
-                            subtitle = stringResource(R.string.connect_github)
+                            subtitle = if (auth.isConnected) stringResource(R.string.no_repos_hint)
+                            else stringResource(R.string.connect_github_hint),
+                            action = if (auth.isConnected) null else {
+                                {
+                                    Button(
+                                        onClick = onSignIn,
+                                        modifier = Modifier.height(48.dp)
+                                    ) { Text(stringResource(R.string.connect_github)) }
+                                }
+                            }
                         )
                     }
                 }
@@ -234,7 +248,7 @@ private fun RepoDetailDialog(
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                     Column(Modifier.weight(1f)) {
                         Text(repo.fullName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

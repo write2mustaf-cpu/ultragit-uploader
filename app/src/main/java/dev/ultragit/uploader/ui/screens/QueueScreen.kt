@@ -1,7 +1,6 @@
 package dev.ultragit.uploader.ui.screens
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudQueue
@@ -44,6 +42,7 @@ import dev.ultragit.uploader.core.TaskStatus
 import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.components.EmptyState
 import dev.ultragit.uploader.ui.components.ScreenHeading
+import dev.ultragit.uploader.ui.components.ChipFlow
 import dev.ultragit.uploader.ui.components.GlassCard
 import dev.ultragit.uploader.ui.components.KeyValueRow
 import dev.ultragit.uploader.ui.components.TaskCard
@@ -51,6 +50,7 @@ import dev.ultragit.uploader.ui.components.StatusPill
 import dev.ultragit.uploader.ui.errorText
 import dev.ultragit.uploader.upload.UploadEngine
 import dev.ultragit.uploader.ui.strategyText
+import dev.ultragit.uploader.ui.theme.Layout
 import dev.ultragit.uploader.ui.theme.glass
 
 private enum class QueueFilter { All, Active, Done, Failed }
@@ -77,7 +77,12 @@ fun QueueScreen(vm: AppViewModel) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(
+            start = Layout.gutter,
+            end = Layout.gutter,
+            top = Layout.screenTop,
+            bottom = Layout.screenBottom
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -89,10 +94,7 @@ fun QueueScreen(vm: AppViewModel) {
         }
 
         item {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            ChipFlow {
                 QueueChip(stringResource(R.string.all), filter == QueueFilter.All) { filter = QueueFilter.All }
                 QueueChip(stringResource(R.string.active_transfers), filter == QueueFilter.Active) { filter = QueueFilter.Active }
                 QueueChip(stringResource(R.string.status_completed), filter == QueueFilter.Done) { filter = QueueFilter.Done }

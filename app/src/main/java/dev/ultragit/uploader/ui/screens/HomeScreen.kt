@@ -1,6 +1,12 @@
 package dev.ultragit.uploader.ui.screens
 
 import android.content.Intent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
+import dev.ultragit.uploader.ui.theme.Violet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,7 +26,9 @@ import androidx.compose.material.icons.filled.DataUsage
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,15 +53,19 @@ import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.components.ActionTile
 import dev.ultragit.uploader.ui.components.Banner
 import dev.ultragit.uploader.ui.components.EmptyBlock
+import dev.ultragit.uploader.ui.components.IconBubble
 import dev.ultragit.uploader.ui.components.GlassCard
 import dev.ultragit.uploader.ui.components.HeroTransfer
-import dev.ultragit.uploader.ui.components.ScreenHeading
+import dev.ultragit.uploader.ui.components.MeterCard
 import dev.ultragit.uploader.ui.components.SectionHeader
 import dev.ultragit.uploader.ui.components.SpeedSparkline
-import dev.ultragit.uploader.ui.components.StatTile
+import dev.ultragit.uploader.ui.components.StatGrid
+import dev.ultragit.uploader.ui.components.StatSpec
 import dev.ultragit.uploader.ui.components.TaskCard
 import dev.ultragit.uploader.ui.errorText
 import dev.ultragit.uploader.ui.theme.Emerald
+import dev.ultragit.uploader.ui.theme.Layout
+import dev.ultragit.uploader.ui.theme.Space
 import dev.ultragit.uploader.ui.theme.Indigo
 import dev.ultragit.uploader.ui.theme.Rose
 import dev.ultragit.uploader.ui.theme.Sky
@@ -82,6 +95,12 @@ fun HomeScreen(
     val rateLimit by vm.rateLimit.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
+    val resetClock = remember(rateLimit?.reset) {
+        rateLimit?.reset?.takeIf { it > 0 }?.let { seconds ->
+            java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
+                .format(java.util.Date(seconds * 1000L))
+        }
+    }
     var crash by remember { mutableStateOf(CrashReporter.last(context)) }
 
     val totalSpeed = progress.values.sumOf { it.speedBps }
@@ -97,22 +116,41 @@ fun HomeScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxSize().testTag("home-list"),
+        contentPadding = PaddingValues(
+            start = Layout.gutter,
+            end = Layout.gutter,
+            top = Layout.screenTop,
+            bottom = Layout.screenBottom
+        ),
+        verticalArrangement = Arrangement.spacedBy(Layout.sectionGap)
     ) {
-        item {
-            ScreenHeading(
-                title = stringResource(R.string.dash_title),
-                subtitle = if (auth.isConnected) {
-                    stringResource(R.string.connected_as, auth.login ?: "")
-                } else {
-                    stringResource(R.string.dash_sign_in_hint)
-                },
-                trailing = if (auth.isConnected) null else {
-                    { TextButton(onClick = onSignIn) { Text(stringResource(R.string.connect_github)) } }
+        if (!auth.isConnected) {
+            item {
+                GlassCard(strong = true) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBubble(Icons.Filled.CloudUpload, Sky, size = 38.dp)
+                        Spacer(Modifier.width(Space.md))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.home_connect_title),
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                stringResource(R.string.home_connect_body),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(Space.md))
+                    Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                        Text(stringResource(R.string.connect_github))
+                    }
                 }
-            )
+            }
         }
 
         if (Tokens.canWrite(auth.scopes) == false) {
@@ -126,7 +164,7 @@ fun HomeScreen(
 
         if (crash != null) {
             item {
-                GlassCard(contentPadding = PaddingValues(14.dp)) {
+                GlassCard(contentPadding = PaddingValues(Space.md)) {
                     Text(
                         text = stringResource(R.string.crash_title),
                         style = MaterialTheme.typography.titleSmall,
@@ -180,92 +218,111 @@ fun HomeScreen(
         }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile(
-                    label = stringResource(R.string.files_uploaded),
-                    value = completed.toString(),
-                    icon = Icons.Filled.CheckCircle,
-                    tint = Emerald,
-                    modifier = Modifier.weight(1f)
+            StatGrid(
+                items = listOf(
+                    StatSpec(
+                        label = stringResource(R.string.files_uploaded),
+                        value = completed.toString(),
+                        icon = Icons.Filled.CheckCircle,
+                        tint = Emerald
+                    ),
+                    StatSpec(
+                        label = stringResource(R.string.data_uploaded),
+                        value = Formatting.bytes(uploaded),
+                        icon = Icons.Filled.DataUsage,
+                        tint = Teal
+                    ),
+                    StatSpec(
+                        label = stringResource(R.string.parts_remaining),
+                        value = remaining.toString(),
+                        icon = Icons.Filled.Inventory2,
+                        tint = Indigo
+                    ),
+                    StatSpec(
+                        label = stringResource(R.string.dash_failures),
+                        value = failed.toString(),
+                        icon = Icons.Filled.ErrorOutline,
+                        tint = if (failed > 0) Rose else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 )
-                StatTile(
-                    label = stringResource(R.string.data_uploaded),
-                    value = Formatting.bytes(uploaded),
-                    icon = Icons.Filled.DataUsage,
-                    tint = Teal,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile(
-                    label = stringResource(R.string.parts_remaining),
-                    value = remaining.toString(),
-                    icon = Icons.Filled.Inventory2,
-                    tint = Indigo,
-                    modifier = Modifier.weight(1f)
-                )
-                StatTile(
-                    label = stringResource(R.string.dash_failures),
-                    value = failed.toString(),
-                    icon = Icons.Filled.ErrorOutline,
-                    tint = if (failed > 0) Rose else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            )
         }
 
         item { SectionHeader(stringResource(R.string.dash_quick)) }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionTile(
-                    icon = Icons.Filled.CloudUpload,
-                    title = stringResource(R.string.pick_files),
-                    subtitle = stringResource(R.string.dash_pick_files_hint),
-                    tint = Sky,
-                    modifier = Modifier.weight(1f),
-                    onClick = onPickFiles
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val twoColumns = maxWidth >= 300.dp && LocalDensity.current.fontScale < 1.6f
+                val actions: List<@Composable () -> Unit> = listOf(
+                    {
+                        ActionTile(
+                            icon = Icons.Filled.CloudUpload,
+                            title = stringResource(R.string.pick_files),
+                            subtitle = stringResource(R.string.dash_pick_files_hint),
+                            tint = Sky,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = onPickFiles
+                        )
+                    },
+                    {
+                        ActionTile(
+                            icon = Icons.Filled.Folder,
+                            title = stringResource(R.string.pick_folder),
+                            subtitle = stringResource(R.string.dash_pick_folder_hint),
+                            tint = Teal,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = onPickFolder
+                        )
+                    },
+                    {
+                        ActionTile(
+                            icon = Icons.Filled.Storage,
+                            title = stringResource(R.string.repos_title),
+                            subtitle = stringResource(R.string.dash_repos_hint),
+                            tint = Violet,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { onNavigate("repos") }
+                        )
+                    },
+                    {
+                        ActionTile(
+                            icon = Icons.Filled.CloudUpload,
+                            title = stringResource(R.string.nav_uploads),
+                            subtitle = stringResource(R.string.dash_queue_hint),
+                            tint = Emerald,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { onNavigate("uploads") }
+                        )
+                    }
                 )
-                ActionTile(
-                    icon = Icons.Filled.Folder,
-                    title = stringResource(R.string.pick_folder),
-                    subtitle = stringResource(R.string.dash_pick_folder_hint),
-                    tint = Teal,
-                    modifier = Modifier.weight(1f),
-                    onClick = onPickFolder
-                )
-            }
-        }
-
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionTile(
-                    icon = Icons.Filled.Storage,
-                    title = stringResource(R.string.nav_repos),
-                    subtitle = stringResource(R.string.dash_repos_hint),
-                    tint = Indigo,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onNavigate("repos") }
-                )
-                ActionTile(
-                    icon = Icons.Filled.Inventory2,
-                    title = stringResource(R.string.nav_uploads),
-                    subtitle = stringResource(R.string.dash_queue_hint),
-                    tint = Emerald,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onNavigate("uploads") }
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(Layout.sectionGap)) {
+                    if (twoColumns) {
+                        actions.chunked(2).forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(Layout.sectionGap)
+                            ) {
+                                pair.forEach { action ->
+                                    Box(Modifier.weight(1f).fillMaxHeight()) { action() }
+                                }
+                            }
+                        }
+                    } else {
+                        actions.forEach { it() }
+                    }
+                }
             }
         }
 
         rateLimit?.let { limit ->
             item {
-                Banner(
-                    text = stringResource(R.string.rate_limit_remaining, limit.remaining, limit.limit),
-                    tint = if (limit.remaining < 100) Rose else Emerald
+                MeterCard(
+                    title = stringResource(R.string.rate_limit_title),
+                    value = stringResource(R.string.rate_limit_remaining, limit.remaining, limit.limit),
+                    fraction = if (limit.limit > 0) limit.remaining.toFloat() / limit.limit else 0f,
+                    caption = resetClock?.let { stringResource(R.string.rate_limit_resets, it) },
+                    tint = if (limit.remaining < 100) Rose else Emerald,
+                    icon = Icons.Filled.Speed
                 )
             }
         }
@@ -273,7 +330,7 @@ fun HomeScreen(
         if (failedTasks.isNotEmpty()) {
             item { SectionHeader(stringResource(R.string.dash_recent_failures)) }
             items(failedTasks.take(3), key = { "failed:${it.id}" }) { task ->
-                GlassCard(contentPadding = PaddingValues(14.dp)) {
+                GlassCard(contentPadding = PaddingValues(Space.md)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -335,6 +392,5 @@ fun HomeScreen(
             }
         }
 
-        item { Spacer(Modifier.height(64.dp)) }
     }
 }

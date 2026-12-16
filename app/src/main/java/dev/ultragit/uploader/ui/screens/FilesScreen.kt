@@ -2,7 +2,6 @@ package dev.ultragit.uploader.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,9 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -64,6 +64,7 @@ import dev.ultragit.uploader.ui.components.Banner
 import dev.ultragit.uploader.ui.components.BranchPickerDialog
 import dev.ultragit.uploader.ui.components.EmptyState
 import dev.ultragit.uploader.ui.components.ScreenHeading
+import dev.ultragit.uploader.ui.components.ChipFlow
 import dev.ultragit.uploader.ui.components.GlassCard
 import dev.ultragit.uploader.ui.components.IconBubble
 import dev.ultragit.uploader.ui.components.NewRepoDialog
@@ -75,6 +76,8 @@ import dev.ultragit.uploader.ui.strategyText
 import dev.ultragit.uploader.ui.strategyTint
 import dev.ultragit.uploader.ui.theme.Indigo
 import dev.ultragit.uploader.ui.theme.Sky
+import dev.ultragit.uploader.ui.theme.Layout
+import dev.ultragit.uploader.ui.theme.Space
 import dev.ultragit.uploader.ui.theme.Teal
 import dev.ultragit.uploader.ui.theme.Violet
 import dev.ultragit.uploader.ui.theme.glass
@@ -146,14 +149,19 @@ fun FilesScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxSize().imePadding(),
+        contentPadding = PaddingValues(
+            start = Layout.gutter,
+            end = Layout.gutter,
+            top = Layout.screenTop,
+            bottom = Layout.screenBottom
+        ),
+        verticalArrangement = Arrangement.spacedBy(Layout.sectionGap)
     ) {
         item {
             ScreenHeading(
                 title = stringResource(R.string.files_title),
-                subtitle = if (files.isEmpty()) stringResource(R.string.no_files)
+                subtitle = if (files.isEmpty()) stringResource(R.string.dash_pick_files_hint)
                 else stringResource(R.string.files_selected_count, files.size),
                 trailing = if (files.isNotEmpty()) {
                     { TextButton(onClick = { vm.clearFiles() }) { Text(stringResource(R.string.clear_selection)) } }
@@ -208,7 +216,7 @@ fun FilesScreen(
             item {
                 GlassCard {
                     EmptyState(
-                        icon = Icons.Filled.InsertDriveFile,
+                        icon = Icons.AutoMirrored.Filled.InsertDriveFile,
                         title = stringResource(R.string.no_files),
                         subtitle = stringResource(R.string.storage_permission_note)
                     )
@@ -333,10 +341,7 @@ fun FilesScreen(
         item { SectionHeader(title = stringResource(R.string.upload_strategy)) }
 
         item {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            ChipFlow {
                 StrategyChip(UploadStrategy.AUTO, strategy) { vm.setStrategy(it) }
                 StrategyChip(UploadStrategy.REPO_COMMIT, strategy) { vm.setStrategy(it) }
                 StrategyChip(UploadStrategy.RELEASE_ASSET, strategy) { vm.setStrategy(it) }
@@ -482,5 +487,5 @@ private fun iconFor(name: String, mime: String?) = when {
     mime?.startsWith("image") == true -> Icons.Filled.Image
     mime?.startsWith("video") == true -> Icons.Filled.Movie
     mime?.startsWith("audio") == true -> Icons.Filled.MusicNote
-    else -> Icons.Filled.InsertDriveFile
+    else -> Icons.AutoMirrored.Filled.InsertDriveFile
 }

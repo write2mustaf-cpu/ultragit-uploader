@@ -1,5 +1,7 @@
 package dev.ultragit.uploader.ui.theme
 
+import android.app.Activity
+import android.os.Build
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -9,13 +11,16 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 
 val Sky = Color(0xFF38BDF8)
 val Teal = Color(0xFF2DD4BF)
@@ -107,6 +112,27 @@ val LocalGlass = staticCompositionLocalOf {
     )
 }
 
+/**
+ * Status and navigation bar icons follow the app theme, not the system one: a user who picked the
+ * light theme in the app while the phone is dark still needs dark icons on a light bar.
+ */
+@Composable
+fun SystemBarsEffect(darkTheme: Boolean) {
+    val view = LocalView.current
+    if (view.isInEditMode) return
+    val window = (view.context as? Activity)?.window ?: return
+    SideEffect {
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !darkTheme
+            isAppearanceLightNavigationBars = !darkTheme
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+    }
+}
+
 @Composable
 fun UltraGitTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
     val tokens = if (darkTheme) {
@@ -128,6 +154,7 @@ fun UltraGitTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
             shadow = Color(0xFF1E3A8A).copy(alpha = 0.12f)
         )
     }
+    SystemBarsEffect(darkTheme)
     MaterialTheme(
         colorScheme = if (darkTheme) DarkScheme else LightScheme,
         typography = AppTypography,

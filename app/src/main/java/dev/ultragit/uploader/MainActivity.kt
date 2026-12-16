@@ -7,11 +7,23 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -22,14 +34,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
-import androidx.core.view.WindowCompat
+
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
@@ -52,6 +66,7 @@ import dev.ultragit.uploader.ui.screens.QueueScreen
 import dev.ultragit.uploader.ui.screens.ReposScreen
 import dev.ultragit.uploader.ui.screens.SettingsScreen
 import dev.ultragit.uploader.ui.theme.AuroraBackground
+import dev.ultragit.uploader.ui.theme.Sizes
 import dev.ultragit.uploader.ui.theme.UltraGitTheme
 import dev.ultragit.uploader.util.ShizukuBridge
 import kotlinx.coroutines.launch
@@ -96,7 +111,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        // One call decides the whole edge-to-edge policy: transparent bars, content behind them, and
+        // every inset handled by the shell in AppRoot. The old code disabled fitting without adding
+        // the insets back, which is why headers slid under the status bar.
+        enableEdgeToEdge()
         openUploadsInitially = intent?.getBooleanExtra(EXTRA_OPEN_UPLOADS, false) == true
 
         applyLanguage()
@@ -253,14 +271,27 @@ private fun AppRoot(
     }
 
     Scaffold(
+        modifier = Modifier.fillMaxSize(),
         containerColor = Color.Transparent,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        // The top and bottom bars consume the system bar insets themselves; letting Scaffold add
+        // them again would double the gap and push the content off a small screen.
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = {
+            SnackbarHost(
+                snackbarHostState,
+                modifier = Modifier.navigationBarsPadding().padding(horizontal = 16.dp)
+            )
+        },
         topBar = {
             AppTopBar(
                 connected = authState.isConnected,
                 login = authState.login,
-                onOpenSettings = {
-                    navController.navigate("settings") { launchSingleTop = true }
+                onAccount = {
+                    if (authState.isConnected) {
+                        navController.navigate("settings") { launchSingleTop = true }
+                    } else {
+                        showToken = true
+                    }
                 }
             )
         },
@@ -273,10 +304,18 @@ private fun AppRoot(
             }
         }
     ) { padding ->
+        Box(
+            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+            contentAlignment = Alignment.TopCenter
+        ) {
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            modifier = Modifier.padding(padding)
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = Sizes.contentMaxWidth)
+                // Landscape cutouts live on the left or right edge; portrait has no horizontal inset.
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         ) {
             composable("home") {
                 HomeScreen(
@@ -296,7 +335,9 @@ private fun AppRoot(
                 )
             }
             composable("uploads") { QueueScreen(viewModel) }
-            composable("repos") { ReposScreen(viewModel, onRestore) }
+            composable("repos") {
+                ReposScreen(viewModel, onRestore, onSignIn = { showToken = true })
+            }
             composable("logs") { LogScreen(viewModel) }
             composable("settings") {
                 SettingsScreen(
@@ -305,6 +346,7 @@ private fun AppRoot(
                     onOpenLogs = { navController.navigate("logs") { launchSingleTop = true } }
                 )
             }
+        }
         }
     }
 }

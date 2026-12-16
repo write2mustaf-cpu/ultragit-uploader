@@ -135,7 +135,7 @@
     <string name="dash_quick">Quick actions</string>
     <string name="dash_pick_files_hint">ZIP, APK, ISO — any file</string>
     <string name="dash_pick_folder_hint">A whole folder, recursively</string>
-    <string name="dash_repos_hint">Repos, releases, restore</string>
+    <string name="dash_repos_hint">Releases and restore</string>
     <string name="dash_queue_hint">Progress, pause, resume</string>
     <string name="dash_recent_failures">Recent failures</string>
     <string name="dash_active">Active uploads</string>
@@ -161,4 +161,12 @@
     <string name="wait_for_network_hint">When the connection drops, the upload waits instead of failing. 0 fails immediately.</string>
     <string name="off">Off</string>
     <string name="minutes_short">%1$d min</string>
+    <string name="account_signed_in">Signed in</string>
+    <string name="rate_limit_title">GitHub API requests left</string>
+    <string name="rate_limit_resets">Refills at %1$s</string>
+    <string name="home_connect_title">Connect your GitHub account</string>
+    <string name="home_connect_body">Sign in to choose a repository and start uploading.</string>
+    <string name="connect_short">Connect</string>
+    <string name="no_repos_hint">This account cannot see any repository yet. Create one to get started.</string>
+    <string name="connect_github_hint">Your repositories appear here once you sign in.</string>
 </resources>

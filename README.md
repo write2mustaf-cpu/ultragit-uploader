@@ -278,10 +278,25 @@ branches, releases, assets, restore), **Log** (levelled, filterable history) and
 language, part size, parallelism, speed cap, retries, verification, LFS preference, Wi-Fi only,
 OAuth client id, Shizuku status, rate limit).
 
-The shell is a glass wordmark bar plus a floating pill navigation; every screen shares one heading,
-one card, one empty state and one banner (`ui/components/Shell.kt`). Theme follows Material 3 with
-custom translucent surfaces, light and dark are both supported, and the layout mirrors under RTL —
-technical values such as `0 B/s` are bidi-isolated so they keep their reading order in Arabic.
+The shell is a glass header plus a floating pill navigation; every screen shares one heading, one
+card, one empty state, one banner and one spacing scale (`ui/components/Shell.kt`,
+`ui/theme/Dimens.kt`). Theme follows Material 3 with custom translucent surfaces, light and dark are
+both supported, and the layout mirrors under RTL — technical values such as `0 B/s` are bidi-isolated
+so they keep their reading order in Arabic.
+
+**Edge-to-edge is a single policy, not per-screen guesswork.** `MainActivity` calls
+`enableEdgeToEdge()`, the `Scaffold` is told `contentWindowInsets = 0`, the header owns the status bar
+inset and the navigation pill owns the navigation bar inset; the `NavHost` then
+`consumeWindowInsets()` them and adds only the horizontal safe area (landscape cutouts). Nothing draws
+under a system bar, the keyboard is handled with `imePadding()` on the lists and inside dialogs, and
+the status/navigation icons follow the in-app theme rather than the system one.
+
+The layout is adaptive rather than fixed: the header drops its tagline and shortens the account pill
+below 360dp or at a 200% font, the dashboard grid falls back to one column, the hero card stacks, the
+navigation becomes icon-only (keeping its descriptions for screen readers) when five labels cannot
+fit, chip groups wrap instead of scrolling off the edge, and content is capped at 720dp and centred on
+tablets and in landscape. The reasoning for every change is written down in
+[docs/ui-audit.md](docs/ui-audit.md).
 
 ### Screenshots
 
@@ -297,9 +312,13 @@ the PNGs. Regenerate them with `ULTRAGIT_SCREENSHOTS=1 ./gradlew :app:testDebugU
 | --- | --- |
 | ![Repositories](docs/screenshots/4-repositories.png) | ![Settings](docs/screenshots/5-settings.png) |
 
-| Dashboard, Arabic (RTL) |
-| --- |
-| ![Arabic dashboard](docs/screenshots/6-arabic-dashboard.png) |
+| Dashboard, Arabic (RTL) | 320dp phone |
+| --- | --- |
+| ![Arabic dashboard](docs/screenshots/6-arabic-dashboard.png) | ![Small screen](docs/screenshots/7-small-screen.png) |
+
+| Landscape | 200% font |
+| --- | --- |
+| ![Landscape](docs/screenshots/8-landscape.png) | ![Large font](docs/screenshots/gallery-font-200.png) |
 
 ## Security and privacy
 
@@ -401,7 +420,7 @@ paste it in Settings; it is encrypted at rest.
 ```bash
 ULTRAGIT_LARGE_TESTS=1 ./gradlew :app:testDebugUnitTest -PtestMaxHeap=256m \
   --tests '*LargeFileStreamingTest*'      # 4 GiB payload under a 256 MB heap
-./gradlew :app:testDebugUnitTest          # 154 JVM tests (+1 live, 1 large and 1 screenshot test that skip unless enabled)
+./gradlew :app:testDebugUnitTest          # 166 JVM tests (+1 live, 1 large and the screenshot/gallery tests that skip unless enabled)
 
 # The live test is parameterised, so the same code path proves a file above GitHub's 100 MiB limit:
 ULTRAGIT_LIVE_TESTS=1 GITHUB_TOKEN=... ULTRAGIT_TEST_REPO=owner/repo \

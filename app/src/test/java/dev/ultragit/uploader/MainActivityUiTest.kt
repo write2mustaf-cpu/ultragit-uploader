@@ -29,10 +29,10 @@ class MainActivityUiTest {
         rule.waitForIdle()
 
         listOf(
-            "UltraGit",
-            context.getString(R.string.dash_title),
+            context.getString(R.string.app_name),
             context.getString(R.string.dash_quick),
-            context.getString(R.string.pick_files)
+            context.getString(R.string.pick_files),
+            context.getString(R.string.pick_folder)
         ).forEach { text ->
             val found = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().size
             assertTrue("\"$text\" did not render", found >= 1)

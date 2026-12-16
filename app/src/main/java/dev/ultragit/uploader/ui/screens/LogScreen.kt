@@ -52,6 +52,8 @@ import dev.ultragit.uploader.ui.components.StatusPill
 import dev.ultragit.uploader.util.CrashReporter
 import dev.ultragit.uploader.ui.theme.Amber
 import dev.ultragit.uploader.ui.theme.Sky
+import dev.ultragit.uploader.ui.theme.Layout
+import dev.ultragit.uploader.ui.theme.Space
 import dev.ultragit.uploader.ui.theme.glass
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -78,7 +80,7 @@ fun LogScreen(vm: AppViewModel) {
         )
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = Layout.gutter)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             ScreenHeading(
                 title = stringResource(R.string.logs_title),
@@ -167,7 +169,7 @@ fun LogScreen(vm: AppViewModel) {
             Spacer(Modifier.padding(top = 8.dp))
         }
         LazyColumn(
-            contentPadding = PaddingValues(bottom = 110.dp, top = 8.dp),
+            contentPadding = PaddingValues(bottom = Layout.screenBottom, top = Space.sm),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (visible.isEmpty()) {

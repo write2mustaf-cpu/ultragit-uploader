@@ -130,7 +130,7 @@
     <string name="dash_quick">إجراءات سريعة</string>
     <string name="dash_pick_files_hint">ZIP وAPK وISO — أي ملف</string>
     <string name="dash_pick_folder_hint">مجلد كامل بكل محتوياته</string>
-    <string name="dash_repos_hint">المستودعات والإصدارات والاستعادة</string>
+    <string name="dash_repos_hint">الإصدارات والاستعادة</string>
     <string name="dash_queue_hint">التقدم والإيقاف والاستئناف</string>
     <string name="dash_recent_failures">أحدث الإخفاقات</string>
     <string name="dash_active">عمليات الرفع النشطة</string>
@@ -156,4 +156,12 @@
     <string name="wait_for_network_hint">عند انقطاع الاتصال ينتظر الرفع بدل أن يفشل. القيمة 0 تعني الفشل فوراً.</string>
     <string name="off">إيقاف</string>
     <string name="minutes_short">%1$d د</string>
+    <string name="account_signed_in">متصل</string>
+    <string name="rate_limit_title">طلبات GitHub API المتبقية</string>
+    <string name="rate_limit_resets">تتجدد عند %1$s</string>
+    <string name="home_connect_title">اربط حساب GitHub</string>
+    <string name="home_connect_body">سجّل الدخول لاختيار المستودع وبدء الرفع.</string>
+    <string name="connect_short">اتصال</string>
+    <string name="no_repos_hint">لا تظهر أي مستودعات لهذا الحساب بعد. أنشئ مستودعاً للبدء.</string>
+    <string name="connect_github_hint">ستظهر مستودعاتك هنا بعد تسجيل الدخول.</string>
 </resources>

@@ -4,6 +4,49 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.7] — 2026-12-16
+
+The interface was patched screen by screen, so it drifted: text sat under the status bar, the
+navigation sat under the gesture bar, the keyboard covered the destination fields, and the dashboard
+repeated its own header three times. This release rebuilds the shell instead of adjusting it, and the
+reason for every change is recorded in `docs/ui-audit.md`.
+
+### Fixed
+
+- **Nothing draws under a system bar.** `enableEdgeToEdge()` is now the only window policy; the header
+  pays the status bar inset, the navigation pill pays the navigation bar inset, `Scaffold` adds
+  nothing (`contentWindowInsets = 0`) and the `NavHost` consumes those insets and adds the horizontal
+  safe area for landscape cutouts.
+- **The keyboard no longer hides what you are typing into.** `imePadding()` on the Files, Repos and
+  Settings lists, and inside every custom dialog, which also scrolls when it is taller than the space
+  left above the keyboard.
+- **The dashboard stops repeating itself.** One header (logo, name, tagline, account) instead of the
+  app bar plus a screen heading plus a hero subtitle; four stat tiles with a fixed height so the
+  numbers line up; the GitHub API budget is a titled meter with a bar and its refill time instead of a
+  bare `4962 / 5000`; the 64dp of dead space at the end of the list is gone.
+- **Chips wrap instead of running off the edge** (settings part size, speed limit, retries, wait,
+  theme, language, upload strategy, queue filters) — the last option used to be unreachable, which is
+  worst in RTL.
+- **Repositories offers a real sign-in button** when signed out; "Connect GitHub" used to be dead text.
+- Files no longer says "No files selected" twice, and the account pill is a 48dp target.
+- Arrows and file icons are `AutoMirrored`, so they flip with the language.
+
+### Added
+
+- `ui/theme/Dimens.kt`: one spacing, radius and size scale, plus a 720dp content cap for tablets and
+  landscape (content is centred instead of stretched).
+- Adaptive rules: header tagline and pill label shrink below 360dp or at a 200% font, the dashboard
+  grid becomes one column, the hero card stacks, and the navigation drops its labels (but keeps its
+  content descriptions) when five labels cannot fit or the screen is short.
+- `ShellInsetsTest`, `ShellTest` cases for the header/account/labels/meter/tile heights,
+  `UiGalleryTest` (411dp, 320dp, 320dp at a 200% font, Arabic) and two extra `ScreenshotTest`
+  destinations (320dp, landscape). 166 JVM tests, 0 failures.
+- `docs/ui-audit.md`: the per-screen audit — symptom, cause, and the acceptance measurements.
+
+### Removed
+
+- `ui/AppBottomBar.kt`, which no screen had used since the floating navigation replaced it.
+
 ## [2.0.6] — 2026-12-15
 
 A phone that lost Wi-Fi for thirty seconds failed the upload. Five retries with a short backoff cover
