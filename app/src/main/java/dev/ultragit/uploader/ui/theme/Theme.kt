@@ -3,6 +3,7 @@ package dev.ultragit.uploader.ui.theme
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -160,6 +161,11 @@ fun UltraGitTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
         typography = AppTypography,
         shapes = AppShapes
     ) {
-        CompositionLocalProvider(LocalGlass provides tokens) { content() }
+        // The app draws glass instead of Material surfaces, so nothing ever set the content colour and
+        // text fell back to Compose's default black — invisible on a dark card.
+        CompositionLocalProvider(
+            LocalGlass provides tokens,
+            LocalContentColor provides MaterialTheme.colorScheme.onSurface
+        ) { content() }
     }
 }

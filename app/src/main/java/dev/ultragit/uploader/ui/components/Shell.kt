@@ -152,8 +152,8 @@ fun AppTopBar(
     ) {
     Row(
         modifier = Modifier
-            .fillMaxWidth()
             .widthIn(max = Sizes.contentMaxWidth)
+            .fillMaxWidth()
             .padding(start = Layout.gutter, end = Layout.gutter, top = Space.sm, bottom = Space.xs)
             .testTag("app-top-bar"),
         verticalAlignment = Alignment.CenterVertically
@@ -271,8 +271,8 @@ fun FloatingNav(
     val roomForLabels = labelsFit && maxWidth >= 64.dp * tabs.size && maxHeight > 480.dp
     Row(
         modifier = Modifier
-            .fillMaxWidth()
             .widthIn(max = Sizes.contentMaxWidth)
+            .fillMaxWidth()
             .glass(shape = RoundedCornerShape(Radius.sheet), strong = true)
             .padding(horizontal = Space.xs, vertical = Space.xs)
             .testTag("bottom-nav"),

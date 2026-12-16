@@ -65,4 +65,27 @@ class ShellInsetsTest {
         )
         assertTrue("a tab is ${(nav.bottom - nav.top)} tall, below the touch minimum", (nav.bottom - nav.top) >= Sizes.touch)
     }
+
+    @Test
+    @Config(qualifiers = "w1000dp-h600dp-land-mdpi")
+    fun `content stops stretching on a wide screen`() {
+        rule.setContent {
+            UltraGitTheme(darkTheme = true) {
+                Column(Modifier.fillMaxSize()) {
+                    AppTopBar(connected = false, login = null, onAccount = {})
+                    FloatingNav(current = "home", activeUploads = 0) {}
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        // fillMax* before widthIn sets an exact width, so the cap only works in this order.
+        val header = rule.onNodeWithTag("app-top-bar").getUnclippedBoundsInRoot()
+        val headerWidth = header.right - header.left
+        assertTrue("header is $headerWidth wide, expected at most ${Sizes.contentMaxWidth}", headerWidth <= Sizes.contentMaxWidth)
+
+        val nav = rule.onNodeWithTag("bottom-nav").getUnclippedBoundsInRoot()
+        val navWidth = nav.right - nav.left
+        assertTrue("navigation is $navWidth wide, expected at most ${Sizes.contentMaxWidth}", navWidth <= Sizes.contentMaxWidth)
+    }
 }

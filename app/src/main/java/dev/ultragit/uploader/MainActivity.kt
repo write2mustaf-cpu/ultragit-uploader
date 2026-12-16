@@ -312,8 +312,8 @@ private fun AppRoot(
             navController = navController,
             startDestination = startDestination,
             modifier = Modifier
-                .fillMaxSize()
                 .widthIn(max = Sizes.contentMaxWidth)
+                .fillMaxSize()
                 // Landscape cutouts live on the left or right edge; portrait has no horizontal inset.
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         ) {
@@ -334,7 +334,7 @@ private fun AppRoot(
                     onQueued = { navController.navigate("uploads") { launchSingleTop = true } }
                 )
             }
-            composable("uploads") { QueueScreen(viewModel) }
+            composable("uploads") { QueueScreen(viewModel, onPickFiles = onPickFiles) }
             composable("repos") {
                 ReposScreen(viewModel, onRestore, onSignIn = { showToken = true })
             }

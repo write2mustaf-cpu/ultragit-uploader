@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -50,13 +51,14 @@ import dev.ultragit.uploader.ui.components.StatusPill
 import dev.ultragit.uploader.ui.errorText
 import dev.ultragit.uploader.upload.UploadEngine
 import dev.ultragit.uploader.ui.strategyText
+import dev.ultragit.uploader.ui.theme.Sizes
 import dev.ultragit.uploader.ui.theme.Layout
 import dev.ultragit.uploader.ui.theme.glass
 
 private enum class QueueFilter { All, Active, Done, Failed }
 
 @Composable
-fun QueueScreen(vm: AppViewModel) {
+fun QueueScreen(vm: AppViewModel, onPickFiles: () -> Unit) {
     val tasks by vm.tasks.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
     val allParts by vm.allParts.collectAsStateWithLifecycle()
@@ -108,7 +110,13 @@ fun QueueScreen(vm: AppViewModel) {
                     EmptyState(
                         icon = Icons.Filled.CloudQueue,
                         title = stringResource(R.string.empty_uploads),
-                        subtitle = stringResource(R.string.home_subtitle)
+                        subtitle = stringResource(R.string.queue_empty_hint),
+                        action = {
+                            Button(
+                                onClick = onPickFiles,
+                                modifier = Modifier.height(Sizes.touch)
+                            ) { Text(stringResource(R.string.pick_files)) }
+                        }
                     )
                 }
             }

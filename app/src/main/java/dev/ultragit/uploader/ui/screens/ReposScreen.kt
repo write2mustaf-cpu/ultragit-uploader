@@ -94,7 +94,7 @@ fun ReposScreen(vm: AppViewModel, onRestoreRequest: (GhRelease) -> Unit, onSignI
             title = stringResource(R.string.repos_title),
             subtitle = stringResource(R.string.repos_count, repos.size),
             trailing = {
-                IconButton(onClick = { vm.refreshRepos() }) {
+                IconButton(onClick = { vm.refreshRepos() }, enabled = auth.isConnected) {
                     Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.refresh))
                 }
             }
@@ -106,6 +106,7 @@ fun ReposScreen(vm: AppViewModel, onRestoreRequest: (GhRelease) -> Unit, onSignI
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             placeholder = { Text(stringResource(R.string.search_repos)) },
             singleLine = true,
+            enabled = auth.isConnected,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(8.dp))
@@ -129,7 +130,8 @@ fun ReposScreen(vm: AppViewModel, onRestoreRequest: (GhRelease) -> Unit, onSignI
                     GlassCard {
                         EmptyState(
                             icon = Icons.Filled.CloudOff,
-                            title = stringResource(R.string.no_repos),
+                            title = if (auth.isConnected) stringResource(R.string.no_repos)
+                            else stringResource(R.string.not_connected_title),
                             subtitle = if (auth.isConnected) stringResource(R.string.no_repos_hint)
                             else stringResource(R.string.connect_github_hint),
                             action = if (auth.isConnected) null else {

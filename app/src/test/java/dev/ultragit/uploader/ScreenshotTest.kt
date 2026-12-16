@@ -49,6 +49,15 @@ class ScreenshotTest {
         }
     }
 
+    /** Dark theme is claimed in the README; `+night` is what makes the system preference resolve dark. */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-night-xxhdpi")
+    fun `capture the dashboard in dark theme`() {
+        assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
+        rule.waitForIdle()
+        save("9-dark-dashboard")
+    }
+
     /** A 320dp phone: the smallest width the app claims to support. */
     @Test
     @Config(qualifiers = "w320dp-h640dp-mdpi")

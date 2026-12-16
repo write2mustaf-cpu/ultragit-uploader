@@ -164,4 +164,6 @@
     <string name="connect_short">Войти</string>
     <string name="no_repos_hint">У этого аккаунта пока нет доступных репозиториев. Создайте первый.</string>
     <string name="connect_github_hint">Ваши репозитории появятся здесь после входа.</string>
+    <string name="queue_empty_hint">Выберите файлы — они появятся здесь с частями, скоростью и состоянием.</string>
+    <string name="not_connected_title">GitHub не подключён</string>
 </resources>

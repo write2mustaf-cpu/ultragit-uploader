@@ -164,4 +164,6 @@
     <string name="connect_short">اتصال</string>
     <string name="no_repos_hint">لا تظهر أي مستودعات لهذا الحساب بعد. أنشئ مستودعاً للبدء.</string>
     <string name="connect_github_hint">ستظهر مستودعاتك هنا بعد تسجيل الدخول.</string>
+    <string name="queue_empty_hint">اختر ملفات وستظهر هنا مع أجزائها وسرعتها وحالة الاستكمال.</string>
+    <string name="not_connected_title">GitHub غير متصل</string>
 </resources>

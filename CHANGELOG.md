@@ -4,6 +4,32 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.8] — 2026-12-16
+
+A second pass over the rendered screens, not the source: dark theme, landscape, and the empty states
+of three screens. Rendering them exposed five defects that reading the code did not.
+
+### Fixed
+
+- **Dark theme was unreadable.** Every number on the dashboard ("0 B/s", "0%", the stat values) and the
+  account chip rendered near-black on a dark card. The app draws glass with a modifier instead of a
+  Material `Surface`, so `LocalContentColor` kept Compose's default black; `UltraGitTheme` now provides
+  `colorScheme.onSurface`, and a dark-theme screenshot is part of the capture set.
+- **The 720dp content cap never applied.** `Modifier.fillMaxSize().widthIn(max = 720.dp)` sets an exact
+  width and then cannot shrink it, so tablets and landscape still stretched edge to edge. The cap now
+  comes first, and `ShellInsetsTest` asserts the header and the pill stay ≤ 720dp at 1000dp wide.
+- **The last item of every list could not clear the floating pill** (`Layout.screenBottom` was 24dp,
+  now 96dp).
+- **An empty queue explained itself with the marketing tagline** and offered no way to start one: it
+  now says what will appear there and has a "Pick files" button.
+- **Repositories' search and refresh did nothing while signed out**; both are disabled until the account
+  is connected, and the empty title says "GitHub is not connected" instead of "No repositories found".
+
+### Added
+
+- `9-dark-dashboard.png` in the screenshot set, and a width-cap regression test.
+- `queue_empty_hint` and `not_connected_title` in EN/AR/RU.
+
 ## [2.0.7] — 2026-12-16
 
 The interface was patched screen by screen, so it drifted: text sat under the status bar, the

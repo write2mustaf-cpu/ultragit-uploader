@@ -31,6 +31,16 @@ Consequences, all from that single line:
 | **Log** | Bottom padding `110.dp` | hard-coded |
 | **Dialogs (repo picker, branch picker, new repo, new release, token, device code)** | Fields and the primary button could be covered by the keyboard; a tall dialog could not scroll | raw `Dialog` + `Surface` with no `imePadding()` and no `verticalScroll()` |
 
+## Second pass — defects found by rendering, not by reading
+
+| Area | Symptom | Cause |
+| --- | --- | --- |
+| Dark theme | Every number ("0 B/s", "0%", the stat values) and the account chip rendered near-black on a dark card | The app draws glass with a modifier instead of a Material `Surface`, so `LocalContentColor` kept Compose's default black. `UltraGitTheme` now provides `colorScheme.onSurface` |
+| Landscape / tablet | The 720dp content cap did nothing; cards stretched to 891dp | `Modifier.fillMaxSize().widthIn(max = 720.dp)` — `fillMaxSize` fixes an exact width, after which `widthIn` cannot shrink it. The cap must come **first**. Guarded by `ShellInsetsTest` at `w1000dp` |
+| Lists | The last item could never be scrolled clear of the floating pill | `Layout.screenBottom` was `Space.xxl` (24dp); it is now 96dp |
+| Uploads (empty) | "Nothing in the queue" was explained with the marketing tagline and offered no action | `EmptyState(subtitle = R.string.home_subtitle)`, no `action` |
+| Repositories | Search field and refresh button did nothing while signed out; the empty title said "No repositories found" as if a search had failed | `OutlinedTextField`/`IconButton` had no `enabled` gate; one string for two different situations |
+
 ## Measurements used as the acceptance criteria
 
 | Rule | Value | Where |

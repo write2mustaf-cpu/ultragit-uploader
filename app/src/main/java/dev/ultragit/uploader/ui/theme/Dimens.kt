@@ -39,6 +39,7 @@ object Sizes {
 object Layout {
     val gutter = Space.lg
     val screenTop = Space.sm
-    val screenBottom = Space.xxl
+    /** Bottom padding for a scrolling list: clears the floating navigation pill. */
+    val screenBottom = 96.dp
     val sectionGap = Space.md
 }
