@@ -66,6 +66,7 @@ Being explicit here is more useful than a feature list:
 | **Real upload → download → reassembly against github.com** | `GitHubLiveTest` (opt-in, see [Tests](#tests)) |
 | **The real engine pushes a file into a real branch** | `EngineLiveTest` (opt-in): 3 MB through `UploadEngine` → `REPO_COMMIT`, task `COMPLETED`, GitHub reports the same blob, raw Contents API returns identical bytes, branch deleted afterwards |
 | **The real engine unpacks an archive into a real branch** | `EngineLiveTest` (opt-in): ZIP with a text file and a 64 KiB binary → `REPO_TREE`, both files read back byte for byte from the new branch, branch deleted afterwards |
+| A socket that times out mid-upload | `NetworkRetryTest`: first lookup hangs until the read timeout, the engine marks the task as waiting, the network comes back and the same task completes; `NetworkGateTest` keeps a 403/422 from being treated as a connection problem |
 | A path with stray slashes lands where the user meant | `RemotePathTest`, plus an engine test committing `/dist//` as `dist/archive.zip` |
 | Release APK builds, is signed and installs (manifest/badging inspected) | `scripts/build-dist.sh`, `apksigner verify` |
 
@@ -400,7 +401,7 @@ paste it in Settings; it is encrypted at rest.
 ```bash
 ULTRAGIT_LARGE_TESTS=1 ./gradlew :app:testDebugUnitTest -PtestMaxHeap=256m \
   --tests '*LargeFileStreamingTest*'      # 4 GiB payload under a 256 MB heap
-./gradlew :app:testDebugUnitTest          # 150 JVM tests (+1 live, 1 large and 1 screenshot test that skip unless enabled)
+./gradlew :app:testDebugUnitTest          # 154 JVM tests (+1 live, 1 large and 1 screenshot test that skip unless enabled)
 
 # The live test is parameterised, so the same code path proves a file above GitHub's 100 MiB limit:
 ULTRAGIT_LIVE_TESTS=1 GITHUB_TOKEN=... ULTRAGIT_TEST_REPO=owner/repo \

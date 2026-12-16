@@ -22,6 +22,8 @@ data class AppSettings(
     val parallelParts: Int = 2,
     val speedLimitKBps: Int = 0,
     val maxRetries: Int = 5,
+    /** How long an upload waits for a dropped connection before it fails. 0 fails at once. */
+    val networkWaitMinutes: Int = 10,
     val verifyAfterUpload: Boolean = true,
     val deleteChunks: Boolean = true,
     val preferLfs: Boolean = false,
@@ -55,6 +57,7 @@ class SettingsStore(context: Context, scope: CoroutineScope) {
             prefs[PARALLEL] = updated.parallelParts.coerceIn(1, 4)
             prefs[SPEED_LIMIT] = updated.speedLimitKBps
             prefs[RETRIES] = updated.maxRetries.coerceIn(1, 10)
+            prefs[NETWORK_WAIT] = updated.networkWaitMinutes.coerceIn(0, 120)
             prefs[VERIFY] = updated.verifyAfterUpload
             prefs[DELETE_CHUNKS] = updated.deleteChunks
             prefs[PREFER_LFS] = updated.preferLfs
@@ -74,6 +77,7 @@ class SettingsStore(context: Context, scope: CoroutineScope) {
         parallelParts = this[PARALLEL] ?: 2,
         speedLimitKBps = this[SPEED_LIMIT] ?: 0,
         maxRetries = this[RETRIES] ?: 5,
+        networkWaitMinutes = this[NETWORK_WAIT] ?: 10,
         verifyAfterUpload = this[VERIFY] ?: true,
         deleteChunks = this[DELETE_CHUNKS] ?: true,
         preferLfs = this[PREFER_LFS] ?: false,
@@ -92,6 +96,7 @@ class SettingsStore(context: Context, scope: CoroutineScope) {
         private val PARALLEL = intPreferencesKey("parallel_parts")
         private val SPEED_LIMIT = intPreferencesKey("speed_limit_kbps")
         private val RETRIES = intPreferencesKey("max_retries")
+    private val NETWORK_WAIT = intPreferencesKey("network_wait_minutes")
         private val VERIFY = booleanPreferencesKey("verify_after_upload")
         private val DELETE_CHUNKS = booleanPreferencesKey("delete_chunks")
         private val PREFER_LFS = booleanPreferencesKey("prefer_lfs")

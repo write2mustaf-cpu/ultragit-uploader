@@ -49,6 +49,7 @@ import dev.ultragit.uploader.ui.components.KeyValueRow
 import dev.ultragit.uploader.ui.components.TaskCard
 import dev.ultragit.uploader.ui.components.StatusPill
 import dev.ultragit.uploader.ui.errorText
+import dev.ultragit.uploader.upload.UploadEngine
 import dev.ultragit.uploader.ui.strategyText
 import dev.ultragit.uploader.ui.theme.glass
 
@@ -123,6 +124,14 @@ fun QueueScreen(vm: AppViewModel) {
                         onRetry = { vm.retry(task.id) },
                         onRemove = { vm.removeTask(task.id) }
                     )
+                    if (task.error == UploadEngine.ERROR_WAITING_CONNECTION) {
+                        Text(
+                            text = stringResource(R.string.waiting_connection),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

@@ -151,4 +151,9 @@
     <string name="token_no_write_scope">رمزك لا يملك صلاحية الكتابة. سيُرفض الرفع إلى أي مستودع — فعّل repo في الرمز الكلاسيكي أو Contents: Read and write في الرمز المُقيّد، ثم أعد تسجيل الدخول.</string>
     <string name="err_branch_tip">لم ينتقل الفرع %1$s إلى الالتزام الجديد. قد تمنع قاعدة حماية الفرع الدفع المباشر: ارفع إلى فرع آخر أو اسمح لرمزك بالدفع.</string>
     <string name="err_blob_unconfirmed">لا يعرض GitHub الملف %1$s في الفرع %2$s بعد الالتزام. أعد تحميل الفرع وتحقّق من قواعد الحماية.</string>
+    <string name="waiting_connection">انقطع الاتصال — بانتظار عودة الشبكة</string>
+    <string name="wait_for_network">الانتظار عند انقطاع الشبكة</string>
+    <string name="wait_for_network_hint">عند انقطاع الاتصال ينتظر الرفع بدل أن يفشل. القيمة 0 تعني الفشل فوراً.</string>
+    <string name="off">إيقاف</string>
+    <string name="minutes_short">%1$d د</string>
 </resources>

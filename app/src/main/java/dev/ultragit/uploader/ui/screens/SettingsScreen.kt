@@ -202,6 +202,23 @@ fun SettingsScreen(
                         }
                     }
                 }
+
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(R.string.wait_for_network), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0, 5, 10, 30, 60).forEach { value ->
+                        Chip(
+                            if (value == 0) stringResource(R.string.off) else stringResource(R.string.minutes_short, value),
+                            settings.networkWaitMinutes == value
+                        ) { vm.updateSettings { it.copy(networkWaitMinutes = value) } }
+                    }
+                }
+                Text(
+                    stringResource(R.string.wait_for_network_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 

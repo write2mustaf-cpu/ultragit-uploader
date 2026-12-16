@@ -4,6 +4,25 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.6] — 2026-12-15
+
+A phone that lost Wi-Fi for thirty seconds failed the upload. Five retries with a short backoff cover
+about twenty seconds, which is not what "resume after a disconnection" means.
+
+### Fixed
+
+- **A dropped connection is waited for, not failed.** When the failure is a socket error, a timeout
+  or a DNS failure, the engine marks the task as waiting, holds the queue and runs the same task again
+  once the network is back — parts that already arrived are skipped, so nothing is re-uploaded. The
+  wait is bounded by a new setting (5, 10, 30 or 60 minutes; 0 keeps the old fail-fast behaviour).
+- Answers from GitHub (403, 404, 422, checksum mismatch) are never treated as a connection problem, so
+  a real rejection still surfaces immediately instead of hiding behind a ten-minute wait.
+
+### Added
+
+- `NetworkGate` (classification) and `NetworkRetryTest` (a timed-out socket, then a completed upload).
+- The queue shows "Connection lost — waiting for the network" on the task instead of looking stuck.
+
 ## [2.0.5] — 2026-12-15
 
 A path typed as `/dist//` or `dist/` used to reach the tree API verbatim, which rejects it, and

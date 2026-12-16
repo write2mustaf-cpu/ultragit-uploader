@@ -156,4 +156,9 @@
     <string name="token_no_write_scope">Your token has no write scope. Uploads to any repository will be refused — enable repo (classic) or Contents: Read and write (fine-grained), then sign in again.</string>
     <string name="err_branch_tip">The branch %1$s did not move to the new commit. A branch protection rule may reject direct pushes: upload to another branch, or allow this token to push.</string>
     <string name="err_blob_unconfirmed">GitHub does not report %1$s in branch %2$s after the commit. Reload the branch and check for a protection rule.</string>
+    <string name="waiting_connection">Connection lost — waiting for the network</string>
+    <string name="wait_for_network">Wait for the network</string>
+    <string name="wait_for_network_hint">When the connection drops, the upload waits instead of failing. 0 fails immediately.</string>
+    <string name="off">Off</string>
+    <string name="minutes_short">%1$d min</string>
 </resources>

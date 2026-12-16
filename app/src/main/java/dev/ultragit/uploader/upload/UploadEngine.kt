@@ -16,6 +16,7 @@ import dev.ultragit.uploader.core.Formatting
 import dev.ultragit.uploader.core.GitHubLimits
 import dev.ultragit.uploader.core.Hashing
 import dev.ultragit.uploader.core.LocalizedException
+import dev.ultragit.uploader.core.NetworkGate
 import dev.ultragit.uploader.core.PartSpec
 import dev.ultragit.uploader.core.PartStatus
 import dev.ultragit.uploader.core.RandomAccessSource
@@ -48,6 +49,7 @@ import dev.ultragit.uploader.net.GitHubException
 import dev.ultragit.uploader.util.AppLogger
 import dev.ultragit.uploader.util.UploadWatchdog
 import dev.ultragit.uploader.util.NetworkMonitor
+import dev.ultragit.uploader.util.awaitOnline
 import dev.ultragit.uploader.util.awaitUnmetered
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -56,6 +58,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -108,7 +111,9 @@ class UploadEngine(
     private val logger: AppLogger,
     private val notifier: UploadNotifier,
     private val limiter: SpeedLimiter,
-    private val versionName: String
+    private val versionName: String,
+    /** Returns true once the network is usable again; a seam so the wait can be tested. */
+    private val awaitNetwork: suspend (Long) -> Boolean = { awaitOnline(context, it) }
 ) {
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, t ->
@@ -169,6 +174,11 @@ class UploadEngine(
             UploadWorker.schedule(context)
         }
         created
+    }
+
+    /** Stops the queue loop and every running transfer. The app never calls this; tests do. */
+    fun close() {
+        scope.cancel()
     }
 
     fun kick() {
@@ -314,8 +324,39 @@ class UploadEngine(
 
     // ------------------------------------------------------------------ task execution
 
+    /**
+     * Runs the task and, when the connection drops, waits for it instead of failing: a phone that
+     * loses Wi-Fi for a minute must not cost a multi-gigabyte upload. Every step is resumable, so the
+     * task simply runs again once the network is back, within the budget from settings.
+     */
     private suspend fun executeTask(taskId: String) {
-        var task = dao.task(taskId) ?: return
+        val cfg = settings.current
+        val budget = cfg.networkWaitMinutes * 60_000L
+        val deadline = now() + budget
+        while (true) {
+            val error = executeOnce(taskId) ?: return
+            if (budget <= 0 || !NetworkGate.isConnectivityError(error) || now() >= deadline) {
+                fail(taskId, error)
+                return
+            }
+            val waiting = dao.task(taskId) ?: return
+            if (waiting.status == TaskStatus.COMPLETED.name || waiting.status == TaskStatus.CANCELED.name) return
+            logger.warn("net", "${waiting.fileName}: connection lost, waiting for the network")
+            dao.update(waiting.copy(status = TaskStatus.QUEUED.name, error = ERROR_WAITING_CONNECTION, speedBps = 0, updatedAt = now()))
+            val back = awaitNetwork((deadline - now()).coerceIn(1_000L, 60_000L))
+            val resumed = dao.task(taskId) ?: return
+            if (!back && now() >= deadline) {
+                fail(taskId, error)
+                return
+            }
+            dao.update(resumed.copy(error = null, updatedAt = now()))
+            if (back) logger.info("net", "${waiting.fileName}: network is back, resuming")
+        }
+    }
+
+    /** One attempt at the whole task. Returns the failure instead of storing it, so the caller decides. */
+    private suspend fun executeOnce(taskId: String): Throwable? {
+        var task = dao.task(taskId) ?: return null
         val cfg = settings.current
         limiter.limitBytesPerSecond = cfg.speedLimitBytesPerSecond
         meters[taskId] = SpeedMeter()
@@ -426,7 +467,7 @@ class UploadEngine(
                 }
             }
         } catch (t: Throwable) {
-            fail(taskId, t)
+            return t
         } finally {
             UploadWatchdog.stop(context)
             runCatching { source?.close() }
@@ -437,6 +478,7 @@ class UploadEngine(
             lastNotif.remove(taskId)
             liveParts.keys.removeAll { it.startsWith("$taskId:") }
         }
+        return null
     }
 
     /**
@@ -536,6 +578,7 @@ class UploadEngine(
                 latest.copy(status = TaskStatus.FAILED.name), TaskStatus.FAILED.name,
                 latest.completedParts, latest.uploadedBytes, 0, 0, 0, message = message, force = true
             )
+            _progress.update { it - taskId }
         }
     }
 
@@ -1152,6 +1195,7 @@ class UploadEngine(
 
     companion object {
         const val ERROR_WAITING_NETWORK = "WAITING_NETWORK"
+        const val ERROR_WAITING_CONNECTION = "WAITING_CONNECTION"
         private const val DAY_MILLIS = 24 * 60 * 60 * 1000L
 
         fun reasonKey(reason: String): StrategyReason =

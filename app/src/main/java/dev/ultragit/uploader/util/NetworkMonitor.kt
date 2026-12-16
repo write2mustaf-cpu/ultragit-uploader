@@ -27,6 +27,18 @@ suspend fun awaitUnmetered(context: Context): Unit = awaitNetwork(context, requi
 /** Suspends until any internet-capable network is available. */
 suspend fun awaitOnline(context: Context): Unit = awaitNetwork(context, requireUnmetered = false)
 
+/**
+ * Waits for an internet-capable network for at most [timeoutMillis]. Returns false when the budget
+ * ran out, so a caller can decide to fail instead of waiting forever.
+ */
+suspend fun awaitOnline(context: Context, timeoutMillis: Long): Boolean {
+    if (NetworkMonitor.isOnline(context)) return true
+    return kotlinx.coroutines.withTimeoutOrNull(timeoutMillis) {
+        awaitOnline(context)
+        true
+    } ?: NetworkMonitor.isOnline(context)
+}
+
 private suspend fun awaitNetwork(context: Context, requireUnmetered: Boolean) {
     val manager = context.getSystemService(ConnectivityManager::class.java) ?: return
     val usable = { caps: NetworkCapabilities? ->

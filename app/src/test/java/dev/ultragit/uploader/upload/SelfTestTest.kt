@@ -10,6 +10,7 @@ import dev.ultragit.uploader.util.AppLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
@@ -39,6 +40,7 @@ class SelfTestTest {
     private var uploadedBytes = 0
     private var uploadedDigest: String? = null
     private var releaseDeleted = false
+    private lateinit var loggerScope: CoroutineScope
     private var repoStatus = 200
 
     @Before
@@ -78,12 +80,15 @@ class SelfTestTest {
         api = GitHubApi(config, { "t" }, OkHttpClient())
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, UltraGitDatabase::class.java).allowMainThreadQueries().build()
-        subject = SelfTest({ api }, AppLogger(db.logDao(), CoroutineScope(SupervisorJob() + Dispatchers.IO)))
+        loggerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        subject = SelfTest({ api }, AppLogger(db.logDao(), loggerScope))
     }
 
     @After
     fun tearDown() {
         server.shutdown()
+        // Log writes are launched asynchronously; closing the database under an open insert deadlocks.
+        loggerScope.cancel()
         db.close()
     }
 
