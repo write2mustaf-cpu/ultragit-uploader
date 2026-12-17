@@ -107,6 +107,17 @@
     <string name="upload_asset">Загрузить ассет</string>
     <string name="delete_asset">Удалить ассет</string>
     <string name="delete_asset_confirm">Удалить ассет «%1$s» безвозвратно?</string>
+    <string name="repo_files">Файлы</string>
+    <string name="repo_files_hint">Просмотр ветки и удаление файла, не покидая приложение</string>
+    <string name="folder_up">На уровень выше</string>
+    <string name="empty_folder_repo">Эта папка пуста.</string>
+    <string name="delete_file">Удалить файл</string>
+    <string name="delete_file_confirm">Удалить «%1$s» из %2$s? Это создаст коммит в ветке.</string>
+    <string name="file_deleted">Удалено: %1$s</string>
+    <string name="release_created">Релиз создан</string>
+    <string name="release_deleted">Релиз удалён</string>
+    <string name="asset_deleted">Ассет удалён</string>
+    <string name="commit_delete_file">Удалить %1$s</string>
     <string name="delete_release">Удалить релиз</string>
     <string name="delete_release_confirm">Удалить релиз «%1$s» и его ассеты?</string>
     <string name="refresh">Обновить</string>

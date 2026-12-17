@@ -105,6 +105,19 @@ data class GhCreatedFile(val content: GhCreatedContent? = null, val commit: GhCo
 @Serializable
 data class GhContent(val sha: String = "", val path: String = "", val size: Long = 0, val type: String? = null)
 
+/** One row of a repository directory, as the Contents API returns it. */
+@Serializable
+data class GhContentEntry(
+    val name: String = "",
+    val path: String = "",
+    val sha: String = "",
+    val size: Long = 0,
+    val type: String? = null,
+    @SerialName("download_url") val downloadUrl: String? = null
+) {
+    val isDirectory: Boolean get() = type == "dir"
+}
+
 @Serializable
 data class GhFileBody(val sha: String = "", val content: String? = null, val encoding: String? = null)
 

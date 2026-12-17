@@ -10,6 +10,9 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -327,6 +330,61 @@ class GitHubApi(
             ?.let { String(Base64Codec.decode(it), Charsets.UTF_8) }
     } catch (e: GitHubException) {
         if (e.isNotFound) null else throw e
+    }
+
+    /**
+     * One directory of a branch. GitHub answers a directory with a JSON array and a single file with
+     * a JSON object on the same URL, so the body is parsed as a tree and normalised here; decoding
+     * it straight into a list would fail on half the calls.
+     *
+     * A 404 means "empty repository" or "gone" — both render as an empty folder, which is what the
+     * user needs to see rather than an error.
+     */
+    suspend fun listContents(
+        owner: String,
+        repo: String,
+        path: String,
+        branch: String
+    ): List<GhContentEntry> {
+        val suffix = if (path.isBlank()) "" else "/${encPath(path)}"
+        val body = try {
+            execute(builder("/repos/$owner/$repo/contents$suffix?ref=${encQuery(branch)}").get().build()).use {
+                it.body?.string() ?: throw IOException("Empty response")
+            }
+        } catch (e: GitHubException) {
+            if (e.isNotFound) return emptyList() else throw e
+        }
+        return when (val element = json.parseToJsonElement(body)) {
+            is JsonArray -> element.mapNotNull { item ->
+                runCatching { json.decodeFromJsonElement(GhContentEntry.serializer(), item) }.getOrNull()
+            }
+            is JsonObject -> listOfNotNull(
+                runCatching { json.decodeFromJsonElement(GhContentEntry.serializer(), element) }.getOrNull()
+            )
+            else -> emptyList()
+        }
+    }
+
+    /** Deletes one file in a single commit. The blob [sha] is required, so a stale listing cannot delete the wrong bytes. */
+    suspend fun deleteFile(
+        owner: String,
+        repo: String,
+        path: String,
+        sha: String,
+        message: String,
+        branch: String
+    ) {
+        val payload = buildString {
+            append("{\"message\":\"").append(message.replace("\"", "\\\"")).append("\"")
+            append(",\"sha\":\"").append(sha).append("\"")
+            if (branch.isNotBlank()) append(",\"branch\":\"").append(branch.replace("\"", "\\\"")).append("\"")
+            append("}")
+        }
+        execute(
+            builder("/repos/$owner/$repo/contents/${encPath(path)}", body = payload.toRequestBody(JSON))
+                .method("DELETE", payload.toRequestBody(JSON))
+                .build()
+        ).close()
     }
 
     suspend fun putFile(

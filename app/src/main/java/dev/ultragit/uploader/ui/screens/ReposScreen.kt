@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
@@ -68,6 +69,7 @@ import dev.ultragit.uploader.ui.components.GlassCard
 import dev.ultragit.uploader.ui.components.ltrValue
 import dev.ultragit.uploader.ui.components.IconBubble
 import dev.ultragit.uploader.ui.components.NewReleaseDialog
+import dev.ultragit.uploader.ui.components.RepoFilesDialog
 import dev.ultragit.uploader.ui.components.SectionHeader
 import dev.ultragit.uploader.ui.components.StatusPill
 import dev.ultragit.uploader.ui.errorText
@@ -206,6 +208,13 @@ private fun RepoDetailDialog(
     val error by vm.detailError.collectAsStateWithLifecycle()
     val restore by vm.restoreState.collectAsStateWithLifecycle()
     val resumable by vm.resumableReleases.collectAsStateWithLifecycle()
+    val filesRepo by vm.filesRepo.collectAsStateWithLifecycle()
+    val filesBranch by vm.filesBranch.collectAsStateWithLifecycle()
+    val filesPath by vm.filesPath.collectAsStateWithLifecycle()
+    val filesEntries by vm.filesEntries.collectAsStateWithLifecycle()
+    val filesBusy by vm.filesBusy.collectAsStateWithLifecycle()
+    val filesError by vm.filesError.collectAsStateWithLifecycle()
+    val detailMessage by vm.detailMessage.collectAsStateWithLifecycle()
 
     LaunchedEffect(repo.id) { vm.refreshResumable() }
     val verifyingId by vm.verifyingReleaseId.collectAsStateWithLifecycle()
@@ -242,6 +251,22 @@ private fun RepoDetailDialog(
         )
     }
 
+    if (filesRepo != null) {
+        RepoFilesDialog(
+            repoName = filesRepo?.fullName ?: repo.fullName,
+            branch = filesBranch,
+            path = filesPath,
+            entries = filesEntries,
+            busy = filesBusy,
+            error = filesError,
+            onOpenFolder = { vm.browseTo(it.path) },
+            onUp = { vm.browseTo(filesPath.substringBeforeLast('/', "")) },
+            onRefresh = { vm.refreshFiles() },
+            onDelete = { vm.deleteRepoFile(it) },
+            onDismiss = { vm.closeRepoFiles() }
+        )
+    }
+
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = RoundedCornerShape(28.dp),
@@ -262,11 +287,22 @@ private fun RepoDetailDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    IconButton(onClick = { vm.openRepoFiles(repo) }) {
+                        Icon(Icons.Filled.Folder, contentDescription = stringResource(R.string.repo_files))
+                    }
                     IconButton(onClick = { vm.refreshReleases(repo) }) {
                         Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.refresh))
                     }
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (!detailMessage.isNullOrBlank()) {
+                    Text(
+                        text = errorText(detailMessage),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Emerald,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
+                }
                 if (!error.isNullOrBlank()) {
                     Text(
                         text = errorText(error),

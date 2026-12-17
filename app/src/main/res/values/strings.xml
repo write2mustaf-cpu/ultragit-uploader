@@ -112,6 +112,17 @@
     <string name="upload_asset">Upload asset</string>
     <string name="delete_asset">Delete asset</string>
     <string name="delete_asset_confirm">Delete asset “%1$s” permanently?</string>
+    <string name="repo_files">Files</string>
+    <string name="repo_files_hint">Browse a branch and delete a file without leaving the app</string>
+    <string name="folder_up">Up one level</string>
+    <string name="empty_folder_repo">This folder is empty.</string>
+    <string name="delete_file">Delete file</string>
+    <string name="delete_file_confirm">Delete “%1$s” from %2$s? This creates a commit on the branch.</string>
+    <string name="file_deleted">Deleted %1$s</string>
+    <string name="release_created">Release created</string>
+    <string name="release_deleted">Release deleted</string>
+    <string name="asset_deleted">Asset deleted</string>
+    <string name="commit_delete_file">Delete %1$s</string>
     <string name="delete_release">Delete release</string>
     <string name="delete_release_confirm">Delete release “%1$s” and its assets?</string>
     <string name="refresh">Refresh</string>

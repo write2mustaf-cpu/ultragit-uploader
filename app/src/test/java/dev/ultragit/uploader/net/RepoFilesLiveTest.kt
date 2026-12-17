@@ -1,0 +1,82 @@
+package dev.ultragit.uploader.net
+
+import dev.ultragit.uploader.core.Base64Codec
+import dev.ultragit.uploader.core.SpeedLimiter
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import java.util.concurrent.TimeUnit
+
+/**
+ * Live proof of the repository browser against the real Contents API: a file is committed to a
+ * throw-away branch, found by the listing, deleted through the same call the UI uses, and the
+ * listing is checked again to prove it is gone. The branch is deleted afterwards.
+ *
+ * ```
+ * ULTRAGIT_LIVE_TESTS=1 GITHUB_TOKEN=... ULTRAGIT_TEST_REPO=owner/repo \
+ *   gradle :app:testDebugUnitTest --tests '*RepoFilesLiveTest*'
+ * ```
+ */
+class RepoFilesLiveTest {
+
+    private val token: String? = System.getenv("GITHUB_TOKEN")
+    private val slug: String? = System.getenv("ULTRAGIT_TEST_REPO")
+    private val enabled: Boolean = System.getenv("ULTRAGIT_LIVE_TESTS") == "1"
+
+    @Before
+    fun requireEnvironment() {
+        assumeTrue("live tests are opt-in", enabled)
+        assumeTrue("GITHUB_TOKEN is required", !token.isNullOrBlank())
+        assumeTrue("ULTRAGIT_TEST_REPO is required", !slug.isNullOrBlank())
+    }
+
+    @Test
+    fun `a file is listed and deleted on a real branch`() = runBlocking {
+        val (owner, repo) = slug!!.split("/")
+        val http = OkHttpClient.Builder()
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(10, TimeUnit.MINUTES)
+            .readTimeout(10, TimeUnit.MINUTES)
+            .build()
+        val api = GitHubApi(ApiConfig(), { token }, http, SpeedLimiter(0))
+        val repoInfo = api.getRepo(owner, repo)
+        val base = api.getBranch(owner, repo, repoInfo.defaultBranch)?.commit?.sha
+            ?: error("no default branch")
+        val branch = "ultragit-files-${System.currentTimeMillis()}"
+        api.createRef(owner, repo, branch, base)
+        val name = "ultragit-browser-${System.currentTimeMillis()}.txt"
+        val content = "مرحبا — a file the browser has to find and delete\n".repeat(20)
+        try {
+            api.putFile(
+                owner = owner,
+                repo = repo,
+                path = name,
+                contentBase64 = Base64Codec.encode(content.toByteArray()),
+                message = "Add $name",
+                branch = branch
+            )
+
+            val entries = api.listContents(owner, repo, "", branch)
+            val entry = entries.firstOrNull { it.name == name }
+                ?: error("the listing did not contain $name: ${entries.map { it.name }}")
+            assertFalse("a file must not be reported as a folder", entry.isDirectory)
+            assertEquals("wrong size reported by GitHub", content.toByteArray().size.toLong(), entry.size)
+            assertTrue("the row must carry a blob sha", entry.sha.isNotBlank())
+
+            api.deleteFile(owner, repo, entry.path, entry.sha, "Delete $name", branch)
+
+            val after = api.listContents(owner, repo, "", branch)
+            assertTrue(
+                "the deleted file is still listed: ${after.map { it.name }}",
+                after.none { it.name == name }
+            )
+        } finally {
+            runCatching { api.deleteRef(owner, repo, branch) }
+        }
+    }
+}

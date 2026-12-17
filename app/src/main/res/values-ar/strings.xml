@@ -107,6 +107,17 @@
     <string name="upload_asset">رفع أصل</string>
     <string name="delete_asset">حذف الأصل</string>
     <string name="delete_asset_confirm">هل تريد حذف الأصل «%1$s» نهائياً؟</string>
+    <string name="repo_files">الملفات</string>
+    <string name="repo_files_hint">تصفَّح فرعاً واحذف ملفاً دون مغادرة التطبيق</string>
+    <string name="folder_up">مستوى أعلى</string>
+    <string name="empty_folder_repo">هذا المجلد فارغ.</string>
+    <string name="delete_file">حذف الملف</string>
+    <string name="delete_file_confirm">حذف «%1$s» من %2$s؟ سيُنشئ هذا التزاماً (commit) على الفرع.</string>
+    <string name="file_deleted">حُذف %1$s</string>
+    <string name="release_created">أُنشئ الإصدار</string>
+    <string name="release_deleted">حُذف الإصدار</string>
+    <string name="asset_deleted">حُذف الأصل</string>
+    <string name="commit_delete_file">حذف %1$s</string>
     <string name="delete_release">حذف الإصدار</string>
     <string name="delete_release_confirm">هل تريد حذف الإصدار «%1$s» وأصوله؟</string>
     <string name="refresh">تحديث</string>

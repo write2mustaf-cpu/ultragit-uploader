@@ -4,6 +4,35 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] — 2026-12-17
+
+The app could create and delete releases, but it could not see what was in a repository. A user who
+uploaded a 900 MB file to the wrong branch had no way to remove it without a desktop browser.
+
+### Added
+- **A repository browser.** From the repository card, a folder icon opens the branch: folders first,
+  then files with their real sizes, a breadcrumb of the path, and "up one level". Every directory is
+  one Contents API call, so a folder with 5000 entries costs one request, not one per row.
+- **Delete a file from the phone.** The row's delete button asks first and the confirmation names the
+  exact file and branch ("Delete `build/app-release.apk` from `main`? This creates a commit on the
+  branch."). The delete is a `DELETE /contents` commit carrying the blob sha from the listing, so a
+  stale browser cannot remove different bytes — GitHub answers 409 and the error is shown instead.
+  The row disappears only after GitHub accepted the commit.
+- **Messages that were written and never shown.** `detailMessage` was set by release create/delete,
+  asset delete and restore, and no screen read it — the confirmations existed only in memory. The
+  repository card now renders them, and the four codes that borrowed button labels ("Create
+  release" as a confirmation) have their own strings in English, Arabic and Russian.
+- **The browser is drawn, not described**: three captures (411dp, 320dp, Arabic RTL) in the README,
+  produced by rendering the real composable.
+
+### Verified
+- `RepoFilesApiTest` (6): a directory array and a single-file object on the same URL, path and branch
+  encoding, a 404 as an empty folder, the exact DELETE body, and a 409 surfacing.
+- `RepoFilesDialogTest` (5): the delete button asks before it acts, hands back the row *with its blob
+  sha*, cancelling leaves the file alone, folders navigate, and an empty folder says so.
+- `RepoFilesLiveTest` (opt-in): ran against github.com — commit a UTF-8 file to a throw-away branch,
+  find it in the listing (size and sha checked), delete it, confirm it is gone, delete the branch.
+
 ## [2.3.0] — 2026-12-17
 
 The app can now be reached from the share sheet. Until now the only way in was the file picker, which

@@ -26,6 +26,7 @@ import dev.ultragit.uploader.net.Diagnosis
 import dev.ultragit.uploader.net.ErrorReport
 import dev.ultragit.uploader.net.GhAsset
 import dev.ultragit.uploader.net.GhBranch
+import dev.ultragit.uploader.net.GhContentEntry
 import dev.ultragit.uploader.net.GhRateResource
 import dev.ultragit.uploader.net.GhRelease
 import dev.ultragit.uploader.net.GhRepo
@@ -123,6 +124,14 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     val detailBusy = MutableStateFlow(false)
     val detailError = MutableStateFlow<String?>(null)
     val detailMessage = MutableStateFlow<String?>(null)
+
+    // Repository file browser: its own state so a slow directory does not block the release list.
+    val filesRepo = MutableStateFlow<GhRepo?>(null)
+    val filesBranch = MutableStateFlow("")
+    val filesPath = MutableStateFlow("")
+    val filesEntries = MutableStateFlow<List<GhContentEntry>>(emptyList())
+    val filesBusy = MutableStateFlow(false)
+    val filesError = MutableStateFlow<String?>(null)
 
     val restoreState = MutableStateFlow(RestoreState())
     val verifyingReleaseId = MutableStateFlow<Long?>(null)
@@ -563,6 +572,69 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                 }
                 .onFailure { detailError.value = friendly(it) }
             detailBusy.value = false
+        }
+    }
+
+    // ---------------------------------------------------------------- repository files
+
+    fun openRepoFiles(repo: GhRepo? = detailRepo.value, branch: String? = null) {
+        val target = repo ?: return
+        filesRepo.value = target
+        filesBranch.value = branch ?: target.defaultBranch
+        filesPath.value = ""
+        filesEntries.value = emptyList()
+        filesError.value = null
+        loadFiles()
+    }
+
+    fun closeRepoFiles() {
+        filesRepo.value = null
+        filesEntries.value = emptyList()
+        filesError.value = null
+    }
+
+    fun browseTo(path: String) {
+        filesPath.value = path
+        loadFiles()
+    }
+
+    fun refreshFiles() = loadFiles()
+
+    private fun loadFiles() {
+        val repo = filesRepo.value ?: return
+        val path = filesPath.value
+        val branch = filesBranch.value
+        filesBusy.value = true
+        safeLaunch {
+            runCatching { container.api.listContents(ownerOf(repo), repo.name, path, branch) }
+                .onSuccess { entries ->
+                    // Folders first, then by name: the order the web UI uses, and stable for keys.
+                    filesEntries.value = entries.sortedWith(
+                        compareByDescending<GhContentEntry> { it.isDirectory }
+                            .thenBy { it.name.lowercase() }
+                    )
+                    filesError.value = null
+                }
+                .onFailure { filesError.value = friendly(it) }
+            filesBusy.value = false
+        }
+    }
+
+    /** Deletes one file and reloads the folder, so the row disappears only after GitHub accepted it. */
+    fun deleteRepoFile(entry: GhContentEntry) {
+        val repo = filesRepo.value ?: return
+        val branch = filesBranch.value
+        val message = container.context.getString(R.string.commit_delete_file, entry.path)
+        filesBusy.value = true
+        safeLaunch {
+            runCatching { container.api.deleteFile(ownerOf(repo), repo.name, entry.path, entry.sha, message, branch) }
+                .onSuccess {
+                    detailMessage.value = "FILE_DELETED:${entry.name}"
+                    filesEntries.value = filesEntries.value.filterNot { it.path == entry.path }
+                    filesError.value = null
+                }
+                .onFailure { filesError.value = friendly(it) }
+            filesBusy.value = false
         }
     }
 

@@ -110,6 +110,11 @@ fun errorText(code: String?): String {
         key.startsWith("FILES_FOUND:") -> stringResource(R.string.folder_files_found, key.substringAfter(':').toIntOrNull() ?: 0)
         key.startsWith("SHARED_ADDED:") -> stringResource(R.string.share_added, key.substringAfter(':').toIntOrNull() ?: 0)
         key == "SHARE_FAILED" -> stringResource(R.string.share_failed)
+        key == "REPO_CREATED" -> stringResource(R.string.repo_created)
+        key == "RELEASE_CREATED" -> stringResource(R.string.release_created)
+        key == "RELEASE_DELETED" -> stringResource(R.string.release_deleted)
+        key == "ASSET_DELETED" -> stringResource(R.string.asset_deleted)
+        key.startsWith("FILE_DELETED:") -> stringResource(R.string.file_deleted, key.substringAfter(':'))
         key.startsWith("RATE_LIMIT:") -> stringResource(R.string.err_rate_limit)
         else -> code
     }
@@ -191,9 +196,10 @@ fun messageText(context: android.content.Context, code: String?): String {
         key == "RESTORED" -> context.getString(R.string.restored)
         key == "SHIZUKU_DENIED" -> context.getString(R.string.shizuku_denied)
         key == "REPO_CREATED" -> context.getString(R.string.repo_created)
-        key == "RELEASE_CREATED" -> context.getString(R.string.create_release)
-        key == "RELEASE_DELETED" -> context.getString(R.string.delete_release)
-        key == "ASSET_DELETED" -> context.getString(R.string.delete_asset)
+        key == "RELEASE_CREATED" -> context.getString(R.string.release_created)
+        key == "RELEASE_DELETED" -> context.getString(R.string.release_deleted)
+        key == "ASSET_DELETED" -> context.getString(R.string.asset_deleted)
+        key.startsWith("FILE_DELETED:") -> context.getString(R.string.file_deleted, key.substringAfter(':'))
         key.startsWith("VERIFIED:") -> context.getString(R.string.verify_ok)
         key.startsWith("QUEUED:") -> context.getString(
             R.string.upload_started,
