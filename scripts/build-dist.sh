@@ -47,7 +47,12 @@ else
   echo "!! apksigner not found under \$ANDROID_HOME/build-tools; skipping signature verification" >&2
 fi
 
-( cd dist && sha256sum ./*.apk > SHA256SUMS )
+echo "==> Packing the source"
+tar --exclude=./.git --exclude=./app/build --exclude=./build --exclude=./dist \
+  --exclude=./.gradle --exclude=./.openhands \
+  -czf "dist/ultragit-uploader-${VERSION}-source.tar.gz" .
+
+( cd dist && sha256sum ./*.apk ./*-source.tar.gz > SHA256SUMS )
 
 echo "==> dist/"
 ls -lh dist

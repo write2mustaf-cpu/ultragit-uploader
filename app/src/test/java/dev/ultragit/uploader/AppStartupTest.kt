@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,15 +47,17 @@ class AppStartupTest {
                 remotePath = "",
                 partSize = 1024L * 1024 * 1024,
                 totalParts = 3,
-                status = "QUEUED"
+                // PAUSED on purpose: the live container kicks the queue at startup, so a QUEUED row
+                // would be picked up and failed before this test could read it back.
+                status = "PAUSED"
             )
         )
 
         val stored = dao.task("task-1")
         assertNotNull(stored)
         assertEquals(3L * 1024 * 1024 * 1024, stored!!.fileSize)
-        assertEquals(1, dao.activeCount())
-        assertEquals("task-1", dao.nextQueued()?.id)
+        assertEquals(0, dao.activeCount())
+        assertNull(dao.nextQueued())
         assertEquals(listOf("task-1"), dao.observeTasks().first().map { it.id })
     }
 

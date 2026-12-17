@@ -4,6 +4,27 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.2] — 2026-12-17
+
+A task the system killed while uploading could stay stuck for good. `recoverInterrupted()` rewrote
+the rows that were mid-flight, but nothing started the queue afterwards, and the worker only ever
+looked for tasks that were already queued.
+
+### Fixed
+- The queue is kicked on every launch, right after recovery. A task left `QUEUED` by a process death
+  (queued, paused on a metered network, or resumed a moment before the kill) now continues by itself.
+- `UploadWorker` runs recovery before waiting. WorkManager can be the first thing to start in a fresh
+  process, long before the UI is opened; without this the worker waited on a queue that would never
+  move and the upload sat at `UPLOADING` until the app was opened by hand.
+- Recovery now skips rows that a live job in this process owns, and rows touched in the last ten
+  seconds. Without that guard, the worker calling recovery while an upload was running would have
+  started a second copy of the same task.
+
+### Added
+- Tests for the three shapes a killed process leaves behind: a task re-queued from `UPLOADING`, a
+  task left `QUEUED` that only the launch kick can start, and a live task that must be left alone.
+- `GitHubLiveTest` fetches the manifest back from the release it just wrote and validates it.
+
 ## [2.1.1] — 2026-12-17
 
 The Arabic screenshot showed the numbers facing the wrong way. In an RTL paragraph the bidi

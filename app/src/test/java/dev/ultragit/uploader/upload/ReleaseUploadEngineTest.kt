@@ -336,11 +336,22 @@ class ReleaseUploadEngineTest {
         val (secondDb, second) = openEngine()
         try {
             val restarted = second.first
+            // resume() is fire-and-forget: wait for the row to leave FAILED before waiting for it to
+            // reach a terminal state, or the poll below returns the row from the first process.
             restarted.resume(failed.id)
-            restarted.kick()
-            withTimeout(180_000) { restarted.awaitIdle() }
-
-            val done = secondDb.uploadDao().task(failed.id)!!
+            withTimeout(60_000) {
+                while (secondDb.uploadDao().task(failed.id)!!.status == TaskStatus.FAILED.name) {
+                    kotlinx.coroutines.delay(20)
+                }
+            }
+            val done = withTimeout(180_000) {
+                while (true) {
+                    val row = secondDb.uploadDao().task(failed.id)!!
+                    if (row.status in TERMINAL) return@withTimeout row
+                    kotlinx.coroutines.delay(50)
+                }
+                @Suppress("UNREACHABLE_CODE") error("unreachable")
+            }
             assertEquals("error=${done.error}", TaskStatus.COMPLETED.name, done.status)
             assertEquals("the failed part is sent again", 2, fake.uploadCounts["archive.zip.part002"])
             assertEquals("landed parts are adopted, not re-sent", 1, fake.uploadCounts["archive.zip.part001"])
@@ -354,6 +365,104 @@ class ReleaseUploadEngineTest {
             second.second.cancel()
             secondDb.close()
         }
+    }
+
+    /**
+     * What `UltraGitApp` runs on every launch. A task the system killed is still marked UPLOADING in
+     * the database, and nothing else in the app would ever look at it again.
+     */
+    @Test
+    fun `a task killed mid-upload is re-queued and finished on the next launch`() = runBlocking {
+        fake.rejectPart = "archive.zip.part002"
+        val (source, payload) = archive()
+        engine.enqueue(
+            files = listOf(source),
+            destination = Destination("o", "r", "main", releaseTag = "v1"),
+            requested = UploadStrategy.CHUNKED_RELEASE,
+            manualPartSize = 8L * 1024 * 1024,
+            commitMessage = null
+        )
+        runQueue()
+
+        val stopped = db.uploadDao().observeTasks().first().single()
+        assertEquals(TaskStatus.FAILED.name, stopped.status)
+        assertEquals(1, fake.uploadCounts["archive.zip.part001"])
+        assertEquals(1, fake.uploadCounts["archive.zip.part003"])
+
+        // The system killed the process while the task was still running: the row never reached a
+        // terminal state, so it is exactly the shape a real kill leaves behind.
+        db.uploadDao().update(
+            stopped.copy(status = TaskStatus.UPLOADING.name, updatedAt = System.currentTimeMillis() - 60_000)
+        )
+        fake.rejectPart = null
+
+        engine.recoverInterrupted()
+        withTimeout(180_000) { engine.awaitIdle() }
+
+        val done = db.uploadDao().task(stopped.id)!!
+        assertEquals("error=${done.error}", TaskStatus.COMPLETED.name, done.status)
+        assertEquals("landed parts are adopted, not re-sent", 1, fake.uploadCounts["archive.zip.part001"])
+        assertEquals("the interrupted part is sent again", 2, fake.uploadCounts["archive.zip.part002"])
+        assertEquals(1, fake.uploadCounts["archive.zip.part003"])
+
+        val parts = db.uploadDao().parts(done.id).sortedBy { it.idx }
+        assertTrue(parts.all { it.status == PartStatus.VERIFIED.name })
+        val rebuilt = parts.map { fake.assets.getValue(it.name).bytes }.reduce { a, b -> a + b }
+        assertArrayEquals(payload, rebuilt)
+    }
+
+    @Test
+    fun `a task left queued is picked up by the launch kick`() = runBlocking {
+        val (source, payload) = archive()
+        // Written straight to the database, the way a process kill leaves it: no engine has ever
+        // seen this task, and enqueue() is not involved, so only the launch kick can start it.
+        val planned = TaskFactory.create(
+            file = source,
+            destination = Destination("o", "r", "main", releaseTag = "v1"),
+            requested = UploadStrategy.CHUNKED_RELEASE,
+            manualPartSize = 8L * 1024 * 1024,
+            preferLfs = false,
+            commitMessage = null,
+            now = System.currentTimeMillis(),
+            unpackArchives = false
+        )
+        db.uploadDao().upsert(planned.task)
+        if (planned.parts.isNotEmpty()) db.uploadDao().upsertParts(planned.parts)
+        assertEquals(TaskStatus.QUEUED.name, db.uploadDao().task(planned.task.id)!!.status)
+
+        engine.kick()
+        withTimeout(180_000) { engine.awaitIdle() }
+
+        val done = db.uploadDao().task(planned.task.id)!!
+        assertEquals("error=${done.error}", TaskStatus.COMPLETED.name, done.status)
+        val rebuilt = db.uploadDao().parts(done.id).sortedBy { it.idx }
+            .map { fake.assets.getValue(it.name).bytes }.reduce { a, b -> a + b }
+        assertArrayEquals(payload, rebuilt)
+    }
+
+    @Test
+    fun `a task that is still moving is not treated as an orphan`() = runBlocking {
+        fake.rejectPart = "archive.zip.part002"
+        val (source, _) = archive()
+        engine.enqueue(
+            files = listOf(source),
+            destination = Destination("o", "r", "main", releaseTag = "v1"),
+            requested = UploadStrategy.CHUNKED_RELEASE,
+            manualPartSize = 8L * 1024 * 1024,
+            commitMessage = null
+        )
+        runQueue()
+        val stopped = db.uploadDao().observeTasks().first().single()
+
+        // Recovery runs from the worker as well, so a row another job in this process is working on
+        // must not be claimed and uploaded a second time.
+        db.uploadDao().update(stopped.copy(status = TaskStatus.UPLOADING.name))
+        val attemptsBefore = fake.uploadCounts.toMap()
+        fake.rejectPart = null
+        engine.recoverInterrupted()
+
+        assertEquals(TaskStatus.UPLOADING.name, db.uploadDao().task(stopped.id)!!.status)
+        assertEquals("nothing is uploaded again", attemptsBefore, fake.uploadCounts)
     }
 
     private companion object {

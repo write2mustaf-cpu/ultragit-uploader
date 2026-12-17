@@ -93,6 +93,10 @@ class AppContainer(private val app: Application) {
                 )
             }
             engine.recoverInterrupted()
+            // A task can also be left QUEUED when the process dies (queued, paused by Wi-Fi, or
+            // resumed a moment before the kill). Recovery only rewrites running rows, so start the
+            // queue here or nothing would ever pick it up.
+            engine.kick()
         }
     }
 }

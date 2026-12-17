@@ -257,7 +257,11 @@ class UploadEngine(
 
     /** Re-queues tasks that were mid-flight when the process died. */
     suspend fun recoverInterrupted() {
-        val interrupted = dao.interrupted()
+        // Only rows that no live job owns: this runs both at app start and from the worker, and
+        // re-queueing a task that is genuinely uploading would start a second copy of it.
+        val interrupted = dao.interrupted().filter { task ->
+            jobs[task.id]?.isActive != true && now() - task.updatedAt > ORPHAN_GRACE_MS
+        }
         for (task in interrupted) {
             dao.update(task.copy(status = TaskStatus.QUEUED.name, speedBps = 0, updatedAt = now()))
             logger.info("recover", "Re-queued ${task.fileName} after interruption")
@@ -1197,6 +1201,12 @@ class UploadEngine(
         const val ERROR_WAITING_NETWORK = "WAITING_NETWORK"
         const val ERROR_WAITING_CONNECTION = "WAITING_CONNECTION"
         private const val DAY_MILLIS = 24 * 60 * 60 * 1000L
+
+        /**
+         * A row that moved this recently belongs to a job in this process that has not registered
+         * itself yet, so recovery must leave it alone.
+         */
+        internal const val ORPHAN_GRACE_MS = 10_000L
 
         fun reasonKey(reason: String): StrategyReason =
             runCatching { StrategyReason.valueOf(reason) }.getOrDefault(StrategyReason.FITS_REPO_LIMIT)

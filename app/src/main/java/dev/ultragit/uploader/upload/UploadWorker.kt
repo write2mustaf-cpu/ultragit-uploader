@@ -56,6 +56,9 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             }
         }
         return try {
+            // WorkManager can be the first thing to run in a fresh process, long before the UI is
+            // opened: without this the killed task stays UPLOADING and the worker waits forever.
+            container.engine.recoverInterrupted()
             container.engine.awaitIdle()
             Result.success()
         } catch (t: Throwable) {
