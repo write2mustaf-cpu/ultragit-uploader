@@ -434,6 +434,9 @@ ULTRAGIT_LIVE_TESTS=1 GITHUB_TOKEN=... ULTRAGIT_TEST_REPO=owner/repo \
   ./gradlew :app:testDebugUnitTest --tests '*GitHubLiveTest*'
 ```
 
+What was actually run against github.com, with timings and the list of things still unproven, is in
+[`docs/live-verification.md`](docs/live-verification.md).
+
 The first run downloads Robolectric's Android runtime jars, so it needs network access once.
 `AppStartupTest` boots the real `Application` on the JVM and checks the Room schema, DataStore and
 string resources. `MainActivityLaunchTest` launches the real activity, and `MainActivityUiTest`

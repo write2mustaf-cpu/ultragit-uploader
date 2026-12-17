@@ -27,6 +27,9 @@ algorithm reordered every technical string that was not isolated.
   tests. Ten of them now, including the isolate marks and the unit-collapsing rule.
 - Measured, not asserted: `LargeFileStreamingTest` was run with a **5.5 GiB** payload — 88 parts of
   64 MiB, each hashed, reassembled, SHA-256 verified, **18 MB peak heap** against a 2 GB ceiling.
+- Live runs against github.com, recorded in `docs/live-verification.md`: a 220 MiB file split into
+  100/100/20 MiB release assets, downloaded back, verified part by part and byte for byte; a 3 MiB
+  commit whose blob sha1 matches GitHub's; a zip unpacked into a branch with every file intact.
 
 ## [2.1.0] — 2026-12-17
 
