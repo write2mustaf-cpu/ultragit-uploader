@@ -46,7 +46,9 @@ class AiViewModel(private val container: AppContainer) : ViewModel() {
         val edited: String? = null,
         val diff: TextDiff.Result? = null,
         val commitMessage: String = "",
-        val committed: Boolean = false
+        val committed: Boolean = false,
+        /** A rewrite GitHub refused because the file moved on. Kept so a reload does not lose it. */
+        val pendingEdit: String? = null
     ) {
         val configured: Boolean get() = hasKey || provider == AiProvider.CUSTOM
     }
@@ -198,7 +200,16 @@ class AiViewModel(private val container: AppContainer) : ViewModel() {
     // ------------------------------------------------------------------ file editing
 
     fun setPath(path: String) = _state.update {
-        it.copy(path = path, original = null, edited = null, diff = null, committed = false)
+        it.copy(
+            path = path,
+            original = null,
+            edited = null,
+            diff = null,
+            committed = false,
+            pendingEdit = null,
+            failure = null,
+            error = null
+        )
     }
 
     fun loadFile(repo: GhRepo, branch: String) {
@@ -219,6 +230,8 @@ class AiViewModel(private val container: AppContainer) : ViewModel() {
                             edited = null,
                             diff = null,
                             committed = false,
+                            failure = null,
+                            error = null,
                             commitMessage = "Update ${path.substringAfterLast('/')}"
                         )
                     }
@@ -259,7 +272,14 @@ class AiViewModel(private val container: AppContainer) : ViewModel() {
     fun setCommitMessage(text: String) = _state.update { it.copy(commitMessage = text) }
 
     fun discardEdit() = _state.update {
-        it.copy(edited = null, diff = null, committed = false, failure = null, error = null)
+        it.copy(
+            edited = null,
+            diff = null,
+            committed = false,
+            pendingEdit = null,
+            failure = null,
+            error = null
+        )
     }
 
     fun commit(repo: GhRepo, branch: String) {
@@ -289,13 +309,39 @@ class AiViewModel(private val container: AppContainer) : ViewModel() {
                         original = edited,
                         edited = null,
                         diff = null,
+                        pendingEdit = null,
+                        failure = null,
+                        error = null,
                         status = Status("AI_COMMITTED", path)
                     )
                 }
                 container.logger.info("ai", "Committed $path to ${repo.fullName}")
-            }.onFailure { fail(it) }
+            }.onFailure {
+                if (it is dev.ultragit.uploader.net.GitHubException && it.isConflict) {
+                    _state.update { state -> state.copy(pendingEdit = edited) }
+                }
+                fail(it)
+            }
         }
     }
+
+    /** Re-applies the rewrite GitHub refused, now that the file has been reloaded. */
+    fun applyPendingEdit() {
+        val pending = _state.value.pendingEdit ?: return
+        val original = _state.value.original ?: return
+        _state.update {
+            it.copy(
+                edited = pending,
+                diff = TextDiff.between(original, pending),
+                pendingEdit = null,
+                failure = null,
+                error = null,
+                committed = false
+            )
+        }
+    }
+
+    fun dropPendingEdit() = _state.update { it.copy(pendingEdit = null) }
 
     // ------------------------------------------------------------------ errors
 

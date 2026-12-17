@@ -21,8 +21,8 @@ android {
         applicationId = "dev.ultragit.uploader"
         minSdk = 24
         targetSdk = 35
-        versionCode = 39
-        versionName = "2.2.3"
+        versionCode = 40
+        versionName = "2.2.4"
         resourceConfigurations += listOf("en", "ar", "ru")
         vectorDrawables.useSupportLibrary = true
 

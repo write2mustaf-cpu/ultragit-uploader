@@ -325,8 +325,11 @@
     <string name="commit_message_hint">اختياري: اتركه فارغاً ليصيغه التطبيق</string>
     <string name="ai_advise_short">استشر المساعد</string>
     <string name="ai_diff_shrink">هذا التعديل يحذف معظم الملف. أحياناً يعيد الموديل اعتذاراً أو ملفاً مبتوراً بدل التعديل — اقرأ المعاينة قبل الحفظ.</string>
-    <string name="ai_err_conflict">تغيّر الملف على GitHub بعد أن حمّلته. حمّله من جديد ثم أعد الكتابة — الحفظ الآن سيطمس النسخة الأحدث.</string>
+    <string name="ai_err_conflict">تغيّر الملف على GitHub منذ تحميله. حمّله من جديد ثم أعد تطبيق تعديلك — الرفع الآن سيطمس النسخة الأحدث.</string>
     <string name="ai_err_github">رفض GitHub الطلب. الرسالة أدناه بصياغته هو.</string>
     <string name="ai_err_file">هذا الملف غير موجود على هذا الفرع. تحقق من المسار ومن اسم الفرع.</string>
     <string name="ai_err_path">اكتب مسار الملف أولاً — مثل README.md.</string>
+    <string name="ai_pending_body">تغيّر الملف على GitHub، فاحتفظتُ بتعديلك. طبّقه على الملف المحمّل من جديد ثم ارفعه.</string>
+    <string name="ai_pending_use">استخدم تعديلي</string>
+    <string name="ai_pending_drop">تجاهله</string>
 </resources>

@@ -47,6 +47,13 @@ class AiEditorFlowTest {
     private val readme = "# Demo\nUploads live here.\n"
     private val rewritten = "# Demo\nUploads live here, chunked and resumable.\n"
 
+    /** How many times the file has been read; the second read is the reload after the conflict. */
+    private val reads = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /** The commit is refused while this is false, accepted once the user has reloaded. */
+    @Volatile
+    private var acceptCommit = false
+
     @Before
     fun setUp() {
         server.dispatcher = object : Dispatcher() {
@@ -55,9 +62,16 @@ class AiEditorFlowTest {
                 return when {
                     path.contains("/chat/completions") -> json(completion(rewritten))
                     path.startsWith("/repos/me/demo/contents/README.md") &&
-                        request.method == "PUT" -> MockResponse().setResponseCode(409)
-                        .setBody("""{"message":"README.md does not match 1a2b3c"}""")
-                    path.startsWith("/repos/me/demo/contents/README.md") -> json(fileBody())
+                        request.method == "PUT" -> if (acceptCommit) {
+                        json("""{"content":{"sha":"9z8y7x"},"commit":{"sha":"c0ffee"}}""")
+                    } else {
+                        MockResponse().setResponseCode(409)
+                            .setBody("""{"message":"README.md does not match 1a2b3c"}""")
+                    }
+                    path.startsWith("/repos/me/demo/contents/README.md") -> {
+                        val fresh = reads.incrementAndGet() > 1
+                        json(fileBody(if (fresh) "9z8y7x" else "1a2b3c"))
+                    }
                     else -> MockResponse().setResponseCode(404)
                         .setBody("""{"message":"no route $path"}""")
                 }
@@ -116,7 +130,68 @@ class AiEditorFlowTest {
         assertTrue("the edit must survive a refused commit", vm.state.value.edited == rewritten)
     }
 
+    @Test
+    fun `the rewrite survives the conflict and commits after a reload`() {
+        val app = ApplicationProvider.getApplicationContext<UltraGitApp>()
+        val vm = configured(app)
+        vm.setPath("README.md")
+        vm.loadFile(repo, "main")
+        await("the file to load") { vm.state.value.original != null }
+
+        vm.edit("mention that uploads are chunked")
+        await("the rewrite to arrive") { vm.state.value.edited != null }
+
+        vm.commit(repo, "main")
+        await("the refusal") { vm.state.value.failure != null }
+        assertEquals(AiFailure.CONFLICT, vm.state.value.failure)
+        assertEquals("the rewrite must be kept for the retry", rewritten, vm.state.value.pendingEdit)
+
+        // The user reloads: the edit is gone from the card, but the rewrite is not lost.
+        vm.loadFile(repo, "main")
+        // `loadFile` clears the failure synchronously, so only `busy` tells when the read is done.
+        await("the reload") { !vm.state.value.busy && vm.state.value.failure == null }
+        assertEquals(null, vm.state.value.edited)
+        assertEquals(rewritten, vm.state.value.pendingEdit)
+
+        vm.applyPendingEdit()
+        assertEquals(rewritten, vm.state.value.edited)
+        assertNotNull("re-applying must rebuild the diff", vm.state.value.diff)
+
+        acceptCommit = true
+        vm.commit(repo, "main")
+        await("the commit") { vm.state.value.committed || vm.state.value.failure != null }
+        assertEquals(null, vm.state.value.failure)
+        assertTrue("the retried commit did not land", vm.state.value.committed)
+        assertEquals(null, vm.state.value.pendingEdit)
+
+        val put = generateSequence { server.takeRequest(50, java.util.concurrent.TimeUnit.MILLISECONDS) }
+            .firstOrNull { it.method == "PUT" && it.path.orEmpty().contains("contents/README.md") }
+        assertNotNull("no PUT reached the server", put)
+        val body = put!!.body.readUtf8()
+        val sent = String(
+            java.util.Base64.getMimeDecoder()
+                .decode(Regex("\"content\":\"([^\"]+)\"").find(body)!!.groupValues[1])
+        )
+        assertEquals(rewritten, sent)
+        // The retry must carry the sha the reload returned, or GitHub would refuse it again.
+        assertEquals("9z8y7x", Regex("\"sha\":\"([^\"]+)\"").find(body)?.groupValues?.get(1))
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    private fun configured(app: UltraGitApp): AiViewModel {
+        val vm = AiViewModel(app.container)
+        vm.selectProvider(AiProvider.CUSTOM)
+        vm.saveBaseUrl(server.url("/v1").toString().trimEnd('/'))
+        vm.saveModel("local-small")
+        val base = server.url("/").toString().trimEnd('/')
+        repeat(12) {
+            app.container.apiConfig.value = ApiConfig(apiBaseUrl = base)
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(30)
+        }
+        return vm
+    }
 
     private fun await(what: String, timeoutMs: Long = 8_000, condition: () -> Boolean) {
         val end = System.currentTimeMillis() + timeoutMs
@@ -133,8 +208,8 @@ class AiEditorFlowTest {
         .setHeader("Content-Type", "application/json")
         .setBody(body)
 
-    private fun fileBody(): String =
-        """{"name":"README.md","path":"README.md","sha":"1a2b3c","encoding":"base64","content":"${
+    private fun fileBody(sha: String = "1a2b3c"): String =
+        """{"name":"README.md","path":"README.md","sha":"$sha","encoding":"base64","content":"${
             Base64Codec.encode(readme.toByteArray())
         }"}"""
 

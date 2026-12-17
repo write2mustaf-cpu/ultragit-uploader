@@ -3,6 +3,8 @@ package dev.ultragit.uploader.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -467,7 +469,9 @@ private fun AdviceCard(
 }
 
 @Composable
-private fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<GhRepo>) {
+// Internal so a screenshot test can render it with a state a phone cannot reach without a conflict.
+@OptIn(ExperimentalLayoutApi::class)
+internal fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<GhRepo>) {
     var instruction by remember { mutableStateOf("") }
     var showRepos by remember { mutableStateOf(false) }
     var repo by remember(repos) { mutableStateOf<GhRepo?>(repos.firstOrNull()) }
@@ -485,7 +489,16 @@ private fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<Gh
         Row(verticalAlignment = Alignment.CenterVertically) {
             AssistChip(
                 onClick = { showRepos = true },
-                label = { Text(repo?.fullName ?: stringResource(R.string.ai_choose_repo), maxLines = 1) }
+                // Without a weight the chip takes its intrinsic width and squeezes the branch field
+                // to a few pixels on a 320dp screen.
+                modifier = Modifier.weight(1.4f),
+                label = {
+                    Text(
+                        repo?.fullName ?: stringResource(R.string.ai_choose_repo),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             )
             DropdownMenu(expanded = showRepos, onDismissRequest = { showRepos = false }) {
                 repos.forEach { candidate ->
@@ -532,6 +545,28 @@ private fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<Gh
                 style = MaterialTheme.typography.bodySmall,
                 color = Rose
             )
+        }
+
+        // Only once the rewrite has left the card: right after the conflict it is still in the diff,
+        // and two ways to re-apply it would be one too many.
+        state.pendingEdit?.takeIf { state.original != null && state.edited == null }?.let {
+            Spacer(Modifier.height(Space.sm))
+            GlassCard(strong = true, contentPadding = PaddingValues(Space.sm)) {
+                Text(
+                    stringResource(R.string.ai_pending_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Amber
+                )
+                Spacer(Modifier.height(Space.xs))
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    Button(onClick = aiVm::applyPendingEdit) {
+                        Text(stringResource(R.string.ai_pending_use))
+                    }
+                    TextButton(onClick = aiVm::dropPendingEdit) {
+                        Text(stringResource(R.string.ai_pending_drop))
+                    }
+                }
+            }
         }
 
         state.original?.let { original ->
@@ -645,7 +680,12 @@ private fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<Gh
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(Space.sm))
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                // FlowRow, not Row: at 320dp "Commit to the repository" plus "Discard" does not fit
+                // on one line, and a Row squeezed the second button into a single-character column.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                    verticalArrangement = Arrangement.spacedBy(Space.xs)
+                ) {
                     Button(
                         onClick = { repo?.let { aiVm.commit(it, branch) } },
                         enabled = !state.busy && repo != null && !diff.identical

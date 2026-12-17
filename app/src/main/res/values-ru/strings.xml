@@ -325,8 +325,11 @@
     <string name="commit_message_hint">Необязательно: пустое поле — приложение сформулирует само</string>
     <string name="ai_advise_short">Совет ИИ</string>
     <string name="ai_diff_shrink">Эта правка удаляет большую часть файла. Иногда модель возвращает отказ или обрезанный файл — прочитайте предпросмотр перед коммитом.</string>
-    <string name="ai_err_conflict">Файл на GitHub изменился после загрузки. Загрузите его снова и повторите правку — коммит сейчас перезапишет более новую версию.</string>
+    <string name="ai_err_conflict">Файл изменился на GitHub после загрузки. Перезагрузите его и снова примените правку — иначе коммит перезапишет новую версию.</string>
     <string name="ai_err_github">GitHub отклонил запрос. Сообщение ниже — его собственные слова.</string>
     <string name="ai_err_file">Такого файла нет в этой ветке. Проверьте путь и название ветки.</string>
     <string name="ai_err_path">Сначала укажите путь к файлу — например README.md.</string>
+    <string name="ai_pending_body">Файл изменился на GitHub, поэтому ваша правка сохранена. Примените её к перезагруженному файлу, чтобы закоммитить.</string>
+    <string name="ai_pending_use">Применить правку</string>
+    <string name="ai_pending_drop">Отклонить</string>
 </resources>

@@ -4,6 +4,36 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.4] — 2026-12-17
+
+A refused commit no longer costs the user their rewrite, and two rows that only break on a small
+screen are fixed — found by rendering the card, not by reading it.
+
+### Fixed
+- **The rewrite was thrown away by the fix.** v2.2.3 told the user "load it again, then rewrite",
+  and loading again silently dropped the AI's edit: the work had to be paid for twice. The rewrite
+  is now kept aside on a 409 and offered back after the reload as **Use my rewrite** / **Discard
+  it**, so the retry commits the same bytes against the fresh sha.
+- **The branch field was unusable on a 320dp screen.** The repository chip took its intrinsic width
+  (a long `owner/name`), squeezing the branch field to a few pixels that rendered one letter per
+  line. The chip now shares the row and ellipsizes.
+- **"Discard" was squeezed into a one-character column** next to "Commit to the repository" at
+  320dp. The pair wraps onto two lines when it does not fit.
+- **A cancelled log write could hang the whole test suite.** `SelfTestTest` closed its in-memory
+  database after `scope.cancel()`, which only marks a child cancelled; an insert already inside
+  Room's lock keeps it, and `close()` then waits on that lock forever. Teardown now joins the
+  cancelled scope first, so a run either passes or fails in seconds instead of stalling.
+- **The conflict sentence promised the wrong thing.** It said "then rewrite"; it now says "then
+  apply your rewrite", which is what the card actually offers.
+
+### Added
+- **The conflict card is now photographed, not described.** `EditorCardScreenshotTest` renders the
+  real composable with a conflict state and a kept-rewrite state at 320dp, and in Arabic at 200%
+  text; the three PNGs are in the README.
+- **The recovery loop is tested end to end over HTTP**: load → rewrite → 409 → reload (new sha) →
+  re-apply → commit accepted, with the test decoding the PUT body to prove it carries the exact
+  rewrite and the *new* sha.
+
 ## [2.2.3] — 2026-12-17
 
 Every failure in the assistant now names the thing that actually failed. Before, a stale file, a

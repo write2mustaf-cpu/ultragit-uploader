@@ -6,11 +6,11 @@ import androidx.test.core.app.ApplicationProvider
 import dev.ultragit.uploader.data.db.UltraGitDatabase
 import dev.ultragit.uploader.net.ApiConfig
 import dev.ultragit.uploader.net.GitHubApi
+import dev.ultragit.uploader.testutil.closeDatabase
 import dev.ultragit.uploader.util.AppLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
@@ -87,9 +87,7 @@ class SelfTestTest {
     @After
     fun tearDown() {
         server.shutdown()
-        // Log writes are launched asynchronously; closing the database under an open insert deadlocks.
-        loggerScope.cancel()
-        db.close()
+        closeDatabase(db, loggerScope)
     }
 
     private fun json(body: String, code: Int = 200) = MockResponse()

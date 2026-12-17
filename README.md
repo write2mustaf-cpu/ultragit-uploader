@@ -343,6 +343,10 @@ the PNGs. Regenerate them with `ULTRAGIT_SCREENSHOTS=1 ./gradlew :app:testDebugU
 | --- | --- |
 | ![Assistant on a small screen](docs/screenshots/17-ai-small.png) | ![Assistant at double text size](docs/screenshots/18-ai-large-text.png) |
 
+| A commit GitHub refused, at 320dp | The kept rewrite after the reload | The same card, Arabic, 200% text |
+| --- | --- | --- |
+| ![Conflict under the commit button](docs/screenshots/19-editor-conflict-320.png) | ![The rewrite survives the reload](docs/screenshots/20-editor-pending-320.png) | ![Pending rewrite in Arabic at 200%](docs/screenshots/21-editor-pending-ar-200.png) |
+
 | Dark theme |
 | --- |
 | ![Dark dashboard](docs/screenshots/9-dark-dashboard.png) |
