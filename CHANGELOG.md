@@ -31,7 +31,7 @@ its own — an advice fills the form only when applied, an edit is committed onl
 - **Assistant tab** with provider chips, key field, model list from the provider's own `/models`
   endpoint, connection test, advice card, and editor — in English, Arabic and Russian.
 - A commit-message field on the upload form; applying an advice fills it.
-- 50 tests: three wire formats, error mapping (401/404/429-quota/5xx/empty body), probing, the
+- 51 tests: three wire formats, error mapping (401/404/429-quota/5xx/empty body), probing, the
   advisor's constraint checks, fence stripping, diff counts, and vault storage rules.
 
 ### Notes

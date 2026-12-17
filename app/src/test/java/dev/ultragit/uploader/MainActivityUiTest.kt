@@ -43,6 +43,7 @@ class MainActivityUiTest {
     fun `every tab opens a destination that draws its heading`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val destinations = listOf(
+            R.string.nav_ai to R.string.ai_title,
             R.string.nav_files to R.string.files_title,
             R.string.nav_uploads to R.string.uploads_title,
             R.string.nav_repos to R.string.repos_title,
@@ -57,6 +58,28 @@ class MainActivityUiTest {
             val title = context.getString(heading)
             val matches = rule.onAllNodesWithText(title).fetchSemanticsNodes().size
             assertTrue("$title did not render (found $matches nodes)", matches >= 1)
+        }
+    }
+
+    /**
+     * The provider chip and the model field are one decision, not two: picking Groq must bring its
+     * endpoint and default model with it, or the first call goes to OpenAI's URL with Groq's key.
+     */
+    @Test
+    fun `choosing a provider brings its endpoint and default model`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        rule.waitForIdle()
+        rule.onNodeWithText(context.getString(R.string.nav_ai))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+
+        rule.onNodeWithText("Groq").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+
+        val expected = listOf("llama-3.3-70b-versatile", "https://api.groq.com/openai/v1")
+        expected.forEach { value ->
+            val found = rule.onAllNodesWithText(value).fetchSemanticsNodes().size
+            assertTrue("\"$value\" did not render (found $found)", found >= 1)
         }
     }
 }
