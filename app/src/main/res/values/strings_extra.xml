@@ -87,7 +87,7 @@
     <string name="repos_count">%1$d repositories</string>
         <string name="reason_size_unknown">the provider hides the file size, so the transport is chosen after the first read</string>
     <string name="err_empty_file">The file is empty or unreadable</string>
-    <string name="err_cache_copy_failed">Could not stage the file in the app cache. Free up storage and try again.</string>
+    <string name="err_cache_copy_failed">Could not copy the file into the app\'s storage. Free up space and try again.</string>
     <string name="reason_exceeds_api_payload">over 50 MiB, where a commit would need a huge base64 body; a release asset is the reliable path</string>
     <string name="err_no_space">Not enough free storage to stage this file. Free up space and try again.</string>
     <string name="err_repo_not_found">Repository %1$s was not found or your token cannot see it</string>

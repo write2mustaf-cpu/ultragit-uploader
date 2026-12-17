@@ -67,6 +67,7 @@ Being explicit here is more useful than a feature list:
 | **The real engine pushes a file into a real branch** | `EngineLiveTest` (opt-in): 3 MB through `UploadEngine` → `REPO_COMMIT`, task `COMPLETED`, GitHub reports the same blob, raw Contents API returns identical bytes, branch deleted afterwards |
 | **The real engine unpacks an archive into a real branch** | `EngineLiveTest` (opt-in): ZIP with a text file and a 64 KiB binary → `REPO_TREE`, both files read back byte for byte from the new branch, branch deleted afterwards |
 | A socket that times out mid-upload | `NetworkRetryTest`: first lookup hangs until the read timeout, the engine marks the task as waiting, the network comes back and the same task completes; `NetworkGateTest` keeps a 403/422 from being treated as a connection problem |
+| **A file shared from another app reaches the queue** | `ShareIntentUiTest`: a real `ACTION_SEND` into the real activity, the content resolver serving the bytes, the name appearing on the Files screen; `ShareAdoptTest` re-reads the adopted file after the grant is revoked; `InboxPurgeTest` pins what the sweeper keeps and deletes |
 | A path with stray slashes lands where the user meant | `RemotePathTest`, plus an engine test committing `/dist//` as `dist/archive.zip` |
 | **The assistant's only write path: load → rewrite → commit over real HTTP** | `AiEditorFlowTest`: a local server serves the file and the model's answer, GitHub answers `409` on the commit, and the state must end in `CONFLICT` with GitHub's message — not in a provider error |
 | **Every failure names the thing that failed** | `AiFailuresTest`: a stale sha is a conflict, a rejected token is a GitHub failure, an HTML error page never reaches the card, a dropped socket stays a network failure |
@@ -110,6 +111,11 @@ Not verified here, because it needs hardware or a special repository:
   traversal, and streaming reads via `ContentResolver`.
 - Optional Shizuku integration for paths the SAF picker cannot reach; every command requires an
   explicit Shizuku grant, nothing runs silently.
+- **Share a file straight in**: `ACTION_SEND` and `ACTION_SEND_MULTIPLE` from any file manager or
+  archive app. A share grant dies with the activity, so UltraGit persists it when the sender allows
+  that and otherwise copies the bytes once into its own inbox, where the task keeps them across a
+  restart, a reboot or a cache wipe. The copy is deleted when the upload ends; an orphan left by a
+  killed process is swept at the next start.
 
 **Restore**
 
@@ -317,7 +323,7 @@ tablets and in landscape. The reasoning for every change is written down in
 
 These are not mock-ups: `ScreenshotTest` renders the real Compose tree under Robolectric and writes
 the PNGs. Regenerate them with `ULTRAGIT_SCREENSHOTS=1 ./gradlew :app:testDebugUnitTest --tests
-'*ScreenshotTest*'`; the files land in `app/build/screenshots/`.
+'*ScreenshotTest*'` (`ShareScreenshotTest` captures the share result the same way); the files land in `app/build/screenshots/`.
 
 | Dashboard | Files | Uploads |
 | --- | --- | --- |
@@ -346,6 +352,10 @@ the PNGs. Regenerate them with `ULTRAGIT_SCREENSHOTS=1 ./gradlew :app:testDebugU
 | A commit GitHub refused, at 320dp | The kept rewrite after the reload | The same card, Arabic, 200% text |
 | --- | --- | --- |
 | ![Conflict under the commit button](docs/screenshots/19-editor-conflict-320.png) | ![The rewrite survives the reload](docs/screenshots/20-editor-pending-320.png) | ![Pending rewrite in Arabic at 200%](docs/screenshots/21-editor-pending-ar-200.png) |
+
+| A file shared in from another app |
+| --- |
+| ![A shared zip already selected on the Files screen](docs/screenshots/22-shared-file.png) |
 
 | Dark theme |
 | --- |

@@ -345,4 +345,6 @@
     <string name="ai_pending_body">The file changed on GitHub, so your rewrite was kept aside. Apply it to the reloaded file to commit it.</string>
     <string name="ai_pending_use">Use my rewrite</string>
     <string name="ai_pending_drop">Discard it</string>
+    <string name="share_added">Added %1$d shared file(s) to the selection</string>
+    <string name="share_failed">The shared file could not be opened. Share it again, or pick it with the file picker.</string>
 </resources>

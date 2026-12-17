@@ -53,6 +53,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import dev.ultragit.uploader.data.ShareIntake
 import dev.ultragit.uploader.net.GhRelease
 import dev.ultragit.uploader.ui.components.AppTopBar
 import dev.ultragit.uploader.ui.components.FloatingNav
@@ -83,6 +84,8 @@ class MainActivity : AppCompatActivity() {
 
     private var pendingRestore: GhRelease? = null
     private var openUploadsInitially = false
+    // Set when an intent asks for a screen (a share lands on Files); AppRoot consumes it once.
+    private var requestedRoute by mutableStateOf<String?>(null)
 
     private val pickFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         uris.forEach { uri ->
@@ -119,6 +122,7 @@ class MainActivity : AppCompatActivity() {
         // the insets back, which is why headers slid under the status bar.
         enableEdgeToEdge()
         openUploadsInitially = intent?.getBooleanExtra(EXTRA_OPEN_UPLOADS, false) == true
+        takeSharedFiles(intent)
 
         applyLanguage()
         requestNotificationPermission()
@@ -135,6 +139,8 @@ class MainActivity : AppCompatActivity() {
                     AppRoot(
                         viewModel = viewModel,
                         startDestination = if (openUploadsInitially) "uploads" else "home",
+                        routeRequest = requestedRoute,
+                        onRouteHandled = { requestedRoute = null },
                         onPickFiles = { pickFiles.launch(arrayOf("*/*")) },
                         onPickFolder = { pickFolder.launch(null) },
                         onRestore = { release ->
@@ -157,7 +163,20 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_OPEN_UPLOADS, false)) openUploadsInitially = true
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_UPLOADS, false)) requestedRoute = "uploads"
+        takeSharedFiles(intent)
+    }
+
+    /**
+     * A share must be read while this activity is alive: the read grant it carries dies with us, so
+     * the ViewModel either persists it or stages a copy right now.
+     */
+    private fun takeSharedFiles(intent: Intent?) {
+        val shared = ShareIntake.uris(intent)
+        if (shared.isEmpty()) return
+        requestedRoute = "files"
+        viewModel.adoptShared(shared)
     }
 
     private fun applyLanguage() {
@@ -196,6 +215,8 @@ class MainActivity : AppCompatActivity() {
 private fun AppRoot(
     viewModel: AppViewModel,
     startDestination: String,
+    routeRequest: String?,
+    onRouteHandled: () -> Unit,
     onPickFiles: () -> Unit,
     onPickFolder: () -> Unit,
     onRestore: (GhRelease) -> Unit
@@ -277,6 +298,15 @@ private fun AppRoot(
 
     val backStack by navController.currentBackStackEntryAsState()
     val route = backStack?.destination?.route ?: startDestination
+
+    LaunchedEffect(routeRequest, backStack) {
+        val target = routeRequest ?: return@LaunchedEffect
+        // A share arrives before the NavHost has attached its graph on a cold start, and navigating
+        // then throws. backStack is the state that turns non-null once the graph exists.
+        val current = backStack ?: return@LaunchedEffect
+        if (target != current.destination.route) navController.navigate(target) { launchSingleTop = true }
+        onRouteHandled()
+    }
     val activeUploads = taskList.count {
         !dev.ultragit.uploader.core.TaskStatus.valueOf(it.status).isTerminal
     }

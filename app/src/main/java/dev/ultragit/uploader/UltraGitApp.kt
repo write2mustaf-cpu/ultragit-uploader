@@ -99,6 +99,10 @@ class AppContainer(private val app: Application) {
                     "The app was killed while uploading (system memory or battery manager).\n$report"
                 )
             }
+            runCatching {
+                val swept = sourceResolver.purgeInbox(database.uploadDao().liveSourceUris())
+                if (swept > 0) logger.info("inbox", "Removed $swept unused shared file copies")
+            }
             engine.recoverInterrupted()
             // A task can also be left QUEUED when the process dies (queued, paused by Wi-Fi, or
             // resumed a moment before the kill). Recovery only rewrites running rows, so start the

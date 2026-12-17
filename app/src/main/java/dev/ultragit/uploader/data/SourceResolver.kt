@@ -1,6 +1,7 @@
 package dev.ultragit.uploader.data
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.documentfile.provider.DocumentFile
@@ -65,6 +66,54 @@ class SourceResolver(private val context: Context) {
     }
 
     /**
+     * Takes a file another app handed over in a share.
+     *
+     * A share grants read access only for as long as the receiving activity lives, which is shorter
+     * than an upload: the user still has to pick a repository. When the sender allowed a persistable
+     * grant the URI is used as it is; otherwise the bytes are staged once into the inbox, so a queued
+     * task still has a real file after a restart or a cache wipe.
+     *
+     * [canPersist] is the platform question "will this grant outlive me". It is a parameter because
+     * only a real device can answer it: a test shadow claims success for every URI, which would hide
+     * the staging path entirely.
+     */
+    fun adopt(uri: Uri, canPersist: (Uri) -> Boolean = ::persistable): SourceFile? {
+        val meta = metadata(uri) ?: return null
+        if (uri.scheme != "content" || canPersist(uri)) return meta
+        val staged = stage(uri, inboxDir(), meta.size)
+        return meta.copy(uri = Uri.fromFile(staged).toString(), size = staged.length())
+    }
+
+    private fun persistable(uri: Uri): Boolean {
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        // Ask the resolver, not the absence of an exception: some providers accept the call and
+        // still hand out nothing that survives the activity.
+        return context.contentResolver.persistedUriPermissions.any {
+            it.uri == uri && it.isReadPermission
+        }
+    }
+
+    /** Where shared files are copied when their grant cannot outlive the activity. */
+    fun inboxDir(): File = File(context.filesDir, INBOX_DIR).apply { mkdirs() }
+
+    /**
+     * Deletes staged shares that no unfinished task points at.
+     *
+     * A normal upload removes its copy when it ends. A process killed mid-copy leaves a partial file
+     * behind that nothing references, and [olderThanMs] keeps a copy made seconds ago — whose task is
+     * about to be written — from being swept away. Returns the number of files removed.
+     */
+    fun purgeInbox(liveUris: Collection<String>, olderThanMs: Long = 24L * 60 * 60 * 1000): Int {
+        val live = liveUris.mapNotNull { runCatching { Uri.parse(it).path }.getOrNull() }.toSet()
+        val cutoff = System.currentTimeMillis() - olderThanMs
+        return (inboxDir().listFiles() ?: return 0).count { file ->
+            file.lastModified() < cutoff && file.absolutePath !in live && file.delete()
+        }
+    }
+
+    /**
      * Size straight from the provider's file descriptor. Browsers, download managers and archive
      * apps routinely publish documents without [OpenableColumns.SIZE], which used to make those
      * picks look like zero-byte files.
@@ -122,7 +171,9 @@ class SourceResolver(private val context: Context) {
         if (uri.scheme == "file") {
             val file = File(uri.path ?: throw IOException("Invalid file URI"))
             if (!file.canRead()) throw IOException("Cannot read ${file.name}")
-            return FileRandomAccessSource(file)
+            val base = FileRandomAccessSource(file)
+            // A shared file lives in our inbox until its upload finishes, then it is a duplicate.
+            return if (file.parentFile == inboxDir()) TrackedSource(base, file) else base
         }
         val pfd = runCatching { context.contentResolver.openFileDescriptor(uri, "r") }.getOrNull()
         if (pfd != null) {
@@ -147,7 +198,22 @@ class SourceResolver(private val context: Context) {
         isCancelled: () -> Boolean
     ): RandomAccessSource {
         val dir = File(context.cacheDir, "prepared").apply { mkdirs() }
-        val target = File(dir, "source-${UUID.randomUUID()}.bin")
+        val staged = stage(uri, dir, expectedSize, onProgress, isCancelled)
+        return TrackedSource(FileRandomAccessSource(staged), staged)
+    }
+
+    /**
+     * Streams [uri] into a file on our own storage. Nothing is held in memory, so the copy costs a
+     * buffer no matter how large the file is.
+     */
+    private fun stage(
+        uri: Uri,
+        dir: File,
+        expectedSize: Long,
+        onProgress: (Long, Long) -> Unit = { _, _ -> },
+        isCancelled: () -> Boolean = { false }
+    ): File {
+        val target = File(dir, "shared-${UUID.randomUUID()}.bin")
         val usable = dir.usableSpace
         if (expectedSize > 0 && usable in 1 until expectedSize + STAGING_MARGIN) {
             throw IOException(
@@ -184,10 +250,11 @@ class SourceResolver(private val context: Context) {
             target.delete()
             throw t
         }
-        return TrackedSource(FileRandomAccessSource(target), target)
+        return target
     }
 
     companion object {
+        private const val INBOX_DIR = "shared"
         private const val MAX_FILES = 5000
         private const val MAX_VISITS = 20000
         /** Headroom left on disk after staging a copy so the upload itself can still write. */

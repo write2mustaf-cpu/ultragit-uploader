@@ -86,6 +86,10 @@ interface UploadDao {
     @Query("SELECT * FROM tasks WHERE status IN ('PREPARING','HASHING','UPLOADING','VERIFYING')")
     suspend fun interrupted(): List<UploadTaskEntity>
 
+    /** Sources still needed by a task that is not finished, so their staged copies must stay. */
+    @Query("SELECT sourceUri FROM tasks WHERE status NOT IN ('COMPLETED','FAILED','CANCELED')")
+    suspend fun liveSourceUris(): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(task: UploadTaskEntity)
 

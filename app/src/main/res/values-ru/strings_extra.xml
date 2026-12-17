@@ -82,7 +82,7 @@
     <string name="repos_count">%1$d репозиториев</string>
         <string name="reason_size_unknown">поставщик не сообщает размер, способ выбирается после первого чтения</string>
     <string name="err_empty_file">Файл пуст или недоступен для чтения</string>
-    <string name="err_cache_copy_failed">Не удалось подготовить файл в кэше приложения. Освободите место и повторите.</string>
+    <string name="err_cache_copy_failed">Не удалось скопировать файл в хранилище приложения. Освободите место и повторите.</string>
     <string name="reason_exceeds_api_payload">больше 50 МиБ: коммит потребовал бы огромное base64-тело, надёжнее выпустить ассет релиза</string>
     <string name="err_no_space">Недостаточно свободного места для подготовки файла. Освободите место и повторите.</string>
     <string name="err_repo_not_found">Репозиторий %1$s не найден или недоступен вашему токену</string>

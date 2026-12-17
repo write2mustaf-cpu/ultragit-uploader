@@ -108,6 +108,8 @@ fun errorText(code: String?): String {
         key.startsWith("VERIFIED:") -> stringResource(R.string.verify_ok)
         key.startsWith("QUEUED:") -> stringResource(R.string.upload_started, key.substringAfter(':').toIntOrNull() ?: 0)
         key.startsWith("FILES_FOUND:") -> stringResource(R.string.folder_files_found, key.substringAfter(':').toIntOrNull() ?: 0)
+        key.startsWith("SHARED_ADDED:") -> stringResource(R.string.share_added, key.substringAfter(':').toIntOrNull() ?: 0)
+        key == "SHARE_FAILED" -> stringResource(R.string.share_failed)
         key.startsWith("RATE_LIMIT:") -> stringResource(R.string.err_rate_limit)
         else -> code
     }
@@ -201,6 +203,11 @@ fun messageText(context: android.content.Context, code: String?): String {
             R.string.folder_files_found,
             key.substringAfter(':').toIntOrNull() ?: 0
         )
+        key.startsWith("SHARED_ADDED:") -> context.getString(
+            R.string.share_added,
+            key.substringAfter(':').toIntOrNull() ?: 0
+        )
+        key == "SHARE_FAILED" -> context.getString(R.string.share_failed)
         key.startsWith("RATE_LIMIT:") -> context.getString(R.string.err_rate_limit)
         else -> if (detail == null) key else "$key · $detail"
     }

@@ -332,4 +332,6 @@
     <string name="ai_pending_body">تغيّر الملف على GitHub، فاحتفظتُ بتعديلك. طبّقه على الملف المحمّل من جديد ثم ارفعه.</string>
     <string name="ai_pending_use">استخدم تعديلي</string>
     <string name="ai_pending_drop">تجاهله</string>
+    <string name="share_added">أُضيف %1$d ملف من المشاركة إلى التحديد</string>
+    <string name="share_failed">لم نتمكن من فتح الملف المشارك. شاركه مرة أخرى أو اختره من منتقي الملفات.</string>
 </resources>

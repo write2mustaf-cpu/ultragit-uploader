@@ -258,6 +258,26 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /**
+     * A file another app shared into UltraGit. Its read grant may be shorter-lived than the upload,
+     * so [dev.ultragit.uploader.data.SourceResolver.adopt] stages a copy when it has to.
+     */
+    fun adoptShared(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        safeLaunch {
+            val adopted = withContext(Dispatchers.IO) {
+                uris.mapNotNull { uri -> runCatching { container.sourceResolver.adopt(uri) }.getOrNull() }
+            }
+            if (adopted.isEmpty()) {
+                message.value = "SHARE_FAILED"
+                return@safeLaunch
+            }
+            selectedFiles.value = (selectedFiles.value + adopted).distinctBy { it.uri }
+            message.value = "SHARED_ADDED:${adopted.size}"
+            recomputePlans()
+        }
+    }
+
     fun addFolder(treeUri: Uri) {
         safeLaunch {
             scanning.value = true

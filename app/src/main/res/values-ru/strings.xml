@@ -332,4 +332,6 @@
     <string name="ai_pending_body">Файл изменился на GitHub, поэтому ваша правка сохранена. Примените её к перезагруженному файлу, чтобы закоммитить.</string>
     <string name="ai_pending_use">Применить правку</string>
     <string name="ai_pending_drop">Отклонить</string>
+    <string name="share_added">В выборку добавлено файлов из «Поделиться»: %1$d</string>
+    <string name="share_failed">Не удалось открыть переданный файл. Отправьте его снова или выберите через файловый менеджер.</string>
 </resources>

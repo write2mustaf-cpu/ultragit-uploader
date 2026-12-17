@@ -4,6 +4,39 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] — 2026-12-17
+
+The app can now be reached from the share sheet. Until now the only way in was the file picker, which
+meant a 20 GB archive had to be found again inside UltraGit after the user had already found it in
+their file manager.
+
+### Added
+- **Share a file straight into the queue.** `ACTION_SEND` and `ACTION_SEND_MULTIPLE` are declared for
+  `*/*`, so any file manager, archive app or browser download can hand a file over. Both
+  `EXTRA_STREAM` and `ClipData` are read (senders are inconsistent, and a multi-share may carry only
+  clip items), de-duplicated, and the app lands on the Files screen with the file already selected
+  and planned.
+- **The share grant cannot outlive the upload, so it is not trusted to.** When the sender allowed a
+  persistable grant it is taken and the URI is used directly — no copy. Otherwise the bytes are
+  streamed once into `files/shared/` (a buffer, never the whole file in RAM) and the task points at
+  that copy, which survives a restart, a reboot and a cache wipe. A staged copy is deleted when its
+  upload ends; a copy no unfinished task references and older than a day is swept at startup, which
+  covers a process killed mid-copy.
+- **The inbox sweeper is tested for what it keeps, not only what it deletes**: an orphan is removed,
+  a copy an unfinished task still needs is kept, and a copy made seconds ago is kept so the sweeper
+  cannot race the task row that is about to be written.
+- **The share result is photographed**: `ShareScreenshotTest` launches the real activity with a real
+  `ACTION_SEND` intent and captures the Files screen with the shared zip selected and the snackbar
+  reporting it.
+
+### Fixed
+- **Navigating from an intent could crash on a cold start.** The route request was applied before
+  the `NavHost` had attached its graph, and `NavController.navigate` throws in that state. The effect
+  now waits for the observed back stack instead of guessing, which is also what makes a share
+  arriving through `onNewIntent` land on the right screen.
+- **"Could not stage the file in the app cache" was the wrong sentence** for a copy made into the
+  app's own storage; the message now says storage, in all three languages.
+
 ## [2.2.4] — 2026-12-17
 
 A refused commit no longer costs the user their rewrite, and two rows that only break on a small
