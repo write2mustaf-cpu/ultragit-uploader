@@ -44,11 +44,13 @@ import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.components.EmptyState
 import dev.ultragit.uploader.ui.components.ScreenHeading
 import dev.ultragit.uploader.ui.components.ChipFlow
+import dev.ultragit.uploader.ui.components.ConfirmDialog
 import dev.ultragit.uploader.ui.components.GlassCard
 import dev.ultragit.uploader.ui.components.KeyValueRow
 import dev.ultragit.uploader.ui.components.TaskCard
 import dev.ultragit.uploader.ui.components.StatusPill
 import dev.ultragit.uploader.ui.errorText
+import dev.ultragit.uploader.data.db.UploadTaskEntity
 import dev.ultragit.uploader.upload.UploadEngine
 import dev.ultragit.uploader.ui.strategyText
 import dev.ultragit.uploader.ui.theme.Sizes
@@ -67,6 +69,10 @@ fun QueueScreen(vm: AppViewModel, onPickFiles: () -> Unit) {
     val running by vm.running.collectAsStateWithLifecycle()
     var filter by remember { mutableStateOf(QueueFilter.All) }
     var expanded by remember { mutableStateOf<String?>(null) }
+    // Cancelling a half-uploaded 50 GB file throws away its manifest, so it asks first — but only
+    // when there is something to lose.
+    var cancelTarget by remember { mutableStateOf<UploadTaskEntity?>(null) }
+    var removeTarget by remember { mutableStateOf<UploadTaskEntity?>(null) }
 
     val filtered = when (filter) {
         QueueFilter.All -> tasks
@@ -130,9 +136,9 @@ fun QueueScreen(vm: AppViewModel, onPickFiles: () -> Unit) {
                         parts = partsByTask[task.id].orEmpty(),
                         onPause = { vm.pause(task.id) },
                         onResume = { vm.resume(task.id) },
-                        onCancel = { vm.cancel(task.id) },
+                        onCancel = { if (task.uploadedBytes > 0) cancelTarget = task else vm.cancel(task.id) },
                         onRetry = { vm.retry(task.id) },
-                        onRemove = { vm.removeTask(task.id) }
+                        onRemove = { if (task.manifestJson != null) removeTarget = task else vm.removeTask(task.id) }
                     )
                     if (task.error == UploadEngine.ERROR_WAITING_CONNECTION) {
                         Text(
@@ -193,6 +199,30 @@ fun QueueScreen(vm: AppViewModel, onPickFiles: () -> Unit) {
                 }
             }
         }
+    }
+
+    cancelTarget?.let { task ->
+        ConfirmDialog(
+            title = stringResource(R.string.queue_cancel_title),
+            text = stringResource(
+                R.string.queue_cancel_body,
+                task.fileName,
+                task.completedParts,
+                task.totalParts
+            ),
+            confirmLabel = stringResource(R.string.queue_cancel_action),
+            onConfirm = { vm.cancel(task.id) },
+            onDismiss = { cancelTarget = null }
+        )
+    }
+    removeTarget?.let { task ->
+        ConfirmDialog(
+            title = stringResource(R.string.queue_remove_title),
+            text = stringResource(R.string.queue_remove_body, task.fileName),
+            confirmLabel = stringResource(R.string.queue_remove_action),
+            onConfirm = { vm.removeTask(task.id) },
+            onDismiss = { removeTarget = null }
+        )
     }
 }
 

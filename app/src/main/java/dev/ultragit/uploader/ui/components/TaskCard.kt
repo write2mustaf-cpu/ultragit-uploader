@@ -33,6 +33,7 @@ import dev.ultragit.uploader.data.db.UploadTaskEntity
 import dev.ultragit.uploader.ui.statusColor
 import dev.ultragit.uploader.ui.statusText
 import dev.ultragit.uploader.upload.TaskProgress
+import dev.ultragit.uploader.ui.theme.Sizes
 import dev.ultragit.uploader.ui.theme.glass
 import androidx.compose.foundation.shape.RoundedCornerShape
 
@@ -91,13 +92,18 @@ fun TaskCard(
                 )
                 Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    StatusPill(statusText(task.status), color)
+                    StatusPill(
+                        statusText(task.status),
+                        color,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = "${Formatting.bytes(uploaded)} / ${Formatting.bytes(task.fileSize)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f)
                     )
                 }
                 Spacer(Modifier.height(4.dp))
@@ -170,31 +176,31 @@ private fun TaskActions(
     Row(verticalAlignment = Alignment.CenterVertically) {
         when {
             active -> {
-                IconButton(onClick = onPause, modifier = Modifier.size(34.dp)) {
+                IconButton(onClick = onPause, modifier = Modifier.size(Sizes.touch)) {
                     Icon(Icons.Default.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
-                IconButton(onClick = onCancel, modifier = Modifier.size(34.dp)) {
+                IconButton(onClick = onCancel, modifier = Modifier.size(Sizes.touch)) {
                     Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
             }
             task.status == TaskStatus.PAUSED.name || task.status == TaskStatus.QUEUED.name -> {
-                IconButton(onClick = onResume, modifier = Modifier.size(34.dp)) {
+                IconButton(onClick = onResume, modifier = Modifier.size(Sizes.touch)) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
                 }
-                IconButton(onClick = onCancel, modifier = Modifier.size(34.dp)) {
+                IconButton(onClick = onCancel, modifier = Modifier.size(Sizes.touch)) {
                     Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
             }
             task.status == TaskStatus.FAILED.name || task.status == TaskStatus.CANCELED.name -> {
-                IconButton(onClick = onRetry, modifier = Modifier.size(34.dp)) {
+                IconButton(onClick = onRetry, modifier = Modifier.size(Sizes.touch)) {
                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
-                IconButton(onClick = onRemove, modifier = Modifier.size(34.dp)) {
+                IconButton(onClick = onRemove, modifier = Modifier.size(Sizes.touch)) {
                     Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
             }
             else -> {
-                IconButton(onClick = onRemove, modifier = Modifier.size(34.dp)) {
+                IconButton(onClick = onRemove, modifier = Modifier.size(Sizes.touch)) {
                     Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
             }

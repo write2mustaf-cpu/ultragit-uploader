@@ -73,6 +73,7 @@ import dev.ultragit.uploader.ui.errorText
 import dev.ultragit.uploader.ui.theme.Emerald
 import dev.ultragit.uploader.ui.theme.Sky
 import dev.ultragit.uploader.ui.theme.Layout
+import dev.ultragit.uploader.ui.theme.Sizes
 import dev.ultragit.uploader.ui.theme.Space
 import dev.ultragit.uploader.ui.theme.Violet
 import dev.ultragit.uploader.ui.theme.glass
@@ -354,9 +355,9 @@ private fun RepoDetailDialog(
                                     )
                                     IconButton(
                                         onClick = { deleteAssetTarget = release to asset },
-                                        modifier = Modifier.size(30.dp)
+                                        modifier = Modifier.size(Sizes.touch)
                                     ) {
-                                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete_asset), modifier = Modifier.size(14.dp))
+                                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete_asset), modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }

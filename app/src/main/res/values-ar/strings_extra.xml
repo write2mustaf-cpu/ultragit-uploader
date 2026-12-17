@@ -166,4 +166,10 @@
     <string name="connect_github_hint">ستظهر مستودعاتك هنا بعد تسجيل الدخول.</string>
     <string name="queue_empty_hint">اختر ملفات وستظهر هنا مع أجزائها وسرعتها وحالة الاستكمال.</string>
     <string name="not_connected_title">GitHub غير متصل</string>
+    <string name="queue_cancel_title">إلغاء عملية الرفع؟</string>
+    <string name="queue_cancel_body">«%1$s» — رُفع %2$d من %3$d جزءاً إلى GitHub بالفعل. الإلغاء يحذف ملف الأجزاء (Manifest)، فتبدأ المحاولة التالية من الصفر. الملف على هاتفك لا يُمسّ.</string>
+    <string name="queue_cancel_action">إلغاء الرفع</string>
+    <string name="queue_remove_title">حذف هذه المهمة؟</string>
+    <string name="queue_remove_body">«%1$s» — تُحذف المهمة وملف أجزائها من التطبيق فقط. الأجزاء المرفوعة إلى GitHub لا تُحذف.</string>
+    <string name="queue_remove_action">حذف</string>
 </resources>

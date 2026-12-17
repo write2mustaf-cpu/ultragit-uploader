@@ -4,6 +4,30 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] — 2026-12-17
+
+Three defects that only a rendered card could show: a 34dp pause button next to a 34dp cancel
+button, a cancel that asked nothing, and a status pill that ate the file name.
+
+### Fixed
+
+- **Every action on an upload card was a 34dp target** (pause, cancel, resume, retry, delete), and the
+  release-asset delete was 30dp. They are 48dp now; the icons stay small. Pause and cancel sit side by
+  side, so a mis-tap on cancel used to discard the manifest of a 50 GB upload.
+- **Cancelling an upload asked nothing.** With bytes already on GitHub, cancel and remove now open a
+  confirmation naming the file, the part count and what is lost. A task with nothing uploaded, or
+  without a manifest, still acts immediately — no dialog for a no-op.
+- **`StatusPill` wrapped into a vertical column of letters** when its label was long, squeezing the
+  file name out of the row entirely. Pills are single-line with ellipsis, and the row gives width to
+  the name: `Split into parts + release ass…` next to `2026-summer-trip-raw-footage…`.
+
+### Added
+
+- `TouchTargetTest` — renders the upload card in three states and fails if any clickable node
+  measures under 48dp. Verified to fail on the 34dp code.
+- The gallery now renders a live upload card (12/114 parts, part grid, ETA) and the worst-case plan
+  row, in light, dark, Arabic and 200% font.
+
 ## [2.0.9] — 2026-12-16
 
 Contrast is now computed instead of eyeballed. The status pills painted an accent colour as text on a

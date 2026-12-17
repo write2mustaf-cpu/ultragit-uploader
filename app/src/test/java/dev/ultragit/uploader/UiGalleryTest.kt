@@ -33,6 +33,21 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import dev.ultragit.uploader.ui.components.ActionTile
 import dev.ultragit.uploader.ui.components.AppTopBar
+import dev.ultragit.uploader.data.db.UploadTaskEntity
+import dev.ultragit.uploader.data.db.PartEntity
+import dev.ultragit.uploader.core.TaskStatus
+import dev.ultragit.uploader.ui.strategyText
+import dev.ultragit.uploader.ui.strategyTint
+import dev.ultragit.uploader.ui.components.TaskCard
+import dev.ultragit.uploader.ui.components.StatusPill
+import dev.ultragit.uploader.core.UploadStrategy
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
+import dev.ultragit.uploader.ui.theme.glass
 import dev.ultragit.uploader.ui.components.FloatingNav
 import dev.ultragit.uploader.ui.components.HeroTransfer
 import dev.ultragit.uploader.ui.components.MeterCard
@@ -84,12 +99,16 @@ class UiGalleryTest {
     @Config(qualifiers = "ar-rSA-ldrtl-w411dp-h891dp-xxhdpi")
     fun `gallery in arabic`() = capture("gallery-arabic", 1f)
 
-    private fun capture(name: String, fontScale: Float) {
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-night-xxhdpi")
+    fun `gallery in dark`() = capture("gallery-dark", 1f, dark = true)
+
+    private fun capture(name: String, fontScale: Float, dark: Boolean = false) {
         assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
         val density = context.resources.displayMetrics.density
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
-                UltraGitTheme(darkTheme = true) {
+                UltraGitTheme(darkTheme = dark) {
                     Column(
                         Modifier
                             .fillMaxSize()
@@ -185,6 +204,70 @@ class UiGalleryTest {
                     tint = Teal,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     onClick = {}
+                )
+            }
+            TaskCard(
+                task = UploadTaskEntity(
+                    id = "g1",
+                    createdAt = 0,
+                    updatedAt = 0,
+                    fileName = "vacation-videos.zip",
+                    sourceUri = "content://gallery/1",
+                    fileSize = 10L * 1024 * 1024 * 1024,
+                    mimeType = "application/zip",
+                    strategy = "CHUNKED_RELEASE",
+                    strategyReason = "Over the 2 GiB per-file limit",
+                    owner = "octocat",
+                    repo = "archive",
+                    branch = "main",
+                    releaseTag = "v3",
+                    remotePath = "vacation-videos.zip",
+                    partSize = 90L * 1024 * 1024,
+                    totalParts = 114,
+                    completedParts = 12,
+                    uploadedBytes = 12L * 90 * 1024 * 1024,
+                    status = TaskStatus.UPLOADING.name,
+                    speedBps = 3_200_000,
+                    manifestJson = "{}"
+                ),
+                live = null,
+                parts = (0 until 60).map { i ->
+                    PartEntity(
+                        taskId = "g1",
+                        idx = i,
+                        name = "part-$i",
+                        offset = 0,
+                        size = 90L * 1024 * 1024,
+                        sha256 = null,
+                        status = if (i < 12) "VERIFIED" else if (i == 12) "UPLOADING" else "PENDING"
+                    )
+                },
+                onPause = {},
+                onResume = {},
+                onCancel = {},
+                onRetry = {},
+                onRemove = {}
+            )
+            // Worst case of the Files plan row: the longest strategy label next to a long name.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .glass(shape = RoundedCornerShape(18.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StatusPill(
+                    strategyText(UploadStrategy.CHUNKED_RELEASE),
+                    strategyTint(UploadStrategy.CHUNKED_RELEASE),
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "2026-summer-trip-raw-footage-part2.zip",
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
             }
             FloatingNav(current = "home", activeUploads = 3) {}

@@ -377,7 +377,14 @@ fun StatusPill(text: String, color: Color, modifier: Modifier = Modifier) {
             .background(color.copy(alpha = 0.14f))
             .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
-        Text(text = text, style = MaterialTheme.typography.labelSmall, color = tintOnSurface(color))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = tintOnSurface(color),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

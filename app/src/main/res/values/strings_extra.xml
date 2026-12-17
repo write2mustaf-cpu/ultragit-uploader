@@ -171,4 +171,10 @@
     <string name="connect_github_hint">Your repositories appear here once you sign in.</string>
     <string name="queue_empty_hint">Pick files and they appear here with their parts, speed and resume state.</string>
     <string name="not_connected_title">GitHub is not connected</string>
+    <string name="queue_cancel_title">Cancel this upload?</string>
+    <string name="queue_cancel_body">“%1$s” — %2$d of %3$d parts are already on GitHub. Cancelling deletes the part manifest, so the next attempt starts from zero. The file on your phone is untouched.</string>
+    <string name="queue_cancel_action">Cancel upload</string>
+    <string name="queue_remove_title">Remove this task?</string>
+    <string name="queue_remove_body">“%1$s” — the task and its part manifest are deleted from the app. Parts already uploaded to GitHub are not removed.</string>
+    <string name="queue_remove_action">Remove</string>
 </resources>

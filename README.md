@@ -424,7 +424,7 @@ paste it in Settings; it is encrypted at rest.
 ```bash
 ULTRAGIT_LARGE_TESTS=1 ./gradlew :app:testDebugUnitTest -PtestMaxHeap=256m \
   --tests '*LargeFileStreamingTest*'      # 4 GiB payload under a 256 MB heap
-./gradlew :app:testDebugUnitTest          # 172 JVM tests (+1 live, 1 large and the screenshot/gallery tests that skip unless enabled)
+./gradlew :app:testDebugUnitTest          # 176 JVM tests (+1 live, 1 large and the screenshot/gallery tests that skip unless enabled)
 
 # The live test is parameterised, so the same code path proves a file above GitHub's 100 MiB limit:
 ULTRAGIT_LIVE_TESTS=1 GITHUB_TOKEN=... ULTRAGIT_TEST_REPO=owner/repo \

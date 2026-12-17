@@ -77,6 +77,7 @@ import dev.ultragit.uploader.ui.strategyTint
 import dev.ultragit.uploader.ui.theme.Indigo
 import dev.ultragit.uploader.ui.theme.Sky
 import dev.ultragit.uploader.ui.theme.Layout
+import dev.ultragit.uploader.ui.theme.Sizes
 import dev.ultragit.uploader.ui.theme.Space
 import dev.ultragit.uploader.ui.theme.Teal
 import dev.ultragit.uploader.ui.theme.Violet
@@ -254,7 +255,7 @@ fun FilesScreen(
                     if (hashing.contains(file.uri)) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                     } else if (hash == null) {
-                        IconButton(onClick = { vm.hashFile(file) }, modifier = Modifier.size(34.dp)) {
+                        IconButton(onClick = { vm.hashFile(file) }, modifier = Modifier.size(Sizes.touch)) {
                             Icon(
                                 Icons.Filled.Fingerprint,
                                 contentDescription = stringResource(R.string.file_hash),
@@ -262,7 +263,7 @@ fun FilesScreen(
                             )
                         }
                     }
-                    IconButton(onClick = { vm.removeFile(file.uri) }, modifier = Modifier.size(34.dp)) {
+                    IconButton(onClick = { vm.removeFile(file.uri) }, modifier = Modifier.size(Sizes.touch)) {
                         Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove_file), modifier = Modifier.size(18.dp))
                     }
                 }
@@ -409,13 +410,20 @@ fun FilesScreen(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            StatusPill(strategyText(plan.strategy), strategyTint(plan.strategy))
+                            // The pill yields width to the file name: a long strategy label used to
+                            // wrap into a vertical column of letters and squeeze the name out.
+                            StatusPill(
+                                strategyText(plan.strategy),
+                                strategyTint(plan.strategy),
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = plan.file.displayName,
                                 style = MaterialTheme.typography.labelMedium,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
                         }
                         Spacer(Modifier.height(4.dp))

@@ -53,6 +53,15 @@ Accents were painted as text on a 14% wash of themselves — a pastel on a paste
 mixes them toward the ink colour on light and lifts them on dark; `ContrastTest` computes all 26 pairs
 from the tokens so a future palette change cannot silently regress.
 
+### Fourth pass — the card you stare at for an hour
+
+| Defect | Before | After |
+| --- | --- | --- |
+| Pause / cancel / retry / delete targets | 34dp | 48dp |
+| Release asset delete | 30dp | 48dp |
+| Cancel with 12/114 parts uploaded | immediate, silent | names the file, the part count, what is lost |
+| Long strategy pill | wrapped to one letter per line, name pushed out | single line with ellipsis, name keeps its share |
+
 ## Measurements used as the acceptance criteria
 
 | Rule | Value | Where |

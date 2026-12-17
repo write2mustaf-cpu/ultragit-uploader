@@ -166,4 +166,10 @@
     <string name="connect_github_hint">Ваши репозитории появятся здесь после входа.</string>
     <string name="queue_empty_hint">Выберите файлы — они появятся здесь с частями, скоростью и состоянием.</string>
     <string name="not_connected_title">GitHub не подключён</string>
+    <string name="queue_cancel_title">Отменить загрузку?</string>
+    <string name="queue_cancel_body">«%1$s» — %2$d из %3$d частей уже на GitHub. Отмена удаляет манифест частей, поэтому следующая попытка начнётся с нуля. Файл на телефоне не затрагивается.</string>
+    <string name="queue_cancel_action">Отменить загрузку</string>
+    <string name="queue_remove_title">Удалить задачу?</string>
+    <string name="queue_remove_body">«%1$s» — задача и её манифест удаляются из приложения. Части, уже загруженные на GitHub, остаются.</string>
+    <string name="queue_remove_action">Удалить</string>
 </resources>
