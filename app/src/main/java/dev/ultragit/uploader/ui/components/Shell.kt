@@ -119,12 +119,11 @@ fun ScreenHeading(
             )
             if (!subtitle.isNullOrBlank()) {
                 Spacer(Modifier.height(Space.xs))
+                // Body copy, not a label: at 200% text a two-line cap turned it into a fragment.
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

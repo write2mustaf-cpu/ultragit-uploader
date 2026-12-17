@@ -336,6 +336,10 @@ the PNGs. Regenerate them with `ULTRAGIT_SCREENSHOTS=1 ./gradlew :app:testDebugU
 | --- | --- |
 | ![Assistant](docs/screenshots/14-ai.png) | ![Assistant in Arabic](docs/screenshots/15-ai-arabic.png) |
 
+| Assistant at 320dp | Assistant at 200% text |
+| --- | --- |
+| ![Assistant on a small screen](docs/screenshots/17-ai-small.png) | ![Assistant at double text size](docs/screenshots/18-ai-large-text.png) |
+
 | Dark theme |
 | --- |
 | ![Dark dashboard](docs/screenshots/9-dark-dashboard.png) |
@@ -446,7 +450,7 @@ paste it in Settings; it is encrypted at rest.
 # verified, 18 MB peak heap against a 2 GB ceiling. 3m 19s on a laptop, needs ~17 GB of /tmp.
 ULTRAGIT_LARGE_TESTS=1 ULTRAGIT_LARGE_BYTES=5905580032 \
   ./gradlew :app:testDebugUnitTest --tests '*LargeFileStreamingTest*'
-./gradlew :app:testDebugUnitTest          # 249 JVM tests (+1 live, 1 large and the screenshot/gallery tests that skip unless enabled)
+./gradlew :app:testDebugUnitTest          # 254 JVM tests (+1 live, 1 large and the screenshot/gallery tests that skip unless enabled)
 
 # The live test is parameterised, so the same code path proves a file above GitHub's 100 MiB limit:
 ULTRAGIT_LIVE_TESTS=1 GITHUB_TOKEN=... ULTRAGIT_TEST_REPO=owner/repo \

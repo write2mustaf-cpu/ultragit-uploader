@@ -211,6 +211,14 @@ private fun AppRoot(
     val authState by viewModel.auth.collectAsStateWithLifecycle()
     val taskList by viewModel.tasks.collectAsStateWithLifecycle()
 
+    // Hoisted out of the "ai" route on purpose: a back stack entry is destroyed when the user walks
+    // to another tab, which would drop a loaded file, a diff and an advice mid-flow.
+    val aiViewModel: AiViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer { AiViewModel((context.applicationContext as UltraGitApp).container) }
+        }
+    )
+
     var showToken by remember { mutableStateOf(false) }
     var deviceCode by remember { mutableStateOf<Triple<String, String, String>?>(null) }
 
@@ -343,11 +351,6 @@ private fun AppRoot(
                 ReposScreen(viewModel, onRestore, onSignIn = { showToken = true })
             }
             composable("ai") {
-                val aiViewModel: AiViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer { AiViewModel((context.applicationContext as UltraGitApp).container) }
-                    }
-                )
                 AiScreen(
                     appVm = viewModel,
                     aiVm = aiViewModel,

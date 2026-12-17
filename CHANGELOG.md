@@ -4,6 +4,28 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.2] — 2026-12-17
+
+The assistant now proves itself through the real UI, and two layout faults that only a 200% font
+scale would reveal are gone.
+
+### Fixed
+- **The assistant forgot everything when you left the tab.** Its view model was owned by the `ai`
+  back stack entry, so walking to Files to copy a path — and coming back — dropped the loaded file,
+  the diff and the advice. It is hoisted above the `NavHost` now and outlives the route.
+- **Subtitles were cut to a fragment at 200% text.** A two-line cap turned the assistant's "your key
+  stays encrypted on this phone" into "…repository file…". Subtitles are body copy and now wrap.
+- **The custom-provider chip read "Custom" at 200% text.** The one-line label was clipped, hiding
+  that the option is an OpenAI-compatible gateway. It wraps to two lines now.
+
+### Added
+- End-to-end UI tests against a real HTTP server: the Compose tree is tapped, the real client and
+  parser run, and the test asserts what a user would see — the connection pill, the model menu
+  (opened, picked, reflected in the field), a plan arriving from the endpoint, applying it, and the
+  upload form carrying the commit message. A third test walks to another tab and back to pin the
+  view-model scope.
+- Screenshots at 320dp and at a 200% font scale, both generated from the real tree.
+
 ## [2.2.1] — 2026-12-17
 
 Three ways the assistant could have hurt the user, found by writing the tests that were missing.

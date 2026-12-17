@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -160,7 +161,9 @@ private fun ProviderCard(aiVm: AiViewModel, state: AiViewModel.State) {
                 FilterChip(
                     selected = state.provider == provider,
                     onClick = { aiVm.selectProvider(provider) },
-                    label = { Text(provider.label, maxLines = 1) },
+                    // Two lines so "Custom (OpenAI-compatible)" survives a 200% font scale instead
+                    // of being clipped to "Custom", which hides what the option is.
+                    label = { Text(provider.label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
                     )
@@ -202,7 +205,7 @@ private fun ProviderCard(aiVm: AiViewModel, state: AiViewModel.State) {
             onValueChange = aiVm::saveBaseUrl,
             label = { Text(stringResource(R.string.ai_base_url)) },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().testTag("ai-base-url")
         )
 
         Spacer(Modifier.height(Space.sm))

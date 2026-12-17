@@ -2,6 +2,7 @@ package dev.ultragit.uploader
 
 import android.graphics.Bitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -46,7 +47,7 @@ class ScreenshotTest {
             R.string.nav_settings to "5-settings"
         )
         tabs.forEach { (tab, name) ->
-            rule.onNodeWithText(context.getString(tab)).performSemanticsAction(SemanticsActions.OnClick)
+            rule.onNodeWithContentDescription(context.getString(tab)).performSemanticsAction(SemanticsActions.OnClick)
             rule.waitForIdle()
             save(name)
         }
@@ -94,7 +95,7 @@ class ScreenshotTest {
         assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
         val context = ApplicationProvider.getApplicationContext<Context>()
         rule.waitForIdle()
-        rule.onNodeWithText(context.getString(R.string.nav_files)).performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithContentDescription(context.getString(R.string.nav_files)).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         rule.onNode(hasScrollAction())
             .performScrollToNode(hasText(context.getString(R.string.upload_strategy)))
@@ -108,9 +109,33 @@ class ScreenshotTest {
         assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
         val context = ApplicationProvider.getApplicationContext<Context>()
         rule.waitForIdle()
-        rule.onNodeWithText(context.getString(R.string.nav_ai)).performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithContentDescription(context.getString(R.string.nav_ai)).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         save("14-ai")
+    }
+
+    /** The assistant on the smallest screen the app claims to support. */
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-mdpi")
+    fun `capture the assistant on a small screen`() {
+        assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription(context.getString(R.string.nav_ai)).performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        save("17-ai-small")
+    }
+
+    /** A user who runs 200% text: nothing may clip, the chips must wrap, the buttons must stay. */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-xxhdpi", fontScale = 2.0f)
+    fun `capture the assistant at double text size`() {
+        assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription(context.getString(R.string.nav_ai)).performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        save("18-ai-large-text")
     }
 
     /** Arabic RTL: the provider chips scroll the other way and the key field mirrors. */
@@ -120,7 +145,7 @@ class ScreenshotTest {
         assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
         val context = ApplicationProvider.getApplicationContext<Context>()
         rule.waitForIdle()
-        rule.onNodeWithText(context.getString(R.string.nav_ai)).performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithContentDescription(context.getString(R.string.nav_ai)).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         save("15-ai-arabic")
     }
