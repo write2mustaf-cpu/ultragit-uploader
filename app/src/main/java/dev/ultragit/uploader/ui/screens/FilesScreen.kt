@@ -337,6 +337,16 @@ fun FilesScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(Modifier.height(10.dp))
+                val commitDraft by vm.commitMessage.collectAsStateWithLifecycle()
+                OutlinedTextField(
+                    value = commitDraft,
+                    onValueChange = { vm.commitMessage.value = it },
+                    label = { Text(stringResource(R.string.ai_commit_message_label)) },
+                    placeholder = { Text(stringResource(R.string.commit_message_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 

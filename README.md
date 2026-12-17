@@ -114,6 +114,18 @@ Not verified here, because it needs hardware or a special repository:
   writes the result to a destination you pick — the destination is only written after the final
   SHA-256 matches.
 
+**AI assistant (bring your own key)**
+
+- Nine providers out of the box — OpenAI, OpenRouter, Groq, DeepSeek, Together AI, Mistral,
+  Anthropic, Google Gemini — plus any OpenAI-compatible endpoint, each with its own wire format.
+- Keys are typed by hand, stored one per provider under a separate Android Keystore alias, masked in
+  the UI and never logged.
+- *Upload advice*: the model receives the file name, size, MIME type and the repository limits (never
+  the file) and proposes a strategy, part size, release tag and commit message. Every proposal is
+  re-checked against the real limits before it reaches the form, and the corrections are shown.
+- *File editing*: load a repository text file, say what should change, review the diff, then commit —
+  the model never commits on its own, and binary files are refused rather than mangled.
+
 **Interface**
 
 - Compose UI with a "liquid glass" surface language, light/dark themes, RTL-aware layout.
@@ -320,6 +332,10 @@ the PNGs. Regenerate them with `ULTRAGIT_SCREENSHOTS=1 ./gradlew :app:testDebugU
 | --- | --- |
 | ![Landscape](docs/screenshots/8-landscape.png) | ![Large font](docs/screenshots/gallery-font-200.png) |
 
+| Assistant | Assistant, Arabic (RTL) |
+| --- | --- |
+| ![Assistant](docs/screenshots/14-ai.png) | ![Assistant in Arabic](docs/screenshots/15-ai-arabic.png) |
+
 | Dark theme |
 | --- |
 | ![Dark dashboard](docs/screenshots/9-dark-dashboard.png) |
@@ -336,6 +352,10 @@ the PNGs. Regenerate them with `ULTRAGIT_SCREENSHOTS=1 ./gradlew :app:testDebugU
   presigned CDN URLs.
 - Destructive actions (delete task, delete release asset) require confirmation.
 - Shizuku commands run only after the user grants the Shizuku permission; no root shell is used.
+- AI keys are encrypted with a Keystore alias of their own (`ultragit_ai_key_v1`), separate from the
+  GitHub token, and live in a separate preferences file. If the Keystore refuses to encrypt, the key
+  is rejected instead of being stored in the clear. Advice sends metadata only; editing sends the one
+  file you load. The assistant talks straight to the provider you choose — there is no proxy.
 
 ## Performance notes
 
@@ -426,7 +446,7 @@ paste it in Settings; it is encrypted at rest.
 # verified, 18 MB peak heap against a 2 GB ceiling. 3m 19s on a laptop, needs ~17 GB of /tmp.
 ULTRAGIT_LARGE_TESTS=1 ULTRAGIT_LARGE_BYTES=5905580032 \
   ./gradlew :app:testDebugUnitTest --tests '*LargeFileStreamingTest*'
-./gradlew :app:testDebugUnitTest          # 190 JVM tests (+1 live, 1 large and the screenshot/gallery tests that skip unless enabled)
+./gradlew :app:testDebugUnitTest          # 240 JVM tests (+1 live, 1 large and the screenshot/gallery tests that skip unless enabled)
 
 # The live test is parameterised, so the same code path proves a file above GitHub's 100 MiB limit:
 ULTRAGIT_LIVE_TESTS=1 GITHUB_TOKEN=... ULTRAGIT_TEST_REPO=owner/repo \
@@ -436,6 +456,13 @@ ULTRAGIT_LIVE_TESTS=1 GITHUB_TOKEN=... ULTRAGIT_TEST_REPO=owner/repo \
 
 What was actually run against github.com, with timings and the list of things still unproven, is in
 [`docs/live-verification.md`](docs/live-verification.md).
+
+The AI tests run against a local `MockWebServer` and assert the three wire formats byte for byte —
+the OpenAI-shaped body, the Anthropic headers and `system` field, and the Gemini path — plus the
+advisor's constraint checks, which exist because a model's confident plan is not a valid plan. The
+Keystore itself cannot run under Robolectric, so `AiVaultTest` injects a reversible stand-in cipher
+and tests the storage rules (one key per provider, no plaintext on disk, no silent blank key); the
+real cipher is exercised by the app on a device.
 
 The first run downloads Robolectric's Android runtime jars, so it needs network access once.
 `AppStartupTest` boots the real `Application` on the JVM and checks the Room schema, DataStore and
@@ -533,8 +560,12 @@ Two tools make this concrete on a phone:
 - رسائل فشل دقيقة: يميّز التطبيق بين تجاوز الحصة (403 حصة) ونقص صلاحية الرمز (403 صلاحية)، ويعرض
   نص GitHub الأصلي بجانب الترجمة، ويوسم المستودعات التي لا يملك الرمز فيها صلاحية كتابة قبل بدء
   الرفع. وأداة «فحص ذاتي» في الإعدادات تسمّي أول خطوة فاشلة.
-- الأمان: تخزين الرمز مشفّرًا عبر Android Keystore، عدم كتابة الرموز في السجلات، وعدم إرسال
-  الملفات إلى أي خادم وسيط.
+- مساعد ذكي متعدد المزوّدين بمفتاح تدخله بنفسك: OpenAI، OpenRouter، Groq، DeepSeek، Together AI،
+  Mistral، Anthropic، Gemini، وأي خدمة متوافقة مع OpenAI. يقترح خطة الرفع (الطريقة، حجم الجزء،
+  الوسم، رسالة الـ commit) من اسم الملف وحجمه وحدود GitHub فقط، ويعيد كتابة ملف نصي في المستودع
+  بعد أن تراجع الفرق بنفسك. كل اقتراح يُفحص مقابل حدود GitHub الحقيقية قبل أن يصل إلى النموذج.
+- الأمان: تخزين الرمز ومفاتيح الذكاء الاصطناعي مشفّرًا عبر Android Keystore (مفتاح مستقل لكل نوع)،
+  عدم كتابة أي منها في السجلات، وعدم إرسال الملفات إلى أي خادم وسيط.
 - APK موقّع جاهز في `dist/`، مع سكربتات بناء وتوقيع وتوثيق كامل.
 
 ## License

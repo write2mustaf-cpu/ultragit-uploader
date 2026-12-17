@@ -33,7 +33,12 @@ data class AppSettings(
     val wifiOnly: Boolean = false,
     val foregroundService: Boolean = true,
     val oauthClientId: String = "",
-    val apiBaseUrl: String = "https://api.github.com"
+    val apiBaseUrl: String = "https://api.github.com",
+    /** AI provider id from [dev.ultragit.uploader.ai.AiProvider]; the key itself lives in the vault. */
+    val aiProvider: String = "openai",
+    /** Empty means "the provider's default model", so an upgrade picks up better defaults. */
+    val aiModel: String = "",
+    val aiBaseUrl: String = ""
 ) {
     val partSizeBytes: Long? get() = if (partSizeMiB <= 0) null else partSizeMiB.toLong() * 1024 * 1024
     val speedLimitBytesPerSecond: Long get() = speedLimitKBps.toLong() * 1024
@@ -67,6 +72,9 @@ class SettingsStore(context: Context, scope: CoroutineScope) {
             prefs[FOREGROUND] = updated.foregroundService
             prefs[OAUTH_CLIENT] = updated.oauthClientId
             prefs[API_BASE] = updated.apiBaseUrl
+            prefs[AI_PROVIDER] = updated.aiProvider
+            prefs[AI_MODEL] = updated.aiModel
+            prefs[AI_BASE] = updated.aiBaseUrl
         }
     }
 
@@ -86,7 +94,10 @@ class SettingsStore(context: Context, scope: CoroutineScope) {
         wifiOnly = this[WIFI_ONLY] ?: false,
         foregroundService = this[FOREGROUND] ?: true,
         oauthClientId = this[OAUTH_CLIENT] ?: "",
-        apiBaseUrl = this[API_BASE] ?: "https://api.github.com"
+        apiBaseUrl = this[API_BASE] ?: "https://api.github.com",
+        aiProvider = this[AI_PROVIDER] ?: "openai",
+        aiModel = this[AI_MODEL] ?: "",
+        aiBaseUrl = this[AI_BASE] ?: ""
     )
 
     companion object {
@@ -106,5 +117,8 @@ class SettingsStore(context: Context, scope: CoroutineScope) {
         private val FOREGROUND = booleanPreferencesKey("foreground_service")
         private val OAUTH_CLIENT = stringPreferencesKey("oauth_client_id")
         private val API_BASE = stringPreferencesKey("api_base_url")
+        private val AI_PROVIDER = stringPreferencesKey("ai_provider")
+        private val AI_MODEL = stringPreferencesKey("ai_model")
+        private val AI_BASE = stringPreferencesKey("ai_base_url")
     }
 }

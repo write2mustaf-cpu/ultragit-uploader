@@ -2,6 +2,9 @@ package dev.ultragit.uploader
 
 import android.app.Application
 import androidx.room.Room
+import dev.ultragit.uploader.ai.AiClient
+import dev.ultragit.uploader.ai.AiProvider
+import dev.ultragit.uploader.ai.AiVault
 import dev.ultragit.uploader.core.SpeedLimiter
 import dev.ultragit.uploader.data.AuthRepository
 import dev.ultragit.uploader.data.CredentialVault
@@ -46,6 +49,10 @@ class AppContainer(private val app: Application) {
     val limiter = SpeedLimiter(0)
     val http = HttpClientFactory.create()
     val sourceResolver = SourceResolver(app)
+
+    /** AI keys are separate from the GitHub token: different alias, different prefs file. */
+    val aiVault = AiVault(app)
+    val aiClient = AiClient(keyProvider = { aiVault.key(it) })
 
     val apiConfig = MutableStateFlow(ApiConfig())
 

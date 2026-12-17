@@ -46,6 +46,7 @@ import androidx.core.os.LocaleListCompat
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.compose.NavHost
@@ -59,6 +60,8 @@ import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.components.DeviceCodeDialog
 import dev.ultragit.uploader.ui.components.TokenDialog
 import dev.ultragit.uploader.ui.messageText
+import dev.ultragit.uploader.ui.AiViewModel
+import dev.ultragit.uploader.ui.screens.AiScreen
 import dev.ultragit.uploader.ui.screens.FilesScreen
 import dev.ultragit.uploader.ui.screens.HomeScreen
 import dev.ultragit.uploader.ui.screens.LogScreen
@@ -337,6 +340,26 @@ private fun AppRoot(
             composable("uploads") { QueueScreen(viewModel, onPickFiles = onPickFiles) }
             composable("repos") {
                 ReposScreen(viewModel, onRestore, onSignIn = { showToken = true })
+            }
+            composable("ai") {
+                val aiViewModel: AiViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer { AiViewModel((context.applicationContext as UltraGitApp).container) }
+                    }
+                )
+                AiScreen(
+                    appVm = viewModel,
+                    aiVm = aiViewModel,
+                    onApplyAdvice = { advice ->
+                        viewModel.applyAdvice(
+                            strategy = advice.strategy,
+                            partMiB = advice.partMiB,
+                            releaseTag = advice.releaseTag,
+                            commitMessage = advice.commitMessage
+                        )
+                        navController.navigate("files") { launchSingleTop = true }
+                    }
+                )
             }
             composable("logs") { LogScreen(viewModel) }
             composable("settings") {

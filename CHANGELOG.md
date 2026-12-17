@@ -4,6 +4,40 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] — 2026-12-17
+
+An assistant, using a model and a key the user brings. It has exactly two jobs: decide how a file
+should be uploaded, and rewrite a repository file from a plain-language instruction. It never runs on
+its own — an advice fills the form only when applied, an edit is committed only when saved.
+
+### Added
+- **Multi-provider AI** (`ai/AiProvider.kt`): OpenAI, OpenRouter, Groq, DeepSeek, Together AI,
+  Mistral, Anthropic, Google Gemini, and any OpenAI-compatible endpoint. Three wire formats are
+  implemented separately — bearer + `choices[0].message`, `x-api-key` + `anthropic-version` +
+  `system`, and `x-goog-api-key` + `models/{model}:generateContent` — so each provider gets its own
+  body, headers and parser instead of one shape bent three ways.
+- **Manual key entry** (`ai/AiVault.kt`): one key per provider, AES/GCM under an Android Keystore
+  alias separate from the GitHub token, masked in the UI, never logged, and refused rather than
+  stored in plaintext if the Keystore fails.
+- **Upload advisor** (`ai/UploadAdvisor.kt`): the model sees the file name, size, MIME type and the
+  repository limits — not the file — and proposes a strategy, part size, release tag and commit
+  message. Every proposal is checked against the real limits: a commit for a 3 GiB file becomes a
+  chunked release, an LFS suggestion beyond 2 GiB is refused, a 5 GiB part size is clamped, an
+  invalid tag is cleaned, a 300-character message is cut to 200. Each correction is reported on the
+  card, and the user can still override any field.
+- **File editor** (`ai/EditAssistant.kt`): load a text file from a repository, describe the change,
+  and the model returns the whole file. A trimmed prefix/suffix diff shows how many lines were
+  touched before anything is committed; binary and oversized files are refused with their real size.
+- **Assistant tab** with provider chips, key field, model list from the provider's own `/models`
+  endpoint, connection test, advice card, and editor — in English, Arabic and Russian.
+- A commit-message field on the upload form; applying an advice fills it.
+- 50 tests: three wire formats, error mapping (401/404/429-quota/5xx/empty body), probing, the
+  advisor's constraint checks, fence stripping, diff counts, and vault storage rules.
+
+### Notes
+- Advice sends only metadata; editing sends only the file the user loads. There is no proxy server.
+- The key is used by the app process alone; nothing is written to the log or the upload queue.
+
 ## [2.1.2] — 2026-12-17
 
 A task the system killed while uploading could stay stuck for good. `recoverInterrupted()` rewrote

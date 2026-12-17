@@ -97,6 +97,8 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     val releaseTag = MutableStateFlow("")
     val remotePath = MutableStateFlow("")
     val strategyChoice = MutableStateFlow(UploadStrategy.AUTO)
+    /** Optional message for the commit a repository upload creates; blank lets the engine word it. */
+    val commitMessage = MutableStateFlow("")
     val manualPartMiB = MutableStateFlow(0)
     val planPreviews = MutableStateFlow<List<PlanPreview>>(emptyList())
     val busy = MutableStateFlow(false)
@@ -343,6 +345,19 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         recomputePlans()
     }
 
+    /**
+     * Fills the upload form from an assistant advice. Only the fields it actually decided are
+     * touched, so an advice about a release cannot wipe a repository path the user typed.
+     */
+    fun applyAdvice(strategy: UploadStrategy, partMiB: Int, releaseTag: String?, commitMessage: String) {
+        strategyChoice.value = strategy
+        manualPartMiB.value = partMiB.coerceAtLeast(0)
+        if (!releaseTag.isNullOrBlank()) this.releaseTag.value = releaseTag
+        if (commitMessage.isNotBlank()) this.commitMessage.value = commitMessage
+        recomputePlans()
+        message.value = "AI_APPLIED"
+    }
+
     // ---------------------------------------------------------------- repositories
 
     fun refreshRepos() {
@@ -430,7 +445,13 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         safeLaunch {
             busy.value = true
             runCatching {
-                engine.enqueue(files, destination, strategyChoice.value, partSize, null)
+                engine.enqueue(
+                    files,
+                    destination,
+                    strategyChoice.value,
+                    partSize,
+                    commitMessage.value.trim().ifBlank { null }
+                )
             }.onSuccess { count ->
                 message.value = "QUEUED:$count"
                 clearFiles()

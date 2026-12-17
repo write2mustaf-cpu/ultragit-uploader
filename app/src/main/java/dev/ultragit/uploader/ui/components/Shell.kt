@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
@@ -242,6 +243,7 @@ private val tabs = listOf(
     NavTab("home", R.string.nav_home, Icons.Filled.Home),
     NavTab("files", R.string.nav_files, Icons.Filled.Folder),
     NavTab("uploads", R.string.nav_uploads, Icons.Filled.CloudUpload),
+    NavTab("ai", R.string.nav_ai, Icons.Filled.AutoAwesome),
     NavTab("repos", R.string.nav_repos, Icons.Filled.Storage),
     NavTab("settings", R.string.nav_settings, Icons.Filled.Settings)
 )

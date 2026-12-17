@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import dev.ultragit.uploader.R
+import dev.ultragit.uploader.ai.AiFailure
 import dev.ultragit.uploader.core.StrategyReason
 import dev.ultragit.uploader.core.UploadStrategy
 import dev.ultragit.uploader.ui.theme.Amber
@@ -102,6 +103,7 @@ fun errorText(code: String?): String {
         key == "NO_DESTINATION" -> stringResource(R.string.destination_required)
         key == "TAG_REQUIRED" -> stringResource(R.string.tag_required)
         key == "SIGNED_IN" -> stringResource(R.string.auth_ok)
+        key == "AI_APPLIED" -> stringResource(R.string.ai_applied)
         key == "RESTORED" -> stringResource(R.string.restored)
         key.startsWith("VERIFIED:") -> stringResource(R.string.verify_ok)
         key.startsWith("QUEUED:") -> stringResource(R.string.upload_started, key.substringAfter(':').toIntOrNull() ?: 0)
@@ -110,6 +112,24 @@ fun errorText(code: String?): String {
         else -> code
     }
 }
+
+/** Every provider failure, worded once so the assistant screen and a snackbar agree. */
+@Composable
+fun aiFailureText(failure: AiFailure): String = stringResource(
+    when (failure) {
+        AiFailure.NO_KEY -> R.string.ai_err_no_key
+        AiFailure.INVALID_KEY -> R.string.ai_err_invalid_key
+        AiFailure.MODEL_NOT_FOUND -> R.string.ai_err_model
+        AiFailure.RATE_LIMIT -> R.string.ai_err_rate
+        AiFailure.QUOTA -> R.string.ai_err_quota
+        AiFailure.BAD_URL -> R.string.ai_err_url
+        AiFailure.BAD_REQUEST -> R.string.ai_err_bad_request
+        AiFailure.PROVIDER_DOWN -> R.string.ai_err_down
+        AiFailure.NETWORK -> R.string.ai_err_network
+        AiFailure.BAD_RESPONSE -> R.string.ai_err_response
+        AiFailure.LIMIT -> R.string.ai_err_limit
+    }
+)
 
 fun strategyTint(strategy: UploadStrategy): Color = when (strategy) {
     UploadStrategy.REPO_COMMIT -> Teal
@@ -156,6 +176,7 @@ fun messageText(context: android.content.Context, code: String?): String {
         key == "NO_DESTINATION" -> context.getString(R.string.destination_required)
         key == "TAG_REQUIRED" -> context.getString(R.string.tag_required)
         key == "SIGNED_IN" -> context.getString(R.string.auth_ok)
+        key == "AI_APPLIED" -> context.getString(R.string.ai_applied)
         key == "RESTORED" -> context.getString(R.string.restored)
         key == "SHIZUKU_DENIED" -> context.getString(R.string.shizuku_denied)
         key == "REPO_CREATED" -> context.getString(R.string.repo_created)

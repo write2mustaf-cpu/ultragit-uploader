@@ -85,6 +85,29 @@ class ScreenshotTest {
         save("6-arabic-dashboard")
     }
 
+    /** The assistant tab: provider picker, key field, advice and editor sections. */
+    @Test
+    fun `capture the assistant screen`() {
+        assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        rule.waitForIdle()
+        rule.onNodeWithText(context.getString(R.string.nav_ai)).performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        save("14-ai")
+    }
+
+    /** Arabic RTL: the provider chips scroll the other way and the key field mirrors. */
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w411dp-h891dp-xxhdpi")
+    fun `capture the assistant screen in arabic`() {
+        assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        rule.waitForIdle()
+        rule.onNodeWithText(context.getString(R.string.nav_ai)).performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        save("15-ai-arabic")
+    }
+
     private fun save(name: String) {
         val view = rule.activity.window.decorView
         view.measure(
