@@ -91,13 +91,20 @@ class AiVault(context: Context, private val box: SecretBox = KeystoreSecretBox()
     fun key(provider: AiProvider): String? {
         memory[provider.id]?.let { return it }
         val stored = prefs.getString(prefKey(provider), null) ?: return null
-        val plain = box.decrypt(stored) ?: return null
+        val plain = box.decrypt(stored)
+        if (plain == null) {
+            // A key encrypted by a Keystore entry that is gone (restored backup, cleared credentials)
+            // can never be read again. Keeping it would show "key saved" and then fail every call.
+            prefs.edit().remove(prefKey(provider)).apply()
+            return null
+        }
         memory[provider.id] = plain
         return plain
     }
 
+    /** True only when a usable key can actually be decrypted, not merely when a blob exists. */
     @Synchronized
-    fun hasKey(provider: AiProvider): Boolean = memory.containsKey(provider.id) || prefs.contains(prefKey(provider))
+    fun hasKey(provider: AiProvider): Boolean = key(provider) != null
 
     @Synchronized
     fun clearKey(provider: AiProvider) {

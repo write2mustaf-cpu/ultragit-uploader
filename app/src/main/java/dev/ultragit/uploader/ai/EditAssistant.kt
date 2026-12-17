@@ -94,13 +94,25 @@ object TextDiff {
     data class Result(
         val added: Int,
         val removed: Int,
+        val totalLines: Int,
         val preview: List<Line>,
         val identical: Boolean
-    )
+    ) {
+        /**
+         * A model that refuses, or truncates, returns prose or a fragment where the file was. Both
+         * look like a huge deletion here, which is exactly what the user must be warned about before
+         * a commit — the diff still shows what happened either way.
+         */
+        val looksDestructive: Boolean
+            get() = !identical &&
+                totalLines >= 12 &&
+                removed * 4 > totalLines * 3 &&
+                added * 4 < totalLines
+    }
 
     fun between(old: String, new: String, previewLimit: Int = 12): Result {
-        if (old == new) return Result(0, 0, emptyList(), identical = true)
         val oldLines = old.lines()
+        if (old == new) return Result(0, 0, oldLines.size, emptyList(), identical = true)
         val newLines = new.lines()
 
         var prefix = 0
@@ -124,6 +136,7 @@ object TextDiff {
         return Result(
             added = addedLines.size,
             removed = removedLines.size,
+            totalLines = oldLines.size,
             preview = preview,
             identical = addedLines.isEmpty() && removedLines.isEmpty()
         )

@@ -194,4 +194,26 @@ class AiClientTest {
         val body = server.takeRequest().body.readUtf8()
         assertTrue(body.contains("\"max_tokens\":8"))
     }
+
+    @Test
+    fun `an unreachable host is a network failure, not a bad key`() = runBlocking {
+        val config = AiConfig(provider = AiProvider.OPENAI, baseUrl = "http://127.0.0.1:1/v1")
+        val failure = runCatching { client.complete(config, "s", "u") }.exceptionOrNull()
+        assertEquals(AiFailure.NETWORK, (failure as AiException).failure)
+    }
+
+    @Test
+    fun `an empty base URL fails before a socket is opened`() = runBlocking {
+        val config = AiConfig(provider = AiProvider.CUSTOM, baseUrl = "  ", model = "local")
+        val failure = runCatching { client.complete(config, "s", "u") }.exceptionOrNull()
+        assertEquals(AiFailure.BAD_URL, (failure as AiException).failure)
+    }
+
+    @Test
+    fun `a truncated JSON body is a bad response, not a crash`() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"""))
+        val config = AiConfig(provider = AiProvider.OPENAI, baseUrl = base())
+        val failure = runCatching { client.complete(config, "s", "u") }.exceptionOrNull()
+        assertEquals(AiFailure.BAD_RESPONSE, (failure as AiException).failure)
+    }
 }

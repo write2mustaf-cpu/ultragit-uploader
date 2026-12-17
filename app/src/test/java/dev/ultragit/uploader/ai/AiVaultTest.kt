@@ -115,4 +115,21 @@ class AiVaultTest {
         vault.saveKey(AiProvider.OPENAI, "abc")
         assertEquals("•••", vault.maskedKey(AiProvider.OPENAI))
     }
+
+    @Test
+    fun `a key the cipher cannot read is reported missing and dropped`() {
+        vault().saveKey(AiProvider.OPENAI, "sk-openai-123456")
+        // A Keystore entry lost to a restored backup leaves a blob that no longer decrypts.
+        context().getSharedPreferences("ultragit_ai", Context.MODE_PRIVATE).edit()
+            .putString("ai_key_openai", "t1:not-base64-@@@").commit()
+
+        // A new instance, so the in-memory cache cannot answer for a blob it never read.
+        val reopened = AiVault(context(), TestBox)
+        assertNull(reopened.key(AiProvider.OPENAI))
+        assertFalse(reopened.hasKey(AiProvider.OPENAI))
+        assertFalse(
+            context().getSharedPreferences("ultragit_ai", Context.MODE_PRIVATE)
+                .contains("ai_key_openai")
+        )
+    }
 }

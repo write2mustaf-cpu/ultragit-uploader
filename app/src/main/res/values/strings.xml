@@ -294,7 +294,6 @@
     <string name="ai_advice_title">Upload advice</string>
     <string name="ai_advice_body">The model sees the file name, its size and the repository limits — not the file. You can change everything it suggests.</string>
     <string name="ai_no_file">Pick a file first from the Files tab, then come back.</string>
-    <string name="ai_advice_first_of">Advice covers the first of %1$d selected files.</string>
     <string name="ai_advise">Suggest a plan</string>
     <string name="ai_source_ai">From the model</string>
     <string name="ai_source_local">Built-in plan</string>
@@ -336,4 +335,6 @@
     <string name="ai_err_limit">That file is too large or binary for the editor.</string>
     <string name="ai_applied">Advice applied: the upload form now uses it.</string>
     <string name="commit_message_hint">Optional: leave empty and the app words it</string>
+    <string name="ai_advise_short">AI advice</string>
+    <string name="ai_diff_shrink">This rewrite deletes most of the file. Models sometimes return a refusal or a truncated file instead of an edit — read the preview before committing.</string>
 </resources>

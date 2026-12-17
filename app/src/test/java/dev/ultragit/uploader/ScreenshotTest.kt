@@ -3,6 +3,9 @@ package dev.ultragit.uploader
 import android.graphics.Bitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.core.app.ApplicationProvider
@@ -83,6 +86,20 @@ class ScreenshotTest {
         assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
         rule.waitForIdle()
         save("6-arabic-dashboard")
+    }
+
+    /** The strategy section on Files, where the assistant shortcut lives, below the fold. */
+    @Test
+    fun `capture the files strategy section`() {
+        assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        rule.waitForIdle()
+        rule.onNodeWithText(context.getString(R.string.nav_files)).performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        rule.onNode(hasScrollAction())
+            .performScrollToNode(hasText(context.getString(R.string.upload_strategy)))
+        rule.waitForIdle()
+        save("16-files-strategy")
     }
 
     /** The assistant tab: provider picker, key field, advice and editor sections. */

@@ -281,7 +281,6 @@
     <string name="ai_advice_title">استشارة الرفع</string>
     <string name="ai_advice_body">يرى الموديل اسم الملف وحجمه وحدود المستودع — لا يرى الملف نفسه. ويمكنك تغيير كل ما يقترحه.</string>
     <string name="ai_no_file">اختر ملفاً أولاً من تبويب الملفات ثم عُد إلى هنا.</string>
-    <string name="ai_advice_first_of">الاستشارة تخص أول ملف من %1$d ملفات محددة.</string>
     <string name="ai_advise">اقترح خطة</string>
     <string name="ai_source_ai">من الموديل</string>
     <string name="ai_source_local">خطة مدمجة</string>
@@ -323,4 +322,6 @@
     <string name="ai_err_limit">هذا الملف كبير جداً أو ثنائي ولا يصلح للتعديل النصي.</string>
     <string name="ai_applied">طُبّقت الاستشارة على نموذج الرفع.</string>
     <string name="commit_message_hint">اختياري: اتركه فارغاً ليصيغه التطبيق</string>
+    <string name="ai_advise_short">استشر المساعد</string>
+    <string name="ai_diff_shrink">هذا التعديل يحذف معظم الملف. أحياناً يعيد الموديل اعتذاراً أو ملفاً مبتوراً بدل التعديل — اقرأ المعاينة قبل الحفظ.</string>
 </resources>

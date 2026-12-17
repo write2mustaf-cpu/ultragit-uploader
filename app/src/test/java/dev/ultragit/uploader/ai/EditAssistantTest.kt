@@ -124,4 +124,28 @@ class EditAssistantTest {
         assertEquals(500, diff.added)
         assertEquals(10, diff.preview.size)
     }
+
+    @Test
+    fun `a refusal that replaces the file is flagged before it can be committed`() {
+        val original = (1..40).joinToString("\n") { "line $it of the real file" }
+        val refusal = "I'm sorry, but I can't help with that request."
+        val diff = TextDiff.between(original, refusal)
+        assertTrue("removed=${diff.removed} added=${diff.added} total=${diff.totalLines}", diff.looksDestructive)
+    }
+
+    @Test
+    fun `an ordinary edit is not flagged as destructive`() {
+        val original = (1..40).joinToString("\n") { "line $it" }
+        val edited = original.replace("line 7", "line seven")
+        assertFalse(TextDiff.between(original, edited).looksDestructive)
+    }
+
+    @Test
+    fun `a rewrite of a whole short file is reported, not blocked`() {
+        val original = "a\nb\nc"
+        val rewritten = "x\ny\nz"
+        val diff = TextDiff.between(original, rewritten)
+        assertEquals(3, diff.totalLines)
+        assertFalse(diff.looksDestructive)
+    }
 }

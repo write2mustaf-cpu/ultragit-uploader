@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -89,7 +90,8 @@ fun FilesScreen(
     vm: AppViewModel,
     onPickFiles: () -> Unit,
     onPickFolder: () -> Unit,
-    onQueued: () -> Unit
+    onQueued: () -> Unit,
+    onOpenAssistant: () -> Unit
 ) {
     val files by vm.selectedFiles.collectAsStateWithLifecycle()
     val plans by vm.planPreviews.collectAsStateWithLifecycle()
@@ -350,7 +352,22 @@ fun FilesScreen(
             }
         }
 
-        item { SectionHeader(title = stringResource(R.string.upload_strategy)) }
+        item {
+            SectionHeader(
+                title = stringResource(R.string.upload_strategy),
+                action = {
+                    TextButton(onClick = onOpenAssistant) {
+                        Icon(
+                            Icons.Filled.AutoAwesome,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.ai_advise_short))
+                    }
+                }
+            )
+        }
 
         item {
             ChipFlow {

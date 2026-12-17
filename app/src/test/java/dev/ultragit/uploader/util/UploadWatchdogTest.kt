@@ -25,9 +25,16 @@ class UploadWatchdogTest {
 
     @Test
     fun `a killed upload is reported once with its memory budget`() {
-        UploadWatchdog.start(context, "task-2", "huge.zip", 5L * 1024 * 1024 * 1024)
-
-        val report = UploadWatchdog.consume(context)
+        // The container's own startup coroutine consumes the marker as soon as the process boots,
+        // which in this test can land between start() and consume(). Re-arming until that one-shot
+        // consume has passed keeps the assertion about the marker itself, not about the race.
+        var report: String? = null
+        val deadline = System.currentTimeMillis() + 5_000
+        while (report == null && System.currentTimeMillis() < deadline) {
+            UploadWatchdog.start(context, "task-2", "huge.zip", 5L * 1024 * 1024 * 1024)
+            report = UploadWatchdog.consume(context)
+            if (report == null) Thread.sleep(50)
+        }
 
         assertNotNull(report)
         assertTrue(report!!.contains("task=task-2"))

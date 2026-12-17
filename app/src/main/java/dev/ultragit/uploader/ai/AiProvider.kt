@@ -136,5 +136,6 @@ class AiException(
     val failure: AiFailure,
     message: String,
     val status: Int? = null,
-    val providerMessage: String? = null
-) : Exception(message)
+    val providerMessage: String? = null,
+    cause: Throwable? = null
+) : Exception(message, cause)

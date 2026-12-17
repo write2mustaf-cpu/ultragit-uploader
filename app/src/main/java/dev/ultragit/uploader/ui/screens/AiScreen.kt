@@ -322,7 +322,8 @@ private fun AdviceCard(
 ) {
     val repo by appVm.selectedRepo.collectAsStateWithLifecycle()
     val branch by appVm.selectedBranch.collectAsStateWithLifecycle()
-    val file = files.firstOrNull()
+    var chosen by remember(files) { mutableStateOf(0) }
+    val file = files.getOrNull(chosen.coerceIn(0, (files.size - 1).coerceAtLeast(0)))
 
     GlassCard {
         Text(
@@ -339,6 +340,23 @@ private fun AdviceCard(
                 color = Amber
             )
         } else {
+            if (files.size > 1) {
+                ChipFlow {
+                    files.forEachIndexed { index, candidate ->
+                        FilterChip(
+                            selected = chosen == index,
+                            onClick = {
+                                chosen = index
+                                aiVm.dismissAdvice()
+                            },
+                            label = {
+                                Text(candidate.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(Space.sm))
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconBubble(Icons.Filled.Description, Sky, size = 32.dp)
                 Spacer(Modifier.size(Space.sm))
@@ -355,14 +373,6 @@ private fun AdviceCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
-            if (files.size > 1) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.ai_advice_first_of, files.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
             Spacer(Modifier.height(Space.sm))
             Button(
@@ -554,6 +564,14 @@ private fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<Gh
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
+                    if (diff.looksDestructive) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            stringResource(R.string.ai_diff_shrink),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Rose
+                        )
+                    }
                     Spacer(Modifier.height(Space.xs))
                     diff.preview.forEach { line ->
                         Text(

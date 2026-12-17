@@ -334,7 +334,8 @@ private fun AppRoot(
                     vm = viewModel,
                     onPickFiles = onPickFiles,
                     onPickFolder = onPickFolder,
-                    onQueued = { navController.navigate("uploads") { launchSingleTop = true } }
+                    onQueued = { navController.navigate("uploads") { launchSingleTop = true } },
+                    onOpenAssistant = { navController.navigate("ai") { launchSingleTop = true } }
                 )
             }
             composable("uploads") { QueueScreen(viewModel, onPickFiles = onPickFiles) }

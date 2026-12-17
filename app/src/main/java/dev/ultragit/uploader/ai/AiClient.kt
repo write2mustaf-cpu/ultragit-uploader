@@ -41,11 +41,22 @@ class AiClient(
             AiProvider.Kind.GEMINI -> geminiRequest(config, key, system, user)
         }
         val body = execute(request, url, config.provider)
-        return when (config.provider.kind) {
-            AiProvider.Kind.OPENAI_COMPATIBLE -> openAiText(body)
-            AiProvider.Kind.ANTHROPIC -> anthropicText(body)
-            AiProvider.Kind.GEMINI -> geminiText(body)
+        // A provider behind a proxy can answer 200 with HTML, a truncated stream or an empty body.
+        // That must surface as a readable failure, never as a serialization exception out of a
+        // coroutine — which would take the whole app down instead of showing a card.
+        val text = try {
+            when (config.provider.kind) {
+                AiProvider.Kind.OPENAI_COMPATIBLE -> openAiText(body)
+                AiProvider.Kind.ANTHROPIC -> anthropicText(body)
+                AiProvider.Kind.GEMINI -> geminiText(body)
+            }
+        } catch (e: AiException) {
+            throw e
+        } catch (e: Exception) {
+            throw AiException(AiFailure.BAD_RESPONSE, "Unreadable answer: ${e.message ?: e::class.simpleName}", cause = e)
         }
+        if (text.isBlank()) throw AiException(AiFailure.BAD_RESPONSE, "The model returned nothing")
+        return text
     }
 
     /**
@@ -65,11 +76,17 @@ class AiClient(
                     .get()
                     .build()
                 val body = execute(request, "models", config.provider)
-                (Json.parseToJsonElement(body) as? JsonObject)
-                    ?.get("data")?.jsonArray
-                    ?.mapNotNull { it.jsonObject["id"]?.jsonPrimitive?.contentOrNullSafe() }
-                    ?.sorted()
-                    ?: throw AiException(AiFailure.BAD_RESPONSE, "No model list in the answer")
+                try {
+                    (Json.parseToJsonElement(body) as? JsonObject)
+                        ?.get("data")?.jsonArray
+                        ?.mapNotNull { it.jsonObject["id"]?.jsonPrimitive?.contentOrNullSafe() }
+                        ?.sorted()
+                        ?: throw AiException(AiFailure.BAD_RESPONSE, "No model list in the answer")
+                } catch (e: AiException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw AiException(AiFailure.BAD_RESPONSE, "Unreadable model list", cause = e)
+                }
             }
 
             AiProvider.Kind.GEMINI -> {
@@ -78,12 +95,18 @@ class AiClient(
                     .get()
                     .build()
                 val body = execute(request, "models", config.provider)
-                (Json.parseToJsonElement(body) as? JsonObject)
-                    ?.get("models")?.jsonArray
-                    ?.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNullSafe() }
-                    ?.map { it.removePrefix("models/") }
-                    ?.sorted()
-                    ?: throw AiException(AiFailure.BAD_RESPONSE, "No model list in the answer")
+                try {
+                    (Json.parseToJsonElement(body) as? JsonObject)
+                        ?.get("models")?.jsonArray
+                        ?.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNullSafe() }
+                        ?.map { it.removePrefix("models/") }
+                        ?.sorted()
+                        ?: throw AiException(AiFailure.BAD_RESPONSE, "No model list in the answer")
+                } catch (e: AiException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw AiException(AiFailure.BAD_RESPONSE, "Unreadable model list", cause = e)
+                }
             }
 
             AiProvider.Kind.ANTHROPIC -> {

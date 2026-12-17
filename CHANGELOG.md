@@ -4,6 +4,30 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.1] — 2026-12-17
+
+Three ways the assistant could have hurt the user, found by writing the tests that were missing.
+
+### Fixed
+- **A malformed provider answer crashed the app.** A proxy that returns HTML, a truncated stream or a
+  half-written JSON body made the parser throw a `JsonDecodingException` out of a coroutine — past
+  the `AiException` handler, so nothing caught it and the process died. Parsing is now wrapped: any
+  unreadable answer becomes `BAD_RESPONSE` with the underlying reason, for completions and for model
+  lists alike.
+- **A key that can no longer be decrypted looked present.** `hasKey` only checked that a blob
+  existed, so a key encrypted under a Keystore entry lost to a restored backup showed "key saved" and
+  then failed every call. It now decrypts to answer, and drops a blob that cannot be read.
+- **A refusal could be committed as an edit.** Models sometimes answer an edit request with an
+  apology or a truncated file; the diff card showed a huge deletion but nothing said so. A rewrite
+  that removes most of a file now carries an explicit warning above the commit button.
+
+### Added
+- Choosing which selected file to advise on, instead of always the first one.
+- An "AI advice" shortcut next to *Upload strategy* on the Files tab, so the assistant is reachable
+  from where the file is chosen.
+- Eight tests: unreachable host, blank base URL, truncated JSON, unreadable model list, a refusal
+  diff, an ordinary diff, a short full rewrite, and a vault blob the cipher cannot read.
+
 ## [2.2.0] — 2026-12-17
 
 An assistant, using a model and a key the user brings. It has exactly two jobs: decide how a file
