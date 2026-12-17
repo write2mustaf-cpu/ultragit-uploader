@@ -30,6 +30,11 @@ algorithm reordered every technical string that was not isolated.
 - Live runs against github.com, recorded in `docs/live-verification.md`: a 220 MiB file split into
   100/100/20 MiB release assets, downloaded back, verified part by part and byte for byte; a 3 MiB
   commit whose blob sha1 matches GitHub's; a zip unpacked into a branch with every file intact.
+- The manifest is now fetched back from the real release and must decode, validate and carry the
+  same part hashes — restoring starts from that file, so it is no longer taken on trust.
+- `ReleaseUploadEngineTest` gained a restart test: a file-backed database, the engine and its scope
+  killed, a new engine opened over the same file, and the upload still completes by adopting the
+  parts that already landed.
 
 ## [2.1.0] — 2026-12-17
 

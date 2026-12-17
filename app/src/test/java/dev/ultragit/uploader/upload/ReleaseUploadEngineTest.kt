@@ -17,6 +17,7 @@ import dev.ultragit.uploader.net.ApiConfig
 import dev.ultragit.uploader.net.GitHubApi
 import dev.ultragit.uploader.util.AppLogger
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
@@ -266,6 +267,93 @@ class ReleaseUploadEngineTest {
         assertTrue(parts.all { it.status == PartStatus.VERIFIED.name })
         val rebuilt = parts.map { fake.assets.getValue(it.name).bytes }.reduce { a, b -> a + b }
         assertArrayEquals(payload, rebuilt)
+    }
+
+    /**
+     * The promise users care about is not "retry" but "the app was killed and the upload continued".
+     * Nothing survives that except the database, so the second attempt runs on a new engine, a new
+     * database handle and a new settings store over the same file.
+     */
+    @Test
+    fun `a restart between attempts finishes the upload from the database alone`() = runBlocking {
+        fake.rejectPart = "archive.zip.part002"
+        val (source, payload) = archive()
+        val dbFile = folder.newFolder("restart").resolve("upload.db").absolutePath
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val base = server.url("/").toString().trimEnd('/')
+
+        fun openEngine(): Pair<UltraGitDatabase, Pair<UploadEngine, CoroutineScope>> {
+            val database = Room.databaseBuilder(context, UltraGitDatabase::class.java, dbFile)
+                .allowMainThreadQueries()
+                .build()
+            val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            val http = OkHttpClient()
+            val config = ApiConfig(base, base, base, base)
+            val built = UploadEngine(
+                context = context,
+                dao = database.uploadDao(),
+                settings = SettingsStore(context, engineScope),
+                sourceResolver = SourceResolver(context),
+                apiFactory = { GitHubApi(config, { "test-token" }, http, SpeedLimiter(0)) },
+                logger = AppLogger(database.logDao(), engineScope),
+                notifier = UploadNotifier(context),
+                limiter = SpeedLimiter(0),
+                versionName = "test"
+            )
+            return database to (built to engineScope)
+        }
+
+        // First process: dies with one part rejected.
+        val (firstDb, first) = openEngine()
+        val firstEngine = first.first
+        firstEngine.enqueue(
+            files = listOf(source),
+            destination = Destination("o", "r", "main", releaseTag = "v1"),
+            requested = UploadStrategy.CHUNKED_RELEASE,
+            manualPartSize = 8L * 1024 * 1024,
+            commitMessage = null
+        )
+        firstEngine.kick()
+        val failed = withTimeout(180_000) {
+            while (true) {
+                val row = firstDb.uploadDao().observeTasks().first().single()
+                if (row.status in TERMINAL) return@withTimeout row
+                kotlinx.coroutines.delay(50)
+            }
+            @Suppress("UNREACHABLE_CODE") error("unreachable")
+        }
+        assertEquals(TaskStatus.FAILED.name, failed.status)
+        assertEquals(1, fake.uploadCounts["archive.zip.part001"])
+        assertEquals(1, fake.uploadCounts["archive.zip.part003"])
+
+        // Process death: no engine, no scope, no open database.
+        first.second.cancel()
+        firstDb.close()
+
+        fake.rejectPart = null
+
+        // Second process: only the database remembers what happened.
+        val (secondDb, second) = openEngine()
+        try {
+            val restarted = second.first
+            restarted.resume(failed.id)
+            restarted.kick()
+            withTimeout(180_000) { restarted.awaitIdle() }
+
+            val done = secondDb.uploadDao().task(failed.id)!!
+            assertEquals("error=${done.error}", TaskStatus.COMPLETED.name, done.status)
+            assertEquals("the failed part is sent again", 2, fake.uploadCounts["archive.zip.part002"])
+            assertEquals("landed parts are adopted, not re-sent", 1, fake.uploadCounts["archive.zip.part001"])
+            assertEquals(1, fake.uploadCounts["archive.zip.part003"])
+
+            val parts = secondDb.uploadDao().parts(done.id).sortedBy { it.idx }
+            assertTrue(parts.all { it.status == PartStatus.VERIFIED.name })
+            val rebuilt = parts.map { fake.assets.getValue(it.name).bytes }.reduce { a, b -> a + b }
+            assertArrayEquals(payload, rebuilt)
+        } finally {
+            second.second.cancel()
+            secondDb.close()
+        }
     }
 
     private companion object {

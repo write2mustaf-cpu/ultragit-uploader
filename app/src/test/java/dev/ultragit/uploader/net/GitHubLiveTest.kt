@@ -134,6 +134,21 @@ class GitHubLiveTest {
             val assets = api.listAssets(owner, repo, release.id)
             assertEquals(plan.parts.size + 1, assets.size)
 
+            // Restoring starts from this file, so prove it survives the round trip unchanged: the
+            // bytes come back from GitHub, not from the string this process built.
+            val manifestAsset = assets.first { it.name == manifestName }
+            val manifestUrl = manifestAsset.url ?: manifestAsset.downloadUrl ?: error("no download url")
+            val fetched = java.io.ByteArrayOutputStream().also { out -> api.downloadTo(manifestUrl, 0, out) }
+            val parsed = UploadManifest.decode(fetched.toString(Charsets.UTF_8.name()))
+            assertEquals(manifestBytes.size.toLong(), fetched.size().toLong())
+            assertEquals("live-test.bin", parsed.originalName)
+            assertEquals(hash.fileSha256, parsed.sha256)
+            assertEquals(original.length(), parsed.size)
+            assertEquals(plan.parts.size, parsed.partCount)
+            assertEquals(hash.parts.map { it.sha256 }, parsed.parts.map { it.sha256 })
+            assertEquals(hash.parts.map { it.name }, parsed.parts.map { it.name })
+            assertTrue("manifest must validate: ${parsed.validate()}", parsed.validate().isEmpty())
+
             val workDir = File(original.parentFile, "ultragit-restore-${release.id}").apply { mkdirs() }
             try {
                 val downloaded = hash.parts.map { part ->

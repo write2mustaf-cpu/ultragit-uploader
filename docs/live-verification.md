@@ -14,7 +14,7 @@ export GITHUB_TOKEN=<token>
 
 | Suite | What it proves | Result | Time |
 | --- | --- | --- | --- |
-| `GitHubLiveTest` | 220 MiB file split into 100 / 100 / 20 MiB parts, uploaded as release assets, downloaded again, each part SHA-256 checked, reassembled, whole-file SHA-256 checked, compared byte for byte | pass | 22.7 s |
+| `GitHubLiveTest` | 220 MiB file split into 100 / 100 / 20 MiB parts, uploaded as release assets, downloaded again, each part SHA-256 checked, reassembled, whole-file SHA-256 checked, compared byte for byte; the manifest is then fetched back from GitHub and must decode, validate and carry the same part hashes | pass | 22.7 s / 37 s |
 | `EngineLiveTest` (1) | 3 MiB + 17 B file through the real `UploadEngine` into a new branch; GitHub's own blob sha1 equals the local one; raw bytes read back identical | pass | 6.7 s |
 | `EngineLiveTest` (2) | zip unpacked into a branch with every file intact | pass | 11.2 s |
 | `RepoTreeLiveTest` | zip → tree → commit; binary and Arabic-text files byte-identical on the branch | pass | 6.0 s |
@@ -26,6 +26,18 @@ ULTRAGIT_LIVE_BYTES=230686720 ULTRAGIT_LIVE_PART=104857600 \
 
 After the runs the repository had one branch (`main`) and no `ultragit-live-*` release left, which
 is what the cleanup paths are supposed to guarantee.
+
+## Restart, not just retry
+
+`ReleaseUploadEngineTest > a restart between attempts finishes the upload from the database alone`
+uses a file-backed Room database, kills the engine and the scope, then opens a **new** engine over
+the same file. The second attempt must adopt the parts that already landed (sent once, not twice),
+re-send only the rejected one, and still reassemble byte for byte. Nothing in memory survives, so
+the database is the only thing that can make it pass.
+
+```bash
+gradle :app:testDebugUnitTest --tests '*ReleaseUploadEngineTest*'
+```
 
 ## Offline, but not smaller
 
@@ -44,8 +56,9 @@ Being explicit is cheaper than a bug report later.
 - **A physical Android device.** Every run here is the JVM/Robolectric harness with the real network
   stack. Storage Access Framework streaming, the foreground service, the notification, and Shizuku
   need a phone. `AppStartupTest` / `MainActivityUiTest` cover the entry points, not the device.
-- **Resume across a process death.** The resumable path is exercised by unit tests over the state
-  machine; a real kill-and-restart mid-upload has not been observed on hardware.
+- **Resume across a process death on hardware.** The restart is now simulated properly (new engine,
+  new database handle, file-backed store) and passes, but an actual `adb shell am force-stop`
+  mid-upload on a phone has not been watched.
 - **50 GB in one operation.** 5.5 GiB was measured offline and 220 MiB online. Beyond that the
   arithmetic is identical (the same `ChunkPlanner` and `Reassembler`), but the wall-clock and the
   API rate budget have not been watched end to end.
