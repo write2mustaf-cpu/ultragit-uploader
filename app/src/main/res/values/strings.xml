@@ -312,7 +312,8 @@
     <string name="ai_choose_repo">Choose repository</string>
     <string name="ai_path">File path</string>
     <string name="ai_load">Load file</string>
-    <string name="ai_loaded">Loaded %1$d characters</string>
+    <string name="ai_editor_size">%1$s · ~%2$s tokens</string>
+    <string name="ai_editor_big">That is a lot for a small model — expect a context-limit error. A model with a long context, or a smaller file, works better.</string>
     <string name="ai_instruction">What should change?</string>
     <string name="ai_instruction_hint">For example: rewrite the README in Arabic and add an install section</string>
     <string name="ai_edit_run">Rewrite</string>
@@ -330,11 +331,15 @@
     <string name="ai_err_url">The base URL is empty or malformed.</string>
     <string name="ai_err_bad_request">The provider rejected the request. The message below says why.</string>
     <string name="ai_err_down">The provider is having trouble. Try again later.</string>
-    <string name="ai_err_network">No connection to the provider. Check the network and the base URL.</string>
+    <string name="ai_err_network">No connection. Check the network, then the base URL.</string>
     <string name="ai_err_response">The provider answered with something unreadable.</string>
     <string name="ai_err_limit">That file is too large or binary for the editor.</string>
     <string name="ai_applied">Advice applied: the upload form now uses it.</string>
     <string name="commit_message_hint">Optional: leave empty and the app words it</string>
     <string name="ai_advise_short">AI advice</string>
     <string name="ai_diff_shrink">This rewrite deletes most of the file. Models sometimes return a refusal or a truncated file instead of an edit — read the preview before committing.</string>
+    <string name="ai_err_conflict">The file changed on GitHub since you loaded it. Load it again, then rewrite — committing now would overwrite the newer version.</string>
+    <string name="ai_err_github">GitHub refused the request. The message below is its own wording.</string>
+    <string name="ai_err_file">That file is not on that branch. Check the path and the branch name.</string>
+    <string name="ai_err_path">Enter the file path first — for example README.md.</string>
 </resources>

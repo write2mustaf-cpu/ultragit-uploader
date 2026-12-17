@@ -128,7 +128,11 @@ enum class AiFailure {
     PROVIDER_DOWN,
     NETWORK,
     BAD_RESPONSE,
-    LIMIT
+    LIMIT,
+    CONFLICT,
+    GITHUB,
+    FILE_NOT_FOUND,
+    PATH_REQUIRED
 }
 
 /** Carries the provider's own words so the UI can show what actually went wrong. */

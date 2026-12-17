@@ -47,9 +47,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ultragit.uploader.R
 import dev.ultragit.uploader.ai.AiProvider
+import dev.ultragit.uploader.ai.EditAssistant
 import dev.ultragit.uploader.ai.TextDiff
 import dev.ultragit.uploader.ai.UploadAdvisor
 import dev.ultragit.uploader.core.Formatting
@@ -57,6 +59,7 @@ import dev.ultragit.uploader.net.GhRepo
 import dev.ultragit.uploader.ui.AiViewModel
 import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.aiFailureText
+import dev.ultragit.uploader.ui.belongsToEditor
 import dev.ultragit.uploader.ui.components.ChipFlow
 import dev.ultragit.uploader.ui.components.GlassCard
 import dev.ultragit.uploader.ui.components.IconBubble
@@ -246,7 +249,7 @@ private fun ProviderCard(aiVm: AiViewModel, state: AiViewModel.State) {
                 placeholder = { Text(state.provider.keyHint) },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().testTag("ai-key")
             )
             Spacer(Modifier.height(Space.xs))
             Text(
@@ -292,7 +295,9 @@ private fun ProviderCard(aiVm: AiViewModel, state: AiViewModel.State) {
             }
         }
 
-        state.failure?.let { failure ->
+        // GitHub and file failures are rendered next to the editor buttons that caused them; this
+        // banner stays for the provider, where the key and the model are chosen.
+        state.failure?.takeUnless { it.belongsToEditor }?.let { failure ->
             Spacer(Modifier.height(Space.sm))
             GlassCard(elevated = false, contentPadding = PaddingValues(Space.sm)) {
                 Text(
@@ -511,7 +516,7 @@ private fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<Gh
             label = { Text(stringResource(R.string.ai_path)) },
             placeholder = { Text("README.md") },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().testTag("ai-path")
         )
 
         Spacer(Modifier.height(Space.sm))
@@ -520,13 +525,39 @@ private fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<Gh
             enabled = !state.busy && repo != null && state.path.isNotBlank()
         ) { Text(stringResource(R.string.ai_load)) }
 
+        state.failure?.takeIf { it.belongsToEditor && state.diff == null }?.let { failure ->
+            Spacer(Modifier.height(Space.xs))
+            Text(
+                text = aiFailureText(failure),
+                style = MaterialTheme.typography.bodySmall,
+                color = Rose
+            )
+        }
+
         state.original?.let { original ->
             Spacer(Modifier.height(Space.sm))
+            val tokens = EditAssistant.estimateTokens(original.length)
+            val big = tokens > EditAssistant.COMFORTABLE_TOKENS
+            val size = remember(original) {
+                Formatting.ltr(Formatting.bytes(original.toByteArray(Charsets.UTF_8).size.toLong()))
+            }
             Text(
-                stringResource(R.string.ai_loaded, original.length),
+                stringResource(
+                    R.string.ai_editor_size,
+                    size,
+                    Formatting.ltr(String.format(Locale.US, "%,d", tokens))
+                ),
                 style = MaterialTheme.typography.bodySmall,
-                color = Emerald
+                color = if (big) Amber else Emerald
             )
+            if (big) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    stringResource(R.string.ai_editor_big),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Amber
+                )
+            }
             Spacer(Modifier.height(Space.sm))
             OutlinedTextField(
                 value = instruction,
@@ -535,7 +566,7 @@ private fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<Gh
                 placeholder = { Text(stringResource(R.string.ai_instruction_hint)) },
                 minLines = 2,
                 maxLines = 4,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().testTag("ai-instruction")
             )
             Spacer(Modifier.height(Space.sm))
             Button(
@@ -624,6 +655,23 @@ private fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<Gh
                         Text(stringResource(R.string.ai_commit))
                     }
                     TextButton(onClick = aiVm::discardEdit) { Text(stringResource(R.string.ai_dismiss)) }
+                }
+                state.failure?.takeIf { it.belongsToEditor }?.let { failure ->
+                    Spacer(Modifier.height(Space.xs))
+                    Text(
+                        text = aiFailureText(failure),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Rose
+                    )
+                    state.error?.let {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }

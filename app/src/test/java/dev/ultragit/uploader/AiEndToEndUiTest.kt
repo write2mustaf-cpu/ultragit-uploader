@@ -1,6 +1,7 @@
 package dev.ultragit.uploader
 
 import android.content.Context
+import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -29,6 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -86,6 +88,20 @@ class AiEndToEndUiTest {
 
     private fun context() = ApplicationProvider.getApplicationContext<Context>()
 
+    /**
+     * Compose idleness says nothing about a response that is still on the wire, so a bare assertion
+     * after a tap races the server. This waits for the text to appear instead.
+     */
+    private fun awaitText(text: String, what: String = "\"$text\"") {
+        val end = System.currentTimeMillis() + 5_000
+        while (System.currentTimeMillis() < end) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()) return
+            Thread.sleep(20)
+        }
+        throw AssertionError("$what did not render within 5s")
+    }
+
     private fun openAssistant() {
         rule.waitForIdle()
         rule.onNodeWithContentDescription(context().getString(R.string.nav_ai))
@@ -116,10 +132,7 @@ class AiEndToEndUiTest {
         tap(context().getString(R.string.ai_test))
 
         val expected = context().getString(R.string.ai_ok, 2)
-        assertTrue(
-            "\"$expected\" did not render",
-            rule.onAllNodesWithText(expected).fetchSemanticsNodes().isNotEmpty()
-        )
+        awaitText(expected)
         // The names live in the model menu; opening it and picking one must reach the field.
         tap(context().getString(R.string.ai_models_count, 2))
         assertTrue(
@@ -149,11 +162,7 @@ class AiEndToEndUiTest {
 
         tap(context().getString(R.string.ai_advise))
 
-        val fromModel = context().getString(R.string.ai_source_ai)
-        assertTrue(
-            "\"$fromModel\" did not render — the plan never arrived",
-            rule.onAllNodesWithText(fromModel).fetchSemanticsNodes().isNotEmpty()
-        )
+        awaitText(context().getString(R.string.ai_source_ai), "the plan from the model")
         assertTrue(
             "the release tag from the answer is missing",
             rule.onAllNodesWithText(context().getString(R.string.ai_tag, "v9.0.0")).fetchSemanticsNodes().isNotEmpty()
@@ -180,10 +189,9 @@ class AiEndToEndUiTest {
         rule.waitForIdle()
         openAssistant()
 
-        val connected = context().getString(R.string.ai_ok, 2)
-        assertTrue(
-            "the connection status was lost when the route was left",
-            rule.onAllNodesWithText(connected).fetchSemanticsNodes().isNotEmpty()
+        awaitText(
+            context().getString(R.string.ai_ok, 2),
+            "the connection status after walking to another tab and back"
         )
     }
 }

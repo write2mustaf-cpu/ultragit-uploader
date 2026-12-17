@@ -299,7 +299,8 @@
     <string name="ai_choose_repo">Выберите репозиторий</string>
     <string name="ai_path">Путь к файлу</string>
     <string name="ai_load">Загрузить файл</string>
-    <string name="ai_loaded">Загружено символов: %1$d</string>
+    <string name="ai_editor_size">%1$s · ~%2$s токенов</string>
+    <string name="ai_editor_big">Это много для небольшой модели — ожидайте ошибку лимита контекста. Модель с длинным контекстом или файл поменьше подойдут лучше.</string>
     <string name="ai_instruction">Что изменить?</string>
     <string name="ai_instruction_hint">Например: перепиши README по-русски и добавь раздел установки</string>
     <string name="ai_edit_run">Переписать</string>
@@ -317,11 +318,15 @@
     <string name="ai_err_url">Базовый URL пуст или неверен.</string>
     <string name="ai_err_bad_request">Провайдер отклонил запрос. Причина указана ниже.</string>
     <string name="ai_err_down">У провайдера сбой. Повторите позже.</string>
-    <string name="ai_err_network">Нет связи с провайдером. Проверьте сеть и базовый URL.</string>
+    <string name="ai_err_network">Нет связи. Проверьте сеть, затем базовый URL.</string>
     <string name="ai_err_response">Провайдер ответил нечитаемым ответом.</string>
     <string name="ai_err_limit">Файл слишком большой или двоичный для текстовой правки.</string>
     <string name="ai_applied">Совет применён к форме загрузки.</string>
     <string name="commit_message_hint">Необязательно: пустое поле — приложение сформулирует само</string>
     <string name="ai_advise_short">Совет ИИ</string>
     <string name="ai_diff_shrink">Эта правка удаляет большую часть файла. Иногда модель возвращает отказ или обрезанный файл — прочитайте предпросмотр перед коммитом.</string>
+    <string name="ai_err_conflict">Файл на GitHub изменился после загрузки. Загрузите его снова и повторите правку — коммит сейчас перезапишет более новую версию.</string>
+    <string name="ai_err_github">GitHub отклонил запрос. Сообщение ниже — его собственные слова.</string>
+    <string name="ai_err_file">Такого файла нет в этой ветке. Проверьте путь и название ветки.</string>
+    <string name="ai_err_path">Сначала укажите путь к файлу — например README.md.</string>
 </resources>

@@ -68,6 +68,9 @@ Being explicit here is more useful than a feature list:
 | **The real engine unpacks an archive into a real branch** | `EngineLiveTest` (opt-in): ZIP with a text file and a 64 KiB binary → `REPO_TREE`, both files read back byte for byte from the new branch, branch deleted afterwards |
 | A socket that times out mid-upload | `NetworkRetryTest`: first lookup hangs until the read timeout, the engine marks the task as waiting, the network comes back and the same task completes; `NetworkGateTest` keeps a 403/422 from being treated as a connection problem |
 | A path with stray slashes lands where the user meant | `RemotePathTest`, plus an engine test committing `/dist//` as `dist/archive.zip` |
+| **The assistant's only write path: load → rewrite → commit over real HTTP** | `AiEditorFlowTest`: a local server serves the file and the model's answer, GitHub answers `409` on the commit, and the state must end in `CONFLICT` with GitHub's message — not in a provider error |
+| **Every failure names the thing that failed** | `AiFailuresTest`: a stale sha is a conflict, a rejected token is a GitHub failure, an HTML error page never reaches the card, a dropped socket stays a network failure |
+| **No string ships in only one language** | `StringsParityTest`: a key missing from `ar`/`ru`, an orphan key, or a `%1$s` translated into `%1$d` fails the build |
 | Release APK builds, is signed and installs (manifest/badging inspected) | `scripts/build-dist.sh`, `apksigner verify` |
 
 Not verified here, because it needs hardware or a special repository:

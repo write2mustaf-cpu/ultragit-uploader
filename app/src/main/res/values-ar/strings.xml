@@ -299,7 +299,8 @@
     <string name="ai_choose_repo">اختر المستودع</string>
     <string name="ai_path">مسار الملف</string>
     <string name="ai_load">جلب الملف</string>
-    <string name="ai_loaded">تم جلب %1$d حرفاً</string>
+    <string name="ai_editor_size">%1$s · نحو %2$s رمز</string>
+    <string name="ai_editor_big">هذا كثير على موديل صغير — توقّع خطأ في حدّ السياق. موديل بسياق أطول، أو ملف أصغر، ينجح.</string>
     <string name="ai_instruction">ما الذي تريد تغييره؟</string>
     <string name="ai_instruction_hint">مثال: أعد كتابة README بالعربية وأضف قسماً للتثبيت</string>
     <string name="ai_edit_run">عدّل</string>
@@ -317,11 +318,15 @@
     <string name="ai_err_url">عنوان الخدمة فارغ أو غير صحيح.</string>
     <string name="ai_err_bad_request">رفض المزوّد الطلب. الرسالة أدناه تشرح السبب.</string>
     <string name="ai_err_down">المزوّد يواجه مشكلة. أعد المحاولة لاحقاً.</string>
-    <string name="ai_err_network">لا اتصال بالمزوّد. تحقق من الشبكة ومن عنوان الخدمة.</string>
+    <string name="ai_err_network">لا اتصال. تحقق من الشبكة ثم من عنوان الخدمة.</string>
     <string name="ai_err_response">أجاب المزوّد بشيء غير مفهوم.</string>
     <string name="ai_err_limit">هذا الملف كبير جداً أو ثنائي ولا يصلح للتعديل النصي.</string>
     <string name="ai_applied">طُبّقت الاستشارة على نموذج الرفع.</string>
     <string name="commit_message_hint">اختياري: اتركه فارغاً ليصيغه التطبيق</string>
     <string name="ai_advise_short">استشر المساعد</string>
     <string name="ai_diff_shrink">هذا التعديل يحذف معظم الملف. أحياناً يعيد الموديل اعتذاراً أو ملفاً مبتوراً بدل التعديل — اقرأ المعاينة قبل الحفظ.</string>
+    <string name="ai_err_conflict">تغيّر الملف على GitHub بعد أن حمّلته. حمّله من جديد ثم أعد الكتابة — الحفظ الآن سيطمس النسخة الأحدث.</string>
+    <string name="ai_err_github">رفض GitHub الطلب. الرسالة أدناه بصياغته هو.</string>
+    <string name="ai_err_file">هذا الملف غير موجود على هذا الفرع. تحقق من المسار ومن اسم الفرع.</string>
+    <string name="ai_err_path">اكتب مسار الملف أولاً — مثل README.md.</string>
 </resources>

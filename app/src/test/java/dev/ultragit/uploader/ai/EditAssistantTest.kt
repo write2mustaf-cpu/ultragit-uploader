@@ -141,6 +141,16 @@ class EditAssistantTest {
     }
 
     @Test
+    fun `the token hint is what tells a user their file is too big for a small model`() {
+        assertEquals(1, EditAssistant.estimateTokens(4))
+        // The editor's own cap is already past a small model's context, which is why the card warns
+        // before the call instead of letting the provider answer with a 400.
+        val atCap = EditAssistant.estimateTokens(EditAssistant.MAX_CHARS)
+        assertEquals(50_000, atCap)
+        assertTrue(atCap > EditAssistant.COMFORTABLE_TOKENS)
+    }
+
+    @Test
     fun `a rewrite of a whole short file is reported, not blocked`() {
         val original = "a\nb\nc"
         val rewritten = "x\ny\nz"

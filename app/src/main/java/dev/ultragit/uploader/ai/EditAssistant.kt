@@ -9,6 +9,12 @@ object EditAssistant {
     /** Above this the request costs more than the edit is worth, and providers truncate anyway. */
     const val MAX_CHARS = 200_000
 
+    /** Past this a small-context model refuses the request, so the editor warns before the call. */
+    const val COMFORTABLE_TOKENS = 32_000
+
+    /** About four characters per token for code and prose; a hint for the user, not a tokenizer. */
+    fun estimateTokens(chars: Int): Int = chars / 4
+
     data class Request(
         val path: String,
         val content: String,

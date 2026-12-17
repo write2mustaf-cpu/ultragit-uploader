@@ -128,8 +128,17 @@ fun aiFailureText(failure: AiFailure): String = stringResource(
         AiFailure.NETWORK -> R.string.ai_err_network
         AiFailure.BAD_RESPONSE -> R.string.ai_err_response
         AiFailure.LIMIT -> R.string.ai_err_limit
+        AiFailure.CONFLICT -> R.string.ai_err_conflict
+        AiFailure.GITHUB -> R.string.ai_err_github
+        AiFailure.FILE_NOT_FOUND -> R.string.ai_err_file
+        AiFailure.PATH_REQUIRED -> R.string.ai_err_path
     }
 )
+
+/** Editor failures are the four the GitHub and file calls can raise, worded by [aiFailureText]. */
+val AiFailure.belongsToEditor: Boolean
+    get() = this == AiFailure.CONFLICT || this == AiFailure.GITHUB ||
+        this == AiFailure.FILE_NOT_FOUND || this == AiFailure.PATH_REQUIRED
 
 fun strategyTint(strategy: UploadStrategy): Color = when (strategy) {
     UploadStrategy.REPO_COMMIT -> Teal

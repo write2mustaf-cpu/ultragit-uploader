@@ -6,6 +6,7 @@ import dev.ultragit.uploader.AppContainer
 import dev.ultragit.uploader.ai.AiConfig
 import dev.ultragit.uploader.ai.AiException
 import dev.ultragit.uploader.ai.AiFailure
+import dev.ultragit.uploader.ai.AiFailures
 import dev.ultragit.uploader.ai.AiProvider
 import dev.ultragit.uploader.ai.EditAssistant
 import dev.ultragit.uploader.ai.TextDiff
@@ -203,7 +204,7 @@ class AiViewModel(private val container: AppContainer) : ViewModel() {
     fun loadFile(repo: GhRepo, branch: String) {
         val path = _state.value.path.trim().trimStart('/')
         if (path.isEmpty()) {
-            _state.update { it.copy(failure = AiFailure.BAD_REQUEST, error = "PATH_REQUIRED") }
+            _state.update { it.copy(failure = AiFailure.PATH_REQUIRED, error = null) }
             return
         }
         if (_state.value.busy) return
@@ -222,7 +223,7 @@ class AiViewModel(private val container: AppContainer) : ViewModel() {
                         )
                     }
                     if (text == null) {
-                        _state.update { it.copy(failure = AiFailure.MODEL_NOT_FOUND, error = "FILE_NOT_FOUND") }
+                        _state.update { it.copy(failure = AiFailure.FILE_NOT_FOUND, error = null) }
                     }
                 }
                 .onFailure { fail(it) }
@@ -300,15 +301,15 @@ class AiViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun fail(t: Throwable) {
         if (t is CancellationException) throw t
-        val ai = t as? AiException
+        val ai = AiFailures.of(t)
         _state.update {
             it.copy(
                 busy = false,
-                failure = ai?.failure ?: AiFailure.NETWORK,
-                error = ai?.providerMessage ?: t.message ?: t::class.java.simpleName
+                failure = ai.failure,
+                error = ai.providerMessage ?: ai.message
             )
         }
-        container.logger.error("ai", "Assistant failed: ${ai?.failure ?: t::class.java.simpleName} ${t.message}")
+        container.logger.error("ai", "Assistant failed: ${ai.failure} ${ai.message}")
     }
 
     private fun ownerOf(repo: GhRepo): String =

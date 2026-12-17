@@ -4,6 +4,40 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.3] — 2026-12-17
+
+Every failure in the assistant now names the thing that actually failed. Before, a stale file, a
+missing path and a rejected token were all reported in the provider's vocabulary.
+
+### Fixed
+- **A refused commit blamed the model.** GitHub answers `409 Conflict` when the file changed since
+  you loaded it, and the assistant said "the model name was not found". A 409 now reads "This file
+  changed on GitHub since you loaded it. Load it again, then ask for the rewrite.", and GitHub's own
+  message is shown underneath.
+- **A file that is not on the branch blamed the model.** A 404 on load produced the same
+  model-not-found text. It now says the file is not on that branch and names the two things to
+  check: the path and the branch.
+- **An empty path blamed the provider.** It now asks for a path, with an example.
+- **A rejected token, a protected branch and a 500 all looked alike.** GitHub failures are their own
+  category now, with the HTTP message attached, so "Bad credentials" no longer looks like a network
+  drop.
+- **The reason appeared where the user was not looking.** GitHub failures are rendered next to the
+  Load and Commit buttons that caused them, not in the provider card at the top of a long screen.
+
+### Added
+- **The editor says how big the file is before you pay for the call.** The loaded line reads
+  `1.42 MiB · ~3,120 tokens`, and past 32k tokens it warns that a small-context model will refuse —
+  the app's own 200k-character limit is already 50k tokens, well past an 8k model.
+- **A parity guard for the three locales.** A string that exists only in English now fails the build
+  instead of silently appearing in English inside an Arabic screen, and a translation that changes
+  `%1$s` into `%1$d` fails too.
+- **An end-to-end test of the only path that writes to GitHub**: load a file over HTTP, rewrite it
+  through a local model, commit it, and read the sentence the user gets when GitHub refuses.
+
+### Changed
+- Assistant UI tests wait for the answer to arrive instead of asserting the instant a button is
+  tapped, which is what made them flake on a loaded machine.
+
 ## [2.2.2] — 2026-12-17
 
 The assistant now proves itself through the real UI, and two layout faults that only a 200% font
