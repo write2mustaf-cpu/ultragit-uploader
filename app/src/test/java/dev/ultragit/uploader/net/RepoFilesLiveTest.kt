@@ -36,6 +36,36 @@ class RepoFilesLiveTest {
     }
 
     @Test
+    fun `the browser's branch argument decides what is visible`() = runBlocking {
+        // Switching branch is the feature's whole point: the same listing call must show the file on
+        // the branch that has it and not on the default branch.
+        val (owner, repo) = slug!!.split("/")
+        val api = GitHubApi(ApiConfig(), { token }, OkHttpClient(), SpeedLimiter(0))
+        val repoInfo = api.getRepo(owner, repo)
+        val base = api.getBranch(owner, repo, repoInfo.defaultBranch)?.commit?.sha
+            ?: error("no default branch")
+        val branch = "ultragit-branch-${System.currentTimeMillis()}"
+        api.createRef(owner, repo, branch, base)
+        val name = "only-on-feature-${System.currentTimeMillis()}.txt"
+        try {
+            api.putFile(owner, repo, name, Base64Codec.encode("on the feature branch".toByteArray()), "Add $name", branch)
+
+            val onFeature = api.listContents(owner, repo, "", branch)
+            assertTrue(
+                "the file must be visible on the branch that has it: ${onFeature.map { it.name }}",
+                onFeature.any { it.name == name }
+            )
+            val onDefault = api.listContents(owner, repo, "", repoInfo.defaultBranch)
+            assertFalse(
+                "the file must not leak into the default branch listing: ${onDefault.map { it.name }}",
+                onDefault.any { it.name == name }
+            )
+        } finally {
+            runCatching { api.deleteRef(owner, repo, branch) }
+        }
+    }
+
+    @Test
     fun `a file is listed and deleted on a real branch`() = runBlocking {
         val (owner, repo) = slug!!.split("/")
         val http = OkHttpClient.Builder()

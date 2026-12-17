@@ -130,6 +130,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     val filesBranch = MutableStateFlow("")
     val filesPath = MutableStateFlow("")
     val filesEntries = MutableStateFlow<List<GhContentEntry>>(emptyList())
+    val filesBranches = MutableStateFlow<List<String>>(emptyList())
     val filesBusy = MutableStateFlow(false)
     val filesError = MutableStateFlow<String?>(null)
 
@@ -584,13 +585,27 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         filesPath.value = ""
         filesEntries.value = emptyList()
         filesError.value = null
+        filesBranches.value = detailBranches.value.map { it.name }
         loadFiles()
+        safeLaunch {
+            runCatching { container.api.listBranches(ownerOf(target), target.name) }
+                .onSuccess { branches -> filesBranches.value = branches.map { it.name } }
+        }
     }
 
     fun closeRepoFiles() {
         filesRepo.value = null
         filesEntries.value = emptyList()
         filesError.value = null
+    }
+
+    /** Switching branch always starts at the root: a path from one branch rarely exists on another. */
+    fun switchFilesBranch(branch: String) {
+        if (branch == filesBranch.value || branch.isBlank()) return
+        filesBranch.value = branch
+        filesPath.value = ""
+        filesEntries.value = emptyList()
+        loadFiles()
     }
 
     fun browseTo(path: String) {

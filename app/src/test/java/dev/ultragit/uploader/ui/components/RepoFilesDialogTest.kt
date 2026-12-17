@@ -2,6 +2,7 @@ package dev.ultragit.uploader.ui.components
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.ultragit.uploader.net.GhContentEntry
@@ -36,9 +37,11 @@ class RepoFilesDialogTest {
     private fun render(
         path: String = "",
         entries: List<GhContentEntry> = listOf(folder, file),
+        branches: List<String> = listOf("main", "feature/chunked-resume"),
         onOpen: (GhContentEntry) -> Unit = {},
         onUp: () -> Unit = {},
-        onDelete: (GhContentEntry) -> Unit = {}
+        onDelete: (GhContentEntry) -> Unit = {},
+        onSelectBranch: (String) -> Unit = {}
     ) {
         rule.setContent {
             RepoFilesDialog(
@@ -52,7 +55,9 @@ class RepoFilesDialogTest {
                 onUp = onUp,
                 onRefresh = {},
                 onDelete = onDelete,
-                onDismiss = {}
+                onDismiss = {},
+                branches = branches,
+                onSelectBranch = onSelectBranch
             )
         }
     }
@@ -104,6 +109,38 @@ class RepoFilesDialogTest {
 
         assertNull(deleted)
         rule.onNodeWithText("app-release.apk").assertExists()
+    }
+
+    @Test
+    fun `the branch subtitle opens a menu and reports the branch that was picked`() {
+        var picked: String? = null
+        render(onSelectBranch = { picked = it })
+
+        rule.onNodeWithContentDescription("Switch branch").performClick()
+        rule.onNodeWithText("feature/chunked-resume").performClick()
+
+        assertEquals("feature/chunked-resume", picked)
+    }
+
+    @Test
+    fun `a repository with one branch offers no menu`() {
+        var picked: String? = null
+        render(branches = listOf("main"), onSelectBranch = { picked = it })
+
+        rule.onNodeWithContentDescription("Switch branch").performClick()
+
+        // Nothing to switch to: the label stays a label and no item was added for it.
+        assertEquals(1, rule.onAllNodesWithText("main", substring = true).fetchSemanticsNodes().size)
+        assertNull(picked)
+    }
+
+    @Test
+    fun `a deep folder shows its path in the list header, not squeezed into the branch`() {
+        render(path = "build/outputs/apk")
+
+        rule.onNodeWithText("build/outputs/apk").assertExists()
+        // The branch keeps the header line to itself, so it is never cut to make room for the path.
+        rule.onNodeWithText("main").assertExists()
     }
 
     @Test

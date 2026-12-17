@@ -109,6 +109,7 @@
     <string name="delete_asset_confirm">Удалить ассет «%1$s» безвозвратно?</string>
     <string name="repo_files">Файлы</string>
     <string name="repo_files_hint">Просмотр ветки и удаление файла, не покидая приложение</string>
+    <string name="switch_branch">Сменить ветку</string>
     <string name="folder_up">На уровень выше</string>
     <string name="empty_folder_repo">Эта папка пуста.</string>
     <string name="delete_file">Удалить файл</string>

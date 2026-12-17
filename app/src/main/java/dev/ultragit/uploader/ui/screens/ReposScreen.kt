@@ -213,6 +213,7 @@ private fun RepoDetailDialog(
     val filesPath by vm.filesPath.collectAsStateWithLifecycle()
     val filesEntries by vm.filesEntries.collectAsStateWithLifecycle()
     val filesBusy by vm.filesBusy.collectAsStateWithLifecycle()
+    val filesBranches by vm.filesBranches.collectAsStateWithLifecycle()
     val filesError by vm.filesError.collectAsStateWithLifecycle()
     val detailMessage by vm.detailMessage.collectAsStateWithLifecycle()
 
@@ -263,7 +264,9 @@ private fun RepoDetailDialog(
             onUp = { vm.browseTo(filesPath.substringBeforeLast('/', "")) },
             onRefresh = { vm.refreshFiles() },
             onDelete = { vm.deleteRepoFile(it) },
-            onDismiss = { vm.closeRepoFiles() }
+            onDismiss = { vm.closeRepoFiles() },
+            branches = filesBranches,
+            onSelectBranch = { vm.switchFilesBranch(it) }
         )
     }
 

@@ -48,7 +48,12 @@ class RepoFilesScreenshotTest {
         GhContentEntry(name = "SHA256SUMS", path = "SHA256SUMS", sha = "b3", size = 1248, type = "file")
     )
 
-    private fun render(name: String) {
+    private fun render(
+        name: String,
+        branch: String = "main",
+        branches: List<String> = listOf("main", "feature/chunked-resume", "release/2.4"),
+        path: String = ""
+    ) {
         assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
         rule.setContent {
             UltraGitTheme(darkTheme = false) {
@@ -61,8 +66,8 @@ class RepoFilesScreenshotTest {
                 ) {
                     RepoFilesCard(
                         repoName = "write2mustaf-cpu/ultragit-uploader",
-                        branch = "main",
-                        path = "",
+                        branch = branch,
+                        path = path,
                         entries = entries,
                         busy = false,
                         error = null,
@@ -70,7 +75,9 @@ class RepoFilesScreenshotTest {
                         onUp = {},
                         onRefresh = {},
                         onDelete = {},
-                        onDismiss = {}
+                        onDismiss = {},
+                        branches = branches,
+                        onSelectBranch = {}
                     )
                 }
             }
@@ -85,6 +92,14 @@ class RepoFilesScreenshotTest {
     @Test
     @Config(qualifiers = "w320dp-h640dp-mdpi")
     fun `capture the repository browser on a small screen`() = render("24-repo-files-320")
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-mdpi")
+    fun `capture the branch picker on a long branch name`() = render(
+        "26-repo-files-branch-chip",
+        branch = "feature/chunked-resume",
+        path = "build/outputs/apk/release"
+    )
 
     @Test
     @Config(qualifiers = "ar-rSA-ldrtl-w411dp-h891dp-xxhdpi")

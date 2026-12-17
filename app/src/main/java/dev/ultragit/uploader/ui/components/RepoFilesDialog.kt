@@ -17,11 +17,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -36,7 +39,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -67,7 +75,9 @@ fun RepoFilesDialog(
     onUp: () -> Unit,
     onRefresh: () -> Unit,
     onDelete: (GhContentEntry) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    branches: List<String> = listOf(branch),
+    onSelectBranch: (String) -> Unit = {}
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         RepoFilesCard(
@@ -81,7 +91,9 @@ fun RepoFilesDialog(
             onUp = onUp,
             onRefresh = onRefresh,
             onDelete = onDelete,
-            onDismiss = onDismiss
+            onDismiss = onDismiss,
+            branches = branches,
+            onSelectBranch = onSelectBranch
         )
     }
 }
@@ -99,9 +111,13 @@ fun RepoFilesCard(
     onUp: () -> Unit,
     onRefresh: () -> Unit,
     onDelete: (GhContentEntry) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    branches: List<String> = listOf(branch),
+    onSelectBranch: (String) -> Unit = {}
 ) {
     var deleteTarget by remember { mutableStateOf<GhContentEntry?>(null) }
+    var branchMenu by remember { mutableStateOf(false) }
+    val branchPickerLabel = stringResource(R.string.switch_branch)
 
     deleteTarget?.let { target ->
         ConfirmDialog(
@@ -133,13 +149,47 @@ fun RepoFilesCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            text = ltrValue(if (path.isBlank()) branch else "$branch · $path"),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        // The subtitle is the branch picker: a second control would not fit at 320dp.
+                        Box {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(enabled = branches.size > 1) { branchMenu = true }
+                                    .semantics {
+                                        contentDescription = branchPickerLabel
+                                        role = Role.Button
+                                    }
+                            ) {
+                                Text(
+                                    text = ltrValue(branch),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                if (branches.size > 1) {
+                                    Icon(
+                                        Icons.Filled.ArrowDropDown,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                            DropdownMenu(expanded = branchMenu, onDismissRequest = { branchMenu = false }) {
+                                branches.forEach { candidate ->
+                                    DropdownMenuItem(
+                                        text = { Text(ltrValue(candidate), maxLines = 1) },
+                                        onClick = {
+                                            branchMenu = false
+                                            onSelectBranch(candidate)
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                     IconButton(onClick = onRefresh, enabled = !busy) {
                         Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.refresh))
@@ -159,10 +209,22 @@ fun RepoFilesCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SectionHeader(
-                        title = stringResource(R.string.repo_files),
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.repo_files),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        // The path gets its own line: sharing it with the branch hid it at 320dp.
+                        if (path.isNotBlank()) {
+                            Text(
+                                text = ltrValue(path),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                     TextButton(onClick = onUp, enabled = path.isNotBlank() && !busy) {
                         Text(stringResource(R.string.folder_up), maxLines = 1)
                     }

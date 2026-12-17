@@ -4,6 +4,31 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.1] — 2026-12-17
+
+2.4.0 could only open the repository's default branch. A file that lives on a feature branch was
+invisible, which is exactly where a big upload lands when it is not ready for `main`.
+
+### Added
+- **Branch picker.** The branch name in the browser header is now the picker: it lists the
+  repository's branches (up to GitHub's 100-per-page listing) and switches on tap. Switching always
+  starts at the root — a path from one branch rarely exists on another — and the entries are cleared
+  first so no row from the old branch can be deleted by mistake.
+- **The path moved to its own line.** At 320dp the header could only show `feature/chunked-resume …`
+  and the folder was cut off entirely; the path now sits under "Files", ellipsized, with "up one
+  level" beside it.
+- **One branch, no menu.** A repository with a single branch keeps the label as a label instead of
+  opening a menu with one item.
+
+### Verified
+- `RepoFilesDialogTest` (8): the new cases drive the picker for real — the menu reports the branch
+  that was picked, a single-branch repository opens nothing, and a deep path is visible in the header.
+- `RepoFilesLiveTest` (2, opt-in, ran against github.com): the file committed to a throw-away feature
+  branch is visible when listing that branch and absent from the default branch listing.
+- New capture `26-repo-files-branch-chip.png`: a long branch name with the dropdown at 320dp, with a
+  four-level path, rendered from the real composable.
+- Full suite: 305 tests, 0 failures.
+
 ## [2.4.0] — 2026-12-17
 
 The app could create and delete releases, but it could not see what was in a repository. A user who

@@ -109,6 +109,7 @@
     <string name="delete_asset_confirm">هل تريد حذف الأصل «%1$s» نهائياً؟</string>
     <string name="repo_files">الملفات</string>
     <string name="repo_files_hint">تصفَّح فرعاً واحذف ملفاً دون مغادرة التطبيق</string>
+    <string name="switch_branch">تبديل الفرع</string>
     <string name="folder_up">مستوى أعلى</string>
     <string name="empty_folder_repo">هذا المجلد فارغ.</string>
     <string name="delete_file">حذف الملف</string>

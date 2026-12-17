@@ -114,6 +114,7 @@
     <string name="delete_asset_confirm">Delete asset “%1$s” permanently?</string>
     <string name="repo_files">Files</string>
     <string name="repo_files_hint">Browse a branch and delete a file without leaving the app</string>
+    <string name="switch_branch">Switch branch</string>
     <string name="folder_up">Up one level</string>
     <string name="empty_folder_repo">This folder is empty.</string>
     <string name="delete_file">Delete file</string>
