@@ -46,6 +46,7 @@ import dev.ultragit.uploader.ui.components.ScreenHeading
 import dev.ultragit.uploader.ui.components.ChipFlow
 import dev.ultragit.uploader.ui.components.ConfirmDialog
 import dev.ultragit.uploader.ui.components.GlassCard
+import dev.ultragit.uploader.ui.components.ltrValue
 import dev.ultragit.uploader.ui.components.KeyValueRow
 import dev.ultragit.uploader.ui.components.TaskCard
 import dev.ultragit.uploader.ui.components.StatusPill
@@ -174,14 +175,14 @@ fun QueueScreen(vm: AppViewModel, onPickFiles: () -> Unit) {
                     if (expanded == task.id) {
                         GlassCard(contentPadding = PaddingValues(14.dp)) {
                             KeyValueRow(stringResource(R.string.details_strategy), strategyText(task.strategy))
-                            KeyValueRow(stringResource(R.string.details_remote), "${task.owner}/${task.repo} · ${task.branch}")
-                            KeyValueRow(stringResource(R.string.remote_path), task.remotePath.ifBlank { task.fileName })
-                            task.releaseTag?.let { KeyValueRow(stringResource(R.string.release_tag), it) }
-                            KeyValueRow(stringResource(R.string.details_parts), "${task.completedParts}/${task.totalParts} · ${Formatting.bytes(task.partSize)}")
+                            KeyValueRow(stringResource(R.string.details_remote), ltrValue("${task.owner}/${task.repo} · ${task.branch}"))
+                            KeyValueRow(stringResource(R.string.remote_path), ltrValue(task.remotePath.ifBlank { task.fileName }))
+                            task.releaseTag?.let { KeyValueRow(stringResource(R.string.release_tag), ltrValue(it)) }
+                            KeyValueRow(stringResource(R.string.details_parts), ltrValue("${task.completedParts}/${task.totalParts} · ${Formatting.bytes(task.partSize)}"))
                             task.fileSha256?.let {
                                 KeyValueRow(
                                     stringResource(R.string.details_hash),
-                                    it.take(20) + "…",
+                                    ltrValue(it.take(20) + "…"),
                                     valueColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }

@@ -422,9 +422,11 @@ paste it in Settings; it is encrypted at rest.
 ## Tests
 
 ```bash
-ULTRAGIT_LARGE_TESTS=1 ./gradlew :app:testDebugUnitTest -PtestMaxHeap=256m \
-  --tests '*LargeFileStreamingTest*'      # 4 GiB payload under a 256 MB heap
-./gradlew :app:testDebugUnitTest          # 176 JVM tests (+1 live, 1 large and the screenshot/gallery tests that skip unless enabled)
+# The claim this app exists for, measured: 5.5 GiB split into 88 parts, hashed, rebuilt, SHA-256
+# verified, 18 MB peak heap against a 2 GB ceiling. 3m 19s on a laptop, needs ~17 GB of /tmp.
+ULTRAGIT_LARGE_TESTS=1 ULTRAGIT_LARGE_BYTES=5905580032 \
+  ./gradlew :app:testDebugUnitTest --tests '*LargeFileStreamingTest*'
+./gradlew :app:testDebugUnitTest          # 186 JVM tests (+1 live, 1 large and the screenshot/gallery tests that skip unless enabled)
 
 # The live test is parameterised, so the same code path proves a file above GitHub's 100 MiB limit:
 ULTRAGIT_LIVE_TESTS=1 GITHUB_TOKEN=... ULTRAGIT_TEST_REPO=owner/repo \

@@ -66,6 +66,7 @@ import dev.ultragit.uploader.ui.components.EmptyState
 import dev.ultragit.uploader.ui.components.ScreenHeading
 import dev.ultragit.uploader.ui.components.ChipFlow
 import dev.ultragit.uploader.ui.components.GlassCard
+import dev.ultragit.uploader.ui.components.ltrValue
 import dev.ultragit.uploader.ui.components.IconBubble
 import dev.ultragit.uploader.ui.components.NewRepoDialog
 import dev.ultragit.uploader.ui.components.RepoPickerDialog
@@ -237,14 +238,14 @@ fun FilesScreen(
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = file.displayName,
+                            text = ltrValue(file.displayName),
                             style = MaterialTheme.typography.titleSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = buildString {
-                                append(Formatting.bytes(file.size))
+                                append(ltrValue(Formatting.bytes(file.size)))
                                 if (hash != null) append(" · ").append(hash.take(12)).append("…")
                             },
                             style = MaterialTheme.typography.labelSmall,
@@ -419,7 +420,7 @@ fun FilesScreen(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = plan.file.displayName,
+                                text = ltrValue(plan.file.displayName),
                                 style = MaterialTheme.typography.labelMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -437,7 +438,7 @@ fun FilesScreen(
                                 text = stringResource(
                                     R.string.parts_summary,
                                     plan.partCount,
-                                    Formatting.bytes(plan.partSize)
+                                    ltrValue(Formatting.bytes(plan.partSize))
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant

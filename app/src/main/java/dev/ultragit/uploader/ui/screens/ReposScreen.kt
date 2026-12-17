@@ -65,6 +65,7 @@ import dev.ultragit.uploader.ui.components.ConfirmDialog
 import dev.ultragit.uploader.ui.components.EmptyState
 import dev.ultragit.uploader.ui.components.ScreenHeading
 import dev.ultragit.uploader.ui.components.GlassCard
+import dev.ultragit.uploader.ui.components.ltrValue
 import dev.ultragit.uploader.ui.components.IconBubble
 import dev.ultragit.uploader.ui.components.NewReleaseDialog
 import dev.ultragit.uploader.ui.components.SectionHeader
@@ -172,7 +173,7 @@ private fun RepoRow(repo: GhRepo, onClick: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = repo.fullName,
+                text = ltrValue(repo.fullName),
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -280,7 +281,7 @@ private fun RepoDetailDialog(
                     LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "${restore.phase} ${Formatting.bytes(restore.done)} / ${Formatting.bytes(restore.total)}",
+                            text = "${restore.phase} " + ltrValue("${Formatting.bytes(restore.done)} / ${Formatting.bytes(restore.total)}"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
@@ -321,7 +322,7 @@ private fun RepoDetailDialog(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(
-                                        text = release.tagName.ifBlank { release.name ?: "" },
+                                        text = ltrValue(release.tagName.ifBlank { release.name ?: "" }),
                                         style = MaterialTheme.typography.titleSmall,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -342,14 +343,14 @@ private fun RepoDetailDialog(
                             releaseAssets.take(6).forEach { asset ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        text = asset.name,
+                                        text = ltrValue(asset.name),
                                         style = MaterialTheme.typography.labelSmall,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
                                     Text(
-                                        text = Formatting.bytes(asset.size),
+                                        text = ltrValue(Formatting.bytes(asset.size)),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

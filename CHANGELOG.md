@@ -4,6 +4,30 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.1] — 2026-12-17
+
+The Arabic screenshot showed the numbers facing the wrong way. In an RTL paragraph the bidi
+algorithm reordered every technical string that was not isolated.
+
+### Fixed
+
+- **`1.05 GiB / 10.00 GiB` read as `GiB / 10.00 1.05`**, and `3.05 MiB/s` as `MiB/s 3.05`, on the
+  upload card. The hero and the nav pill were already isolated through `ltrValue`; the card, the
+  queue details, the releases list and the file list were not. All of them are now.
+- **File and repository names starting with a digit jumped to the far end of the line**
+  (`2026-summer-trip-raw-footage.zip` rendered as `summer-trip-raw-footage.zip -2026`). Names, tags,
+  asset names, remote paths and hashes are isolated too.
+- **The progress line was cut to `1.05 GiB / 10.00`** because the status pill and the size fought
+  over half the row each. `Formatting.range` prints the shared unit once — `1.05 / 10.00 GiB` — and
+  the pill, not the measurement, is the part that shrinks.
+
+### Added
+
+- `FormattingTest` — the module that formats every size, speed, ETA and percentage in the app had no
+  tests. Ten of them now, including the isolate marks and the unit-collapsing rule.
+- Measured, not asserted: `LargeFileStreamingTest` was run with a **5.5 GiB** payload — 88 parts of
+  64 MiB, each hashed, reassembled, SHA-256 verified, **18 MB peak heap** against a 2 GB ceiling.
+
 ## [2.1.0] — 2026-12-17
 
 Three defects that only a rendered card could show: a 34dp pause button next to a 34dp cancel

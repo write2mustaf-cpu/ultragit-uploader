@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
 import dev.ultragit.uploader.ui.theme.glass
 import dev.ultragit.uploader.ui.components.FloatingNav
+import dev.ultragit.uploader.ui.components.ltrValue
 import dev.ultragit.uploader.ui.components.HeroTransfer
 import dev.ultragit.uploader.ui.components.MeterCard
 import dev.ultragit.uploader.ui.components.StatGrid
@@ -263,7 +264,7 @@ class UiGalleryTest {
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "2026-summer-trip-raw-footage-part2.zip",
+                    text = ltrValue("2026-summer-trip-raw-footage-part2.zip"),
                     style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

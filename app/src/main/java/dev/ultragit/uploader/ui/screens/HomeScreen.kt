@@ -54,6 +54,7 @@ import dev.ultragit.uploader.ui.components.ActionTile
 import dev.ultragit.uploader.ui.components.Banner
 import dev.ultragit.uploader.ui.components.EmptyBlock
 import dev.ultragit.uploader.ui.components.IconBubble
+import dev.ultragit.uploader.ui.components.ltrValue
 import dev.ultragit.uploader.ui.components.GlassCard
 import dev.ultragit.uploader.ui.components.HeroTransfer
 import dev.ultragit.uploader.ui.components.MeterCard
@@ -334,7 +335,7 @@ fun HomeScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                task.fileName,
+                                ltrValue(task.fileName),
                                 style = MaterialTheme.typography.titleSmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis

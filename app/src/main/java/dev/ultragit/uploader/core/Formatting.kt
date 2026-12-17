@@ -20,6 +20,18 @@ object Formatting {
         }
     }
 
+    /**
+     * "1.05 / 10.00 GiB" — the unit is printed once when both sides share it, which is what keeps
+     * the progress line inside a narrow card. Falls back to both units when they differ.
+     */
+    fun range(done: Long, total: Long, locale: Locale = Locale.US): String {
+        val a = bytes(done, locale)
+        val b = bytes(total, locale)
+        val unitA = a.substringAfterLast(' ')
+        val unitB = b.substringAfterLast(' ')
+        return if (unitA == unitB) "${a.substringBeforeLast(' ')} / $b" else "$a / $b"
+    }
+
     fun speed(bytesPerSecond: Double, locale: Locale = Locale.US): String =
         bytes(bytesPerSecond.toLong(), locale) + "/s"
 

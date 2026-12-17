@@ -62,6 +62,17 @@ from the tokens so a future palette change cannot silently regress.
 | Cancel with 12/114 parts uploaded | immediate, silent | names the file, the part count, what is lost |
 | Long strategy pill | wrapped to one letter per line, name pushed out | single line with ellipsis, name keeps its share |
 
+### Fifth pass — the Arabic screen
+
+Rendered `gallery-arabic.png`, then read it as an Arabic user would.
+
+| Defect | Before | After |
+| --- | --- | --- |
+| Upload card size line | `GiB / 10.00 1.05` | `1.05 / 10.00 GiB` |
+| Upload card speed | `MiB/s 3.05` | `3.05 MiB/s` |
+| File name starting with a digit | `summer-trip-raw-footage.zip -2026` | `2026-summer-trip-raw-footage.zip` |
+| Progress line at 411dp | truncated to `1.05 GiB / 10.00` | unit printed once, fits |
+
 ## Measurements used as the acceptance criteria
 
 | Rule | Value | Where |

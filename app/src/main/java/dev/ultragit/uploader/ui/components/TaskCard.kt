@@ -85,7 +85,7 @@ fun TaskCard(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = task.fileName,
+                    text = ltrValue(task.fileName),
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -99,17 +99,17 @@ fun TaskCard(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "${Formatting.bytes(uploaded)} / ${Formatting.bytes(task.fileSize)}",
+                        text = ltrValue(Formatting.range(uploaded, task.fileSize)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        modifier = Modifier.weight(1f)
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "${task.owner}/${task.repo} · ${task.branch}",
+                        text = ltrValue("${task.owner}/${task.repo} · ${task.branch}"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -118,7 +118,7 @@ fun TaskCard(
                     )
                     if (speed > 0 && active) {
                         Text(
-                            text = Formatting.speed(speed),
+                            text = ltrValue(Formatting.speed(speed)),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
