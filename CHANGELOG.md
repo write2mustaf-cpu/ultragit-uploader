@@ -4,6 +4,25 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.9] — 2026-12-16
+
+Contrast is now computed instead of eyeballed. The status pills painted an accent colour as text on a
+14% wash of itself, which is 1.5–2.5:1 on a light card — far under the 4.5:1 AA floor for 10.5sp text.
+
+### Fixed
+
+- **Every status pill and icon bubble was unreadable in the light theme**: `AUTO`, `WARN`, `ERROR`,
+  `LFS`, `CHUNKED` and the dashboard icons sat at 1.51–2.55:1. `tintOnSurface()` mixes the accent 55%
+  toward the ink colour on light, and lifts it 12% toward white on dark (indigo was 4.47:1 there).
+- `IconBubble` applies the same tint, so the stat icons match.
+
+### Added
+
+- `ContrastTest` — composites the real glass tokens over the real backgrounds and applies WCAG 2.1 to
+  body text, `onSurfaceVariant`, `error`, button labels, every accent pill and every icon bubble, in
+  both themes. The test calls `tintFor()`, the same function the UI uses, so it cannot drift.
+- `Accents`, `schemeFor()`, `glassTokensFor()` exposed internally for that test.
+
 ## [2.0.8] — 2026-12-16
 
 A second pass over the rendered screens, not the source: dark theme, landscape, and the empty states

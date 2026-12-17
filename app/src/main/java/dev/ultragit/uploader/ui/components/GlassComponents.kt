@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.platform.LocalDensity
+import dev.ultragit.uploader.ui.theme.tintOnSurface
 import dev.ultragit.uploader.ui.theme.Layout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -376,7 +377,7 @@ fun StatusPill(text: String, color: Color, modifier: Modifier = Modifier) {
             .background(color.copy(alpha = 0.14f))
             .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
-        Text(text = text, style = MaterialTheme.typography.labelSmall, color = color)
+        Text(text = text, style = MaterialTheme.typography.labelSmall, color = tintOnSurface(color))
     }
 }
 
@@ -434,7 +435,7 @@ fun IconBubble(icon: ImageVector, tint: Color, modifier: Modifier = Modifier, si
             ),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.5f))
+        Icon(icon, contentDescription = null, tint = tintOnSurface(tint), modifier = Modifier.size(size * 0.5f))
     }
 }
 

@@ -41,6 +41,18 @@ Consequences, all from that single line:
 | Uploads (empty) | "Nothing in the queue" was explained with the marketing tagline and offered no action | `EmptyState(subtitle = R.string.home_subtitle)`, no `action` |
 | Repositories | Search field and refresh button did nothing while signed out; the empty title said "No repositories found" as if a search had failed | `OutlinedTextField`/`IconButton` had no `enabled` gate; one string for two different situations |
 
+### Third pass — accessibility
+
+| Element | Light theme | Dark theme |
+| --- | --- | --- |
+| Body text on card (`onSurface`) | 18.1:1 | 14.8:1 |
+| Secondary text (`onSurfaceVariant`) | 7.9:1 | 8.5:1 |
+| Status pill text (worst accent) | **1.51:1 → 4.5:1** | 4.47:1 → 5.25:1 |
+
+Accents were painted as text on a 14% wash of themselves — a pastel on a pastel. `tintOnSurface()`
+mixes them toward the ink colour on light and lifts them on dark; `ContrastTest` computes all 26 pairs
+from the tokens so a future palette change cannot silently regress.
+
 ## Measurements used as the acceptance criteria
 
 | Rule | Value | Where |

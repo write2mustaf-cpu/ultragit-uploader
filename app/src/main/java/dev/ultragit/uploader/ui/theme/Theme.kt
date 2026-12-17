@@ -7,6 +7,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -15,6 +16,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -31,7 +33,9 @@ val Amber = Color(0xFFFBBF24)
 val Rose = Color(0xFFFB7185)
 val Emerald = Color(0xFF34D399)
 
-private val DarkScheme = darkColorScheme(
+internal val Accents = listOf(Sky, Teal, Indigo, Violet, Amber, Rose, Emerald)
+
+internal val DarkScheme = darkColorScheme(
     primary = Sky,
     onPrimary = Color(0xFF04121F),
     primaryContainer = Color(0xFF0C3A55),
@@ -50,7 +54,7 @@ private val DarkScheme = darkColorScheme(
     onError = Color(0xFF2A0710)
 )
 
-private val LightScheme = lightColorScheme(
+internal val LightScheme = lightColorScheme(
     primary = Color(0xFF0369A1),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFD6ECFF),
@@ -134,30 +138,45 @@ fun SystemBarsEffect(darkTheme: Boolean) {
     }
 }
 
+internal fun schemeFor(dark: Boolean): ColorScheme = if (dark) DarkScheme else LightScheme
+
+internal fun glassTokensFor(dark: Boolean): GlassTokens = if (dark) DarkTokens else LightTokens
+
+private val DarkTokens = GlassTokens(
+    dark = true,
+    surface = Color(0xFF0E1728).copy(alpha = 0.62f),
+    surfaceStrong = Color(0xFF152138).copy(alpha = 0.85f),
+    stroke = Color.White.copy(alpha = 0.13f),
+    highlight = Color.White.copy(alpha = 0.22f),
+    shadow = Color.Black.copy(alpha = 0.45f)
+)
+
+private val LightTokens = GlassTokens(
+    dark = false,
+    surface = Color.White.copy(alpha = 0.68f),
+    surfaceStrong = Color.White.copy(alpha = 0.90f),
+    stroke = Color(0xFF1D4ED8).copy(alpha = 0.10f),
+    highlight = Color.White.copy(alpha = 0.95f),
+    shadow = Color(0xFF1E3A8A).copy(alpha = 0.12f)
+)
+
+/**
+ * Accents are painted as text and icons on a low-alpha wash of themselves. On a light surface the
+ * pastel lands at 1.5–2.5:1, so it is mixed toward the ink colour; on dark, indigo lands at 4.47:1,
+ * just under AA, so every accent is lifted slightly. `ContrastTest` holds both directions.
+ */
+internal fun tintFor(color: Color, dark: Boolean): Color =
+    if (dark) lerp(color, Color.White, 0.12f) else lerp(color, LightScheme.onSurface, 0.55f)
+
+@Composable
+fun tintOnSurface(color: Color): Color = tintFor(color, LocalGlass.current.dark)
+
 @Composable
 fun UltraGitTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
-    val tokens = if (darkTheme) {
-        GlassTokens(
-            dark = true,
-            surface = Color(0xFF0E1728).copy(alpha = 0.62f),
-            surfaceStrong = Color(0xFF152138).copy(alpha = 0.85f),
-            stroke = Color.White.copy(alpha = 0.13f),
-            highlight = Color.White.copy(alpha = 0.22f),
-            shadow = Color.Black.copy(alpha = 0.45f)
-        )
-    } else {
-        GlassTokens(
-            dark = false,
-            surface = Color.White.copy(alpha = 0.68f),
-            surfaceStrong = Color.White.copy(alpha = 0.90f),
-            stroke = Color(0xFF1D4ED8).copy(alpha = 0.10f),
-            highlight = Color.White.copy(alpha = 0.95f),
-            shadow = Color(0xFF1E3A8A).copy(alpha = 0.12f)
-        )
-    }
+    val tokens = glassTokensFor(darkTheme)
     SystemBarsEffect(darkTheme)
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkScheme else LightScheme,
+        colorScheme = schemeFor(darkTheme),
         typography = AppTypography,
         shapes = AppShapes
     ) {
