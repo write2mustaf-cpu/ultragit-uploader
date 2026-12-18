@@ -28,8 +28,10 @@ import dev.ultragit.uploader.net.GhAsset
 import dev.ultragit.uploader.net.GhBranch
 import dev.ultragit.uploader.core.LocalizedException
 import dev.ultragit.uploader.net.GhContentEntry
+import dev.ultragit.uploader.net.DeletePlan
 import dev.ultragit.uploader.net.MovePlan
 import dev.ultragit.uploader.ui.components.FolderDeletion
+import dev.ultragit.uploader.ui.components.SelectionDeletion
 import dev.ultragit.uploader.net.GhRateResource
 import dev.ultragit.uploader.net.GhRelease
 import dev.ultragit.uploader.net.GhRepo
@@ -138,6 +140,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     val filesError = MutableStateFlow<String?>(null)
     /** A folder waiting for the user's confirmation, with the number of files it will remove. */
     val folderDeletion = MutableStateFlow<FolderDeletion?>(null)
+    val selectionDeletion = MutableStateFlow<SelectionDeletion?>(null)
 
     val restoreState = MutableStateFlow(RestoreState())
     val verifyingReleaseId = MutableStateFlow<Long?>(null)
@@ -743,6 +746,56 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                         friendly(failure)
                     }
                 }
+            filesBusy.value = false
+        }
+    }
+
+    /**
+     * Deletes the picked rows in one commit. The count is only known after one tree request (a
+     * folder stands for all its files), and it is what the confirmation says.
+     */
+    fun requestSelectionDelete(entries: List<GhContentEntry>) {
+        val repo = filesRepo.value ?: return
+        val branch = filesBranch.value
+        if (entries.isEmpty()) return
+        filesBusy.value = true
+        safeLaunch {
+            runCatching {
+                val tree = container.api.listTree(ownerOf(repo), repo.name, branch)
+                if (tree.truncated) {
+                    throw LocalizedException(container.context.getString(R.string.tree_truncated))
+                }
+                DeletePlan.paths(entries, tree.tree)
+            }.onSuccess { paths ->
+                if (paths.isEmpty()) {
+                    filesError.value = null
+                    loadFiles()
+                } else {
+                    selectionDeletion.value = SelectionDeletion(paths.size, paths)
+                }
+            }.onFailure { filesError.value = friendly(it) }
+            filesBusy.value = false
+        }
+    }
+
+    fun cancelSelectionDelete() {
+        selectionDeletion.value = null
+    }
+
+    fun confirmSelectionDelete() {
+        val pending = selectionDeletion.value ?: return
+        selectionDeletion.value = null
+        val repo = filesRepo.value ?: return
+        val branch = filesBranch.value
+        val message = container.context.getString(R.string.commit_delete_selection, pending.count)
+        filesBusy.value = true
+        safeLaunch {
+            runCatching {
+                container.api.deletePathsInOneCommit(ownerOf(repo), repo.name, branch, pending.paths, message)
+            }.onSuccess {
+                detailMessage.value = "SELECTION_DELETED:${pending.count}"
+                loadFiles()
+            }.onFailure { filesError.value = friendly(it) }
             filesBusy.value = false
         }
     }

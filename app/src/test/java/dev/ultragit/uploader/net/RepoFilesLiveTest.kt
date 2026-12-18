@@ -7,6 +7,8 @@ import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -177,6 +179,43 @@ class RepoFilesLiveTest {
                 listOf(before),
                 api.getCommit(owner, repo, head).parents.map { it.sha }
             )
+        } finally {
+            runCatching { api.deleteRef(owner, repo, branch) }
+        }
+    }
+
+    @Test
+    fun `a folder and a file go in one commit, and the sibling survives`() = runBlocking {
+        val (owner, repo) = slug!!.split("/")
+        val api = GitHubApi(ApiConfig(), { token }, OkHttpClient(), SpeedLimiter(0))
+        val repoInfo = api.getRepo(owner, repo)
+        val base = api.getBranch(owner, repo, repoInfo.defaultBranch)?.commit?.sha
+            ?: error("no default branch")
+        val branch = "ultragit-mixed-${System.currentTimeMillis()}"
+        api.createRef(owner, repo, branch, base)
+        val stamp = System.currentTimeMillis()
+        val folder = "ultragit-mixed-$stamp/folder"
+        try {
+            val paths = listOf("$folder/a.txt", "$folder/deep/b.txt", "ultragit-mixed-$stamp/loose.txt", "ultragit-mixed-$stamp/keep.txt")
+            paths.forEach { path ->
+                api.putFile(owner, repo, path, Base64Codec.encode(path.toByteArray()), "Add $path", branch)
+            }
+            val tree = api.listTree(owner, repo, branch).tree
+            val picked = listOf(
+                GhContentEntry(name = "folder", path = folder, sha = "t", type = "dir"),
+                GhContentEntry(name = "loose.txt", path = "ultragit-mixed-$stamp/loose.txt", sha = "b", type = "file")
+            )
+            val doomed = DeletePlan.paths(picked, tree)
+            assertEquals(3, doomed.size)
+            val before = api.getBranch(owner, repo, branch)!!.commit.sha
+
+            api.deletePathsInOneCommit(owner, repo, branch, doomed, "Delete a folder and a file")
+
+            assertTrue(api.listContents(owner, repo, folder, branch).isEmpty())
+            assertNull(api.getFileSha(owner, repo, "ultragit-mixed-$stamp/loose.txt", branch))
+            assertNotNull("the unpicked sibling stays", api.getFileSha(owner, repo, "ultragit-mixed-$stamp/keep.txt", branch))
+            val head = api.getBranch(owner, repo, branch)!!.commit.sha
+            assertEquals("one commit for the batch", listOf(before), api.getCommit(owner, repo, head).parents.map { it.sha })
         } finally {
             runCatching { api.deleteRef(owner, repo, branch) }
         }

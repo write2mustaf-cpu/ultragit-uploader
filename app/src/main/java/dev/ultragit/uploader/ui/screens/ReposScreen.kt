@@ -215,6 +215,7 @@ private fun RepoDetailDialog(
     val filesBusy by vm.filesBusy.collectAsStateWithLifecycle()
     val filesBranches by vm.filesBranches.collectAsStateWithLifecycle()
     val folderDeletion by vm.folderDeletion.collectAsStateWithLifecycle()
+    val selectionDeletion by vm.selectionDeletion.collectAsStateWithLifecycle()
     val filesError by vm.filesError.collectAsStateWithLifecycle()
     val detailMessage by vm.detailMessage.collectAsStateWithLifecycle()
 
@@ -273,7 +274,11 @@ private fun RepoDetailDialog(
             onConfirmFolderDelete = { vm.confirmFolderDelete() },
             onCancelFolderDelete = { vm.cancelFolderDelete() },
             onRename = { entry, newPath -> vm.renameRepoEntry(entry, newPath) },
-            onMoveSelection = { picked, folder -> vm.moveRepoEntries(picked, folder) }
+            onMoveSelection = { picked, folder -> vm.moveRepoEntries(picked, folder) },
+            onDeleteSelection = { picked -> vm.requestSelectionDelete(picked) },
+            selectionDeletion = selectionDeletion,
+            onConfirmSelectionDelete = { vm.confirmSelectionDelete() },
+            onCancelSelectionDelete = { vm.cancelSelectionDelete() }
         )
     }
 

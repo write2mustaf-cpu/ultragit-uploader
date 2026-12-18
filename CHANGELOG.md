@@ -4,6 +4,28 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.0] — 2026-12-18
+
+Selection mode could only move. Cleaning a repository still meant one commit per file.
+
+### Added
+- **Delete a mixed selection in one commit.** Files and folders are picked together, a folder stands
+  for the blobs under it, and the confirmation names the real count — so "delete 2" can honestly say
+  seven files. One tree write, one commit, the rows you did not pick are untouched.
+- `DeletePlan` — the expansion rules (folder = its blobs, a row that is gone contributes nothing, a
+  folder named `docs` never swallows `docs2/…`) — is a pure function with its own tests.
+
+### Fixed
+- The selection bar clipped "Move" into a single letter on a 320dp phone. The cancel label now steps
+  aside below 360dp — the header's ✕ already cancels — so both actions stay whole.
+
+### Verified
+- `DeletePlanTest` (5), `RepoFilesDialogTest` (20, incl. the delete callback and the confirmation),
+  `RepoFilesLiveTest` (6, ran against github.com: folder + loose file deleted in one commit, sibling
+  survives, one parent).
+- Screenshots: `31-delete-selection-confirm.png`, `32-repo-files-selected-320.png`.
+- Full suite: 350 tests, 0 failures.
+
 ## [2.6.0] — 2026-12-18
 
 Moving forty files used to mean forty commits — or forty taps in a file browser that could only

@@ -2,6 +2,7 @@ package dev.ultragit.uploader.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -67,6 +68,9 @@ import dev.ultragit.uploader.ui.theme.glass
 /** A folder the user asked to delete, with the exact paths that will go in one commit. */
 data class FolderDeletion(val path: String, val count: Int, val paths: List<String> = emptyList())
 
+/** What a batch delete will drop, counted after the folders were expanded into their files. */
+data class SelectionDeletion(val count: Int, val paths: List<String> = emptyList())
+
 /**
  * One directory of a branch, with a delete action per file.
  *
@@ -92,6 +96,10 @@ fun RepoFilesDialog(
     onDeleteFolder: (GhContentEntry) -> Unit = {},
     onRename: (GhContentEntry, String) -> Unit = { _, _ -> },
     onMoveSelection: (List<GhContentEntry>, String) -> Unit = { _, _ -> },
+    onDeleteSelection: (List<GhContentEntry>) -> Unit = {},
+    selectionDeletion: SelectionDeletion? = null,
+    onConfirmSelectionDelete: () -> Unit = {},
+    onCancelSelectionDelete: () -> Unit = {},
     onConfirmFolderDelete: () -> Unit = {},
     onCancelFolderDelete: () -> Unit = {}
 ) {
@@ -115,7 +123,11 @@ fun RepoFilesDialog(
             onConfirmFolderDelete = onConfirmFolderDelete,
             onCancelFolderDelete = onCancelFolderDelete,
             onRename = onRename,
-            onMoveSelection = onMoveSelection
+            onMoveSelection = onMoveSelection,
+            onDeleteSelection = onDeleteSelection,
+            selectionDeletion = selectionDeletion,
+            onConfirmSelectionDelete = onConfirmSelectionDelete,
+            onCancelSelectionDelete = onCancelSelectionDelete
         )
     }
 }
@@ -141,7 +153,11 @@ fun RepoFilesCard(
     onConfirmFolderDelete: () -> Unit = {},
     onCancelFolderDelete: () -> Unit = {},
     onRename: (GhContentEntry, String) -> Unit = { _, _ -> },
-    onMoveSelection: (List<GhContentEntry>, String) -> Unit = { _, _ -> }
+    onMoveSelection: (List<GhContentEntry>, String) -> Unit = { _, _ -> },
+    onDeleteSelection: (List<GhContentEntry>) -> Unit = {},
+    selectionDeletion: SelectionDeletion? = null,
+    onConfirmSelectionDelete: () -> Unit = {},
+    onCancelSelectionDelete: () -> Unit = {}
 ) {
     var deleteTarget by remember { mutableStateOf<GhContentEntry?>(null) }
     var renameTarget by remember { mutableStateOf<GhContentEntry?>(null) }
@@ -174,6 +190,15 @@ fun RepoFilesCard(
             confirmLabel = stringResource(R.string.rename),
             onConfirm = { newPath -> onRename(target, newPath) },
             onDismiss = { renameTarget = null }
+        )
+    }
+
+    selectionDeletion?.let { pending ->
+        ConfirmDialog(
+            title = stringResource(R.string.delete_selection, pending.count),
+            text = stringResource(R.string.delete_selection_confirm, pending.count, branch),
+            onConfirm = onConfirmSelectionDelete,
+            onDismiss = onCancelSelectionDelete
         )
     }
 
@@ -355,18 +380,32 @@ fun RepoFilesCard(
                     }
                 }
                 if (selecting && chosen.isNotEmpty()) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(onClick = { selecting = false; selected = emptySet() }) {
-                            Text(stringResource(R.string.cancel_selection), maxLines = 1)
-                        }
-                        TextButton(onClick = { moveOpen = true }, enabled = !busy) {
-                            Icon(Icons.Filled.DriveFileMove, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.move_selected, chosen.size), maxLines = 1)
+                    // The header's ✕ is the cancel affordance, so the label can step aside when the
+                    // bar would otherwise clip "Move" on a 320dp phone.
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        val roomForCancel = maxWidth >= 360.dp
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (roomForCancel) {
+                                TextButton(onClick = { selecting = false; selected = emptySet() }) {
+                                    Text(stringResource(R.string.cancel_selection), maxLines = 1)
+                                }
+                            }
+                            TextButton(onClick = { onDeleteSelection(chosen) }, enabled = !busy) {
+                                Text(
+                                    stringResource(R.string.delete_selection, chosen.size),
+                                    color = MaterialTheme.colorScheme.error,
+                                    maxLines = 1
+                                )
+                            }
+                            TextButton(onClick = { moveOpen = true }, enabled = !busy) {
+                                Icon(Icons.Filled.DriveFileMove, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.move_selected, chosen.size), maxLines = 1)
+                            }
                         }
                     }
                 }

@@ -110,6 +110,10 @@
     <string name="repo_files">الملفات</string>
     <string name="repo_files_hint">تصفَّح فرعاً واحذف ملفاً دون مغادرة التطبيق</string>
     <string name="switch_branch">تبديل الفرع</string>
+    <string name="delete_selection">حذف %1$d…</string>
+    <string name="delete_selection_confirm">حذف %1$d ملفاً في التزام واحد على %2$s؟\nلا يمكن التراجع.</string>
+    <string name="commit_delete_selection">حذف %1$d ملفات</string>
+    <string name="selection_deleted">تم حذف %1$d ملفاً</string>
     <string name="select_files">تحديد</string>
     <string name="cancel_selection">إلغاء التحديد</string>
     <string name="select_entry">تحديد %1$s</string>

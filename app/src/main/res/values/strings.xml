@@ -115,6 +115,10 @@
     <string name="repo_files">Files</string>
     <string name="repo_files_hint">Browse a branch and delete a file without leaving the app</string>
     <string name="switch_branch">Switch branch</string>
+    <string name="delete_selection">Delete %1$d…</string>
+    <string name="delete_selection_confirm">Delete %1$d files in one commit on %2$s?\nThis cannot be undone.</string>
+    <string name="commit_delete_selection">Delete %1$d files</string>
+    <string name="selection_deleted">Deleted %1$d files</string>
     <string name="select_files">Select</string>
     <string name="cancel_selection">Cancel selection</string>
     <string name="select_entry">Select %1$s</string>

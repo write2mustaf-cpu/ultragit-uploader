@@ -118,6 +118,8 @@ fun errorText(code: String?): String {
         key.startsWith("FOLDER_DELETED:") ->
             stringResource(R.string.folder_deleted, key.substringAfter(':').toIntOrNull() ?: 0)
         key.startsWith("RENAMED:") -> stringResource(R.string.renamed, key.substringAfterLast(':'))
+        key.startsWith("SELECTION_DELETED:") ->
+            stringResource(R.string.selection_deleted, key.substringAfter(':').toIntOrNull() ?: 0)
         key.startsWith("MOVED:") -> movedText(
             key.substringAfter(':').substringBefore('|').toIntOrNull() ?: 0,
             key.substringAfter('|', "")
@@ -217,6 +219,8 @@ fun messageText(context: android.content.Context, code: String?): String {
         key.startsWith("FOLDER_DELETED:") ->
             context.getString(R.string.folder_deleted, key.substringAfter(':').toIntOrNull() ?: 0)
         key.startsWith("RENAMED:") -> context.getString(R.string.renamed, key.substringAfterLast(':'))
+        key.startsWith("SELECTION_DELETED:") ->
+            context.getString(R.string.selection_deleted, key.substringAfter(':').toIntOrNull() ?: 0)
         key.startsWith("MOVED:") -> {
             val count = key.substringAfter(':').substringBefore('|').toIntOrNull() ?: 0
             val dest = key.substringAfter('|', "")

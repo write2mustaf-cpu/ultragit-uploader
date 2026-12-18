@@ -4,7 +4,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +20,7 @@ import dev.ultragit.uploader.net.GhContentEntry
 import dev.ultragit.uploader.testutil.capture
 import dev.ultragit.uploader.testutil.captureDialog
 import dev.ultragit.uploader.ui.components.RepoFilesCard
+import dev.ultragit.uploader.ui.components.SelectionDeletion
 import dev.ultragit.uploader.ui.theme.UltraGitTheme
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -40,13 +43,14 @@ class RepoRenameScreenshotTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private fun showCard() {
+    private fun showCard(selectionDeletion: SelectionDeletion? = null, narrow: Boolean = false) {
         rule.setContent {
             UltraGitTheme(darkTheme = false) {
                 Box(
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
+                    Box(Modifier.then(if (narrow) Modifier.width(320.dp) else Modifier.fillMaxWidth())) {
                     RepoFilesCard(
                         repoName = "write2mustaf-cpu/ultragit-uploader",
                         branch = "main",
@@ -68,8 +72,10 @@ class RepoRenameScreenshotTest {
                         onRefresh = {},
                         onDelete = {},
                         onDismiss = {},
-                        onRename = { _, _ -> }
+                        onRename = { _, _ -> },
+                        selectionDeletion = selectionDeletion
                     )
+                    }
                 }
             }
         }
@@ -84,7 +90,28 @@ class RepoRenameScreenshotTest {
         rule.onNodeWithContentDescription("Select UltraGit-Uploader-2.4.2-release.apk").performClick()
         // Assert before drawing: a picture of the wrong state is worse than no picture.
         rule.onNodeWithText("Move 2…").assertExists()
+        rule.onNodeWithText("Delete 2…").assertExists()
         capture(rule.activity, "29-repo-files-selected")
+    }
+
+    @Test
+    fun `capture the selection bar at the 320dp floor`() {
+        assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
+        showCard(narrow = true)
+        rule.onNodeWithContentDescription("Select").performClick()
+        rule.onNodeWithContentDescription("Select docs").performClick()
+        rule.onNodeWithContentDescription("Select UltraGit-Uploader-2.4.2-release.apk").performClick()
+        rule.onNodeWithText("Delete 2…").assertExists()
+        rule.onNodeWithText("Move 2…").assertExists()
+        capture(rule.activity, "32-repo-files-selected-320")
+    }
+
+    @Test
+    fun `capture the batch delete confirmation`() {
+        assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
+        showCard(selectionDeletion = SelectionDeletion(count = 7, paths = List(7) { "p$it" }))
+        rule.onNodeWithText("Delete 7 files in one commit on main?", substring = true).assertExists()
+        captureDialog("31-delete-selection-confirm")
     }
 
     @Test
@@ -133,7 +160,7 @@ class RepoRenameScreenshotTest {
                         onRefresh = {},
                         onDelete = {},
                         onDismiss = {},
-                        onRename = { _, _ -> }
+                        onRename = { _, _ -> },
                     )
                 }
             }

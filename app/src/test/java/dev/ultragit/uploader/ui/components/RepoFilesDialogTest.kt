@@ -59,7 +59,11 @@ class RepoFilesDialogTest {
         onConfirmFolderDelete: () -> Unit = {},
         onCancelFolderDelete: () -> Unit = {},
         onRename: (GhContentEntry, String) -> Unit = { _, _ -> },
-        onMoveSelection: (List<GhContentEntry>, String) -> Unit = { _, _ -> }
+        onMoveSelection: (List<GhContentEntry>, String) -> Unit = { _, _ -> },
+        onDeleteSelection: (List<GhContentEntry>) -> Unit = {},
+        selectionDeletion: SelectionDeletion? = null,
+        onConfirmSelectionDelete: () -> Unit = {},
+        onCancelSelectionDelete: () -> Unit = {}
     ) {
         rule.setContent {
             RepoFilesDialog(
@@ -81,7 +85,11 @@ class RepoFilesDialogTest {
                 onConfirmFolderDelete = onConfirmFolderDelete,
                 onCancelFolderDelete = onCancelFolderDelete,
                 onRename = onRename,
-                onMoveSelection = onMoveSelection
+                onMoveSelection = onMoveSelection,
+                onDeleteSelection = onDeleteSelection,
+                selectionDeletion = selectionDeletion,
+                onConfirmSelectionDelete = onConfirmSelectionDelete,
+                onCancelSelectionDelete = onCancelSelectionDelete
             )
         }
     }
@@ -203,7 +211,9 @@ class RepoFilesDialogTest {
         rule.onNodeWithContentDescription("Select docs").performClick()
 
         rule.onNodeWithText("Move 2…").assertExists()
-        rule.onNodeWithText("Cancel selection").assertExists()
+        // The cancel label shares its space with the actions and drops out on a narrow screen; the
+        // header's close button is always there.
+        rule.onNodeWithContentDescription("Cancel selection").assertExists()
     }
 
     @Test
@@ -228,6 +238,37 @@ class RepoFilesDialogTest {
 
         rule.onNodeWithText("Move 1…").assertDoesNotExist()
         rule.onNodeWithContentDescription("Select").assertExists()
+    }
+
+    @Test
+    fun `the selection bar offers a delete for the picked rows`() {
+        var asked: List<GhContentEntry>? = null
+        render(onDeleteSelection = { asked = it })
+
+        rule.onNodeWithContentDescription("Select").performClick()
+        rule.onNodeWithContentDescription("Select docs").performClick()
+        rule.onNodeWithContentDescription("Select app-release.apk").performClick()
+        rule.onNodeWithText("Delete 2…").performClick()
+
+        assertEquals(listOf("docs", "build/app-release.apk"), asked?.map { it.path })
+    }
+
+    @Test
+    fun `a batch delete asks first and names the count`() {
+        render(selectionDeletion = SelectionDeletion(count = 7, paths = listOf("a", "b")))
+
+        rule.onNodeWithText("Delete 7…").assertExists()
+        rule.onNodeWithText("Delete 7 files in one commit on main?", substring = true).assertExists()
+    }
+
+    @Test
+    fun `confirming a batch delete reports once`() {
+        var confirmed = 0
+        render(selectionDeletion = SelectionDeletion(count = 3), onConfirmSelectionDelete = { confirmed++ })
+
+        rule.onNode(hasText("Delete") and hasClickAction()).performClick()
+
+        assertEquals(1, confirmed)
     }
 
     @Test
