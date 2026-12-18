@@ -38,7 +38,11 @@ trap 'git worktree remove --force "$worktree"' EXIT
 
 (
     cd "$worktree"
-    git checkout --orphan "$BRANCH" >/dev/null 2>&1 || git checkout "$BRANCH"
+    if git fetch -q origin "$BRANCH" 2>/dev/null; then
+        git checkout -q -B "$BRANCH" "origin/$BRANCH"
+    else
+        git checkout -q --orphan "$BRANCH"
+    fi
     git rm -rf . -q
     cp -r "$ROOT/fdroid/repo" repo
     cp "$ROOT/fdroid/README.published.md" README.md
