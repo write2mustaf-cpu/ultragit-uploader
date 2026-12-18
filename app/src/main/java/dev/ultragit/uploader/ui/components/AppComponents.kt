@@ -25,6 +25,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -465,6 +469,58 @@ fun KeyValueRow(label: String, value: String, modifier: Modifier = Modifier, val
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 12.dp)
+        )
+    }
+}
+
+/**
+ * One permission, as the sign-in sheet explains it and as the account card reports it.
+ * `granted == null` means GitHub sent no scope header, so the row shows a neutral marker instead of
+ * claiming the permission is missing.
+ */
+@Composable
+fun PermissionRow(
+    title: String,
+    body: String,
+    required: Boolean,
+    granted: Boolean?,
+    modifier: Modifier = Modifier
+) {
+    val surfaces = LocalSurfaces.current
+    val marker = when (granted) {
+        true -> Icons.Filled.Check
+        false -> Icons.Filled.Close
+        null -> Icons.Outlined.RadioButtonUnchecked
+    }
+    val markerColor = when (granted) {
+        true -> surfaces.success
+        false -> MaterialTheme.colorScheme.error
+        null -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Icon(marker, contentDescription = null, tint = markerColor, modifier = Modifier.padding(top = 2.dp).size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.labelLarge)
+            Text(
+                body,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        StatusPill(
+            text = when {
+                granted == true -> stringResource(R.string.permission_granted)
+                !required -> stringResource(R.string.permission_optional)
+                granted == false -> stringResource(R.string.permission_missing)
+                else -> stringResource(R.string.permission_required)
+            },
+            color = when {
+                granted == true -> surfaces.success
+                granted == false && required -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
         )
     }
 }

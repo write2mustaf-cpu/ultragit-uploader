@@ -40,6 +40,9 @@ import dev.ultragit.uploader.ui.components.ChipFlow
 import dev.ultragit.uploader.ui.components.AppCard
 import dev.ultragit.uploader.ui.components.AppChip
 import dev.ultragit.uploader.ui.components.ScreenHeading
+import dev.ultragit.uploader.ui.components.PermissionRow
+import dev.ultragit.uploader.core.TokenInspector
+import dev.ultragit.uploader.data.AuthState
 import dev.ultragit.uploader.ui.components.IconBubble
 import dev.ultragit.uploader.ui.components.KeyValueRow
 import dev.ultragit.uploader.ui.components.SectionHeader
@@ -90,36 +93,7 @@ fun SettingsScreen(
 
         item { SectionHeader(title = stringResource(R.string.account)) }
         item {
-            AppCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBubble(Icons.Filled.AccountCircle, Sky, size = 42.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = auth.login ?: stringResource(R.string.not_connected),
-                            style = MaterialTheme.typography.titleSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = if (auth.isConnected) stringResource(R.string.auth_ok) else stringResource(R.string.auth_required),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (auth.isConnected) {
-                        TextButton(onClick = { vm.signOut() }) { Text(stringResource(R.string.sign_out)) }
-                    } else {
-                        PrimaryButton(onClick = onSignIn) { Text(stringResource(R.string.sign_in)) }
-                    }
-                }
-                if (auth.isConnected) {
-                    Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.token_label) + " · " + stringResource(R.string.oauth_device_flow))
-                    }
-                }
-            }
+            AccountCard(auth = auth, onSignIn = onSignIn, onSignOut = { vm.signOut() })
         }
 
         item { SectionHeader(title = stringResource(R.string.theme)) }
@@ -443,4 +417,80 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         AppSwitch(checked = checked, onCheckedChange = onChange)
     }
+}
+
+@Composable
+fun AccountCard(auth: AuthState, onSignIn: () -> Unit, onSignOut: () -> Unit) {
+    AppCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBubble(Icons.Filled.AccountCircle, Sky, size = 42.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = auth.login ?: stringResource(R.string.not_connected),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (auth.isConnected) stringResource(R.string.auth_ok, auth.login.orEmpty()) else stringResource(R.string.auth_required),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (auth.isConnected) {
+                    TextButton(onClick = onSignOut) { Text(stringResource(R.string.sign_out)) }
+                } else {
+                    PrimaryButton(onClick = onSignIn) { Text(stringResource(R.string.sign_in)) }
+                }
+            }
+            val report = auth.report
+            if (auth.isConnected && report != null) {
+                Spacer(Modifier.height(10.dp))
+                KeyValueRow(
+                    label = stringResource(R.string.account_token),
+                    value = report.fingerprint + " · " + report.kind.name.lowercase().replace('_', ' ')
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    stringResource(R.string.account_permissions),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                report.rows.forEach { row ->
+                    PermissionRow(
+                        title = stringResource(
+                            if (row.name == TokenInspector.REPO) R.string.permission_repo_title
+                            else R.string.permission_workflow_title
+                        ),
+                        body = stringResource(
+                            if (row.name == TokenInspector.REPO) R.string.permission_repo_body
+                            else R.string.permission_workflow_body
+                        ),
+                        required = row.required,
+                        granted = row.granted,
+                        modifier = Modifier.padding(vertical = 6.dp)
+                    )
+                }
+                if (report.header == null) {
+                    Text(
+                        stringResource(R.string.permission_unknown),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (report.missingRequired.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    PrimaryButton(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.grant_missing))
+                    }
+                }
+            }
+            if (auth.isConnected) {
+                Spacer(Modifier.height(6.dp))
+                TextButton(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.oauth_device_flow))
+                }
+            }
+}
 }

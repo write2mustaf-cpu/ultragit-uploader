@@ -154,7 +154,7 @@ fun HomeScreen(
             }
         }
 
-        if (Tokens.canWrite(auth.scopes) == false) {
+        if (auth.report?.canWrite == false) {
             item {
                 Banner(
                     text = stringResource(R.string.token_no_write_scope),

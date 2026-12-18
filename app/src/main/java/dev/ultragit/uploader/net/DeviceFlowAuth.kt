@@ -15,7 +15,9 @@ import java.io.IOException
  */
 class DeviceFlowAuth(
     private val http: OkHttpClient,
-    private val config: ApiConfig = ApiConfig()
+    private val config: ApiConfig = ApiConfig(),
+    /** The poll interval, injectable so a test does not wait fifteen real seconds. */
+    private val sleep: suspend (millis: Long) -> Unit = { delay(it) }
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -45,8 +47,11 @@ class DeviceFlowAuth(
     ): String {
         var interval = device.interval.coerceAtLeast(5).toLong()
         val deadline = System.currentTimeMillis() + device.expiresIn * 1000L
+        // The user is in a browser approving the app; a tunnel or a hand-over between Wi-Fi and
+        // mobile data must not throw the approval away.
+        var transientFailures = 0
         while (System.currentTimeMillis() < deadline) {
-            delay(interval * 1000L)
+            sleep(interval * 1000L)
             onTick(((deadline - System.currentTimeMillis()) / 1000L).toInt())
             val body = FormBody.Builder()
                 .add("client_id", clientId)
@@ -58,7 +63,14 @@ class DeviceFlowAuth(
                 .header("Accept", "application/json")
                 .post(body)
                 .build()
-            val response = json.decodeFromString(AccessTokenResponse.serializer(), execute(request))
+            val response = try {
+                json.decodeFromString(AccessTokenResponse.serializer(), execute(request))
+            } catch (e: IOException) {
+                if (++transientFailures > MAX_TRANSIENT_FAILURES) throw e
+                interval = (interval + 2).coerceAtMost(30)
+                continue
+            }
+            transientFailures = 0
             response.accessToken?.let { return it }
             when (response.error) {
                 "authorization_pending" -> Unit
@@ -70,6 +82,10 @@ class DeviceFlowAuth(
             }
         }
         throw IOException("Device code expired, start again")
+    }
+
+    private companion object {
+        const val MAX_TRANSIENT_FAILURES = 4
     }
 
     private suspend fun execute(request: Request): String = withContext(Dispatchers.IO) {

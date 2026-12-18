@@ -3,6 +3,7 @@ package dev.ultragit.uploader.data
 import dev.ultragit.uploader.data.db.LogDao
 import dev.ultragit.uploader.data.db.LogEntity
 import dev.ultragit.uploader.net.ApiConfig
+import dev.ultragit.uploader.net.DeviceFlowAuth
 import dev.ultragit.uploader.net.GitHubApi
 import dev.ultragit.uploader.net.GitHubException
 import dev.ultragit.uploader.util.AppLogger
@@ -112,5 +113,94 @@ class AuthRepositoryTest {
         assertFalse("the UI must go back to signed out", repo.state.value.isConnected)
         assertEquals("AUTH_INVALID", repo.state.value.error)
         assertTrue("no login may survive the failure", store.login.isNullOrBlank())
+    }
+
+    @Test
+    fun `the scopes GitHub reports become a report the UI can render`() {
+        server.enqueue(
+            MockResponse()
+                .setHeader("x-oauth-scopes", "repo, workflow")
+                .setBody("""{"login":"octocat","id":1,"avatar_url":"https://x/y.png"}""")
+        )
+
+        val repo = repo()
+        runBlocking { repo.signInWithToken("ghp_" + "s".repeat(36)) }
+
+        val report = repo.state.value.report
+        assertEquals(setOf("repo", "workflow"), report?.granted)
+        assertEquals("ghp_…ssss", report?.fingerprint)
+        assertEquals(true, report?.canWrite)
+        assertTrue(report?.missingRequired.orEmpty().isEmpty())
+        assertFalse(repo.state.value.needsWriteScope)
+    }
+
+    @Test
+    fun `a token without the repo scope is flagged before an upload starts`() {
+        server.enqueue(
+            MockResponse()
+                .setHeader("x-oauth-scopes", "read:user")
+                .setBody("""{"login":"octocat","id":1,"avatar_url":"https://x/y.png"}""")
+        )
+
+        val repo = repo()
+        runBlocking { repo.signInWithToken("ghp_" + "r".repeat(36)) }
+
+        assertEquals(listOf("repo"), repo.state.value.report?.missingRequired)
+        assertTrue("a read-only token must be caught up front", repo.state.value.needsWriteScope)
+    }
+
+    @Test
+    fun `the device flow asks GitHub for both scopes in one approval`() {
+        server.enqueue(
+            MockResponse().setHeader("Content-Type", "application/json").setBody(
+                """{"device_code":"dev-1","user_code":"ABCD-1234","expires_in":900,"interval":5}"""
+            )
+        )
+        server.enqueue(
+            MockResponse().setHeader("Content-Type", "application/json")
+                .setBody("""{"access_token":"gho_x","token_type":"bearer","scope":"repo,workflow"}""")
+        )
+        server.enqueue(
+            MockResponse()
+                .setHeader("x-oauth-scopes", "repo,workflow")
+                .setBody("""{"login":"octocat","id":1,"avatar_url":"https://x/y.png"}""")
+        )
+        val base = server.url("/").toString().trimEnd('/')
+        val config = ApiConfig(apiBaseUrl = base, oauthBaseUrl = base)
+        val http = OkHttpClient()
+        val repo = AuthRepository(
+            vault = store,
+            apiFactory = { GitHubApi(config, { store.saved }, http) },
+            tokenApiFactory = { token -> GitHubApi(config, { token }, http) },
+            deviceFlowFactory = { DeviceFlowAuth(http, config, sleep = { }) },
+            logger = AppLogger(SilentLogDao(), CoroutineScope(Dispatchers.IO))
+        )
+
+        var code = ""
+        runBlocking { repo.signInWithDeviceFlow("client-1") { code = it.userCode } }
+
+        assertEquals("ABCD-1234", code)
+        val codeRequest = server.takeRequest()
+        assertEquals("/login/device/code", codeRequest.path)
+        assertTrue(
+            "one approval has to cover both scopes",
+            codeRequest.body.readUtf8().contains("scope=repo%2Cworkflow")
+        )
+        assertEquals("/login/oauth/access_token", server.takeRequest().path)
+        assertEquals("gho_x", store.saved)
+        assertEquals(true, repo.state.value.report?.canWrite)
+    }
+
+    @Test
+    fun `a fine-grained token is not called read-only without evidence`() {
+        server.enqueue(
+            MockResponse().setBody("""{"login":"octocat","id":1,"avatar_url":"https://x/y.png"}""")
+        )
+
+        val repo = repo()
+        runBlocking { repo.signInWithToken("github_pat_" + "f".repeat(22)) }
+
+        assertNull(repo.state.value.report?.granted)
+        assertFalse("unknown scopes must never block an upload", repo.state.value.needsWriteScope)
     }
 }

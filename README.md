@@ -446,10 +446,24 @@ the PNGs. Regenerate them with `./gradlew :app:testDebugUnitTest -Pscreenshots=1
 | --- |
 | ![Dark dashboard](docs/screenshots/9-dark-dashboard.png) |
 
+| Signing in: one tap, and the permissions are named first | A token GitHub reports as read-only |
+| --- | --- |
+| ![The sign-in sheet listing the repo and workflow scopes, with the one-time client id field](docs/screenshots/33-sign-in.png) | ![The same sheet with repo marked Not granted](docs/screenshots/34-sign-in-missing-repo.png) |
+
+| The same sheet in the dark theme | In Arabic, right to left |
+| --- | --- |
+| ![Dark sign-in sheet](docs/screenshots/35-sign-in-dark.png) | ![The sign-in sheet in Arabic](docs/screenshots/36-sign-in-arabic.png) |
+
+| Account card: fingerprint and granted permissions | An App token, whose scopes GitHub does not report |
+| --- | --- |
+| ![The account card showing ghp_…aaaa · classic with both scopes Granted](docs/screenshots/37-account-card.png) | ![The account card for a ghu_ token, scopes unknown rather than denied](docs/screenshots/38-account-card-app-token.png) |
+
 ## Security and privacy
 
 - Tokens live in `EncryptedSharedPreferences` backed by the Android Keystore (AES-256-GCM), and are
-  never written to logs, the database or crash messages.
+  never written to logs, the database or crash messages. The account card shows a fingerprint
+  (`ghp_…a1b2`), never the value.
+- The OAuth device flow uses a public client id only: no client secret is embedded, stored or sent.
 - The app talks **only** to `api.github.com` / `uploads.github.com` (or the GitHub Enterprise host
   you configure). There is no proxy, analytics or telemetry endpoint.
 - Files are opened read-only; the original is never modified or deleted. Chunk files created during
@@ -541,9 +555,37 @@ The keystore and its password are git-ignored. Back them up — losing them mean
 updates for an already-installed app. For CI, provide `ULTRAGIT_STORE_PASSWORD` /
 `ULTRAGIT_KEY_PASSWORD` and a base64-decoded keystore at `signing/ultragit-release.jks`.
 
-Optional: pass `-Pultragit.oauthClientId=Iv1.…` (or `ULTRAGIT_OAUTH_CLIENT_ID`) to bake in a GitHub
-OAuth App client id for the device-flow login. Without it, the app uses a Personal Access Token —
-paste it in Settings; it is encrypted at rest.
+## Signing in
+
+The account pill and every "Connect GitHub" button run the same flow.
+
+1. **One tap.** With an OAuth App client id in place, tapping the button asks GitHub for a device code,
+   opens `https://github.com/login/device?user_code=…` with the code already filled in, and polls in
+   the background. Approve once in the browser and the app closes the code sheet itself, stores the
+   token under the Android Keystore and refreshes the repository list.
+2. **One-time setup.** The device flow needs a *public* client id from a GitHub OAuth App with
+   **Device Flow** enabled (`Settings → Developer settings → OAuth Apps`). There is no client secret:
+   nothing secret ships in the APK or travels with the request. Put the id in
+   `Settings → OAuth App client ID`, pass `-Pultragit.oauthClientId=Iv1.…` (or
+   `ULTRAGIT_OAUTH_CLIENT_ID`) at build time, or paste it in the field the sign-in sheet shows when no
+   id is configured yet.
+3. **Personal access token** remains available from the same sheet for anyone who prefers it, with a
+   link that opens GitHub's token page pre-filled with `repo,workflow`.
+
+What the app asks for, and why:
+
+| Scope | Required | Used for |
+| --- | --- | --- |
+| `repo` | yes | read and write files, releases and release assets in the repositories you pick |
+| `workflow` | no | only if an uploaded file lands under `.github/workflows` |
+
+The sign-in sheet lists both before you approve, and the account card afterwards shows the stored
+credential's fingerprint (`ghp_…a1b2 · classic`) with each scope marked *Granted*, *Not granted* or
+*unknown*. **unknown** is not a guess: GitHub sends an empty `x-oauth-scopes` header for fine-grained
+PATs (`github_pat_`) and GitHub App tokens (`ghu_`, `ghs_`), whose permissions live inside the token,
+so the app neither claims nor denies them and never blocks an upload on it. When GitHub *does* report
+a token without `repo`, the account card offers **Grant the missing permission** and the upload
+button refuses to start with an explanation instead of failing deep inside a transfer.
 
 ## Tests
 

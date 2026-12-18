@@ -4,6 +4,49 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.0] — 2026-12-18
+
+Signing in is now one tap, and the app says exactly what it is asking GitHub for.
+
+### Added
+- **One-tap sign-in.** Tapping the account pill (or any "Connect GitHub" button) starts the OAuth
+  device flow immediately when the one-time client ID is configured, opens GitHub with the code
+  already filled in (`verification_uri_complete`), polls in the background and closes the code sheet
+  by itself once the approval lands. Without a client ID the same button opens the sheet, which now
+  contains the setup field and a link to create the OAuth App — no trip to Settings.
+- **Permissions, before and after.** The sign-in sheet lists `repo` (required) and `workflow`
+  (optional) with a plain-language explanation of each, and the account card shows the stored
+  credential's fingerprint (`ghp_…a1b2 · classic`) plus the granted/missing state of every scope.
+- **`Grant the missing permission`** on the account card: re-runs the flow with both scopes when
+  GitHub reported a token that cannot write.
+- **Scope preflight on upload.** A token GitHub described as read-only now fails at the start with a
+  clear message instead of failing after a multi-gigabyte file has been hashed and the first part
+  refused.
+- `TokenInspector` / `TokenReport` (`core/TokenReport.kt`): token kind (classic, fine-grained, OAuth,
+  App), a masked fingerprint, and per-scope state, all derived from the real `x-oauth-scopes` header.
+
+### Changed
+- The device flow asks for `repo,workflow` in a single approval instead of `repo` alone.
+- Polling survives a dropped connection: up to four consecutive transport failures are retried with a
+  growing interval instead of throwing the approval away.
+- The sign-in sheet is capped at 620dp and scrolls, so the content never runs off a small screen.
+
+### Fixed
+- **An empty `x-oauth-scopes` header on a fine-grained or GitHub App token no longer reads as "no
+  permissions".** GitHub sends an empty header for `github_pat_`, `ghu_` and `ghs_` tokens, whose
+  permissions live in the token itself; the app now reports "unknown" and never blocks an upload on
+  it. Verified live against the real API with a `ghu_` token: scopes unknown, repository
+  `permissions.push` true.
+- The account card printed `Connected as %1$s` instead of the login.
+
+### Tests
+- `TokenReportTest` (11), `DeviceFlowAuthTest` (7, MockWebServer: pending, slow_down, dropped
+  connection, denied, expired, empty client id), `SignInDialogTest` (5, Compose), three new
+  `AuthRepositoryTest` cases and `AuthLiveTest` against the live API. Suite: **384 tests, 0
+  failures**.
+- Screenshots: `33-sign-in`, `34-sign-in-missing-repo`, `35-sign-in-dark`, `36-sign-in-arabic`,
+  `37-account-card`, `38-account-card-app-token`.
+
 ## [3.0.0] — 2026-12-18
 
 The app is now a cream Material 3 interface. No behaviour, network call, limit or storage path changed:

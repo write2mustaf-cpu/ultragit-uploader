@@ -58,9 +58,10 @@ import dev.ultragit.uploader.data.ShareIntake
 import dev.ultragit.uploader.net.GhRelease
 import dev.ultragit.uploader.ui.components.AppTopBar
 import dev.ultragit.uploader.ui.components.AppNavigationBar
+import dev.ultragit.uploader.net.DeviceCodeResponse
 import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.components.DeviceCodeDialog
-import dev.ultragit.uploader.ui.components.TokenDialog
+import dev.ultragit.uploader.ui.components.SignInDialog
 import dev.ultragit.uploader.ui.messageText
 import dev.ultragit.uploader.ui.AiViewModel
 import dev.ultragit.uploader.ui.screens.AiScreen
@@ -244,8 +245,21 @@ private fun AppRoot(
         }
     )
 
-    var showToken by remember { mutableStateOf(false) }
-    var deviceCode by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+    var signIn by remember { mutableStateOf(false) }
+    var deviceCode by remember { mutableStateOf<DeviceCodeResponse?>(null) }
+    val clientId = settings.oauthClientId.ifBlank { BuildConfig.OAUTH_CLIENT_ID }
+
+    // One tap on the account pill starts the device flow when the one-time client id is in place;
+    // without it the sheet opens, because that is where the id is entered.
+    val beginSignIn: () -> Unit = {
+        if (clientId.isNotBlank()) viewModel.signInWithDeviceFlow(clientId) { code -> deviceCode = code }
+        else signIn = true
+    }
+
+    // The approval happens in a browser, so the app closes the code sheet itself once GitHub answers.
+    LaunchedEffect(authState.isConnected) {
+        if (authState.isConnected) deviceCode = null
+    }
 
     LaunchedEffect(message) {
         val text = message
@@ -255,44 +269,52 @@ private fun AppRoot(
         }
     }
 
-    if (showToken) {
-        TokenDialog(
+    if (signIn) {
+        SignInDialog(
             busy = busy,
+            clientId = clientId,
+            report = authState.report,
+            onContinue = { entered ->
+                // Persist a first-time client id so the next tap is the one-tap path.
+                if (entered != settings.oauthClientId) viewModel.updateSettings { it.copy(oauthClientId = entered) }
+                signIn = false
+                viewModel.signInWithDeviceFlow(entered) { code -> deviceCode = code }
+            },
             onSignIn = { token ->
                 viewModel.signInWithToken(token)
-                showToken = false
+                signIn = false
             },
             onOpenTokens = {
                 runCatching {
                     context.startActivity(
-                        android.content.Intent(
-                            android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse("https://github.com/settings/tokens/new?scopes=repo&description=UltraGit%20Uploader")
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("https://github.com/settings/tokens/new?scopes=repo,workflow&description=UltraGit%20Uploader")
                         )
                     )
                 }
             },
-            onDeviceFlow = {
-                val clientId = settings.oauthClientId.ifBlank { BuildConfig.OAUTH_CLIENT_ID }
-                if (clientId.isBlank()) {
-                    scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.oauth_client_id_help)) }
-                } else {
-                    showToken = false
-                    viewModel.signInWithDeviceFlow(clientId) { code, uri, _ ->
-                        deviceCode = Triple(code, uri, clientId)
-                    }
+            onOpenOAuthApps = {
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/settings/applications/new")))
                 }
             },
-            onDismiss = { showToken = false }
+            onDismiss = { signIn = false }
         )
     }
 
-    deviceCode?.let { (code, uri, _) ->
+    deviceCode?.let { device ->
+        // The complete URI opens GitHub with the code already filled in, so nothing is typed.
+        val uri = device.verificationUriComplete.ifBlank { device.verificationUri }
+        LaunchedEffect(device.userCode) {
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri))) }
+        }
         DeviceCodeDialog(
-            code = code,
-            verificationUri = uri,
+            code = device.userCode,
+            verificationUri = device.verificationUri,
             waiting = true,
-            onCopy = { clipboard.setText(AnnotatedString(code)) },
+            expiresInSeconds = device.expiresIn,
+            onCopy = { clipboard.setText(AnnotatedString(device.userCode)) },
             onOpenBrowser = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri))) }
             },
@@ -335,7 +357,7 @@ private fun AppRoot(
                     if (authState.isConnected) {
                         navController.navigate("settings") { launchSingleTop = true }
                     } else {
-                        showToken = true
+                        beginSignIn()
                     }
                 }
             )
@@ -374,7 +396,7 @@ private fun AppRoot(
                     onPickFiles = onPickFiles,
                     onPickFolder = onPickFolder,
                     onNavigate = { navController.navigate(it) { launchSingleTop = true } },
-                    onSignIn = { showToken = true }
+                    onSignIn = { beginSignIn() }
                 )
             }
             composable("files") {
@@ -388,7 +410,7 @@ private fun AppRoot(
             }
             composable("uploads") { QueueScreen(viewModel, onPickFiles = onPickFiles) }
             composable("repos") {
-                ReposScreen(viewModel, onRestore, onSignIn = { showToken = true })
+                ReposScreen(viewModel, onRestore, onSignIn = { beginSignIn() })
             }
             composable("ai") {
                 AiScreen(
@@ -409,7 +431,7 @@ private fun AppRoot(
             composable("settings") {
                 SettingsScreen(
                     vm = viewModel,
-                    onSignIn = { showToken = true },
+                    onSignIn = { beginSignIn() },
                     onOpenLogs = { navController.navigate("logs") { launchSingleTop = true } }
                 )
             }

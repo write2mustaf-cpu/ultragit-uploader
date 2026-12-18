@@ -22,7 +22,31 @@
 
     <!-- Sign in -->
     <string name="sign_in_title">Sign in to GitHub</string>
-    <string name="sign_in_subtitle">Use a personal access token or the OAuth device flow. Credentials are encrypted with the Android Keystore.</string>
+    <string name="sign_in_subtitle">Signing in opens GitHub. Approve once and this app finishes on its own — no token to copy.</string>
+    <string name="continue_with_github">Continue with GitHub</string>
+    <string name="permissions_title">Permissions this app asks for</string>
+    <string name="permission_repo_title">repo · repository contents and releases</string>
+    <string name="permission_repo_body">Read and write files, releases and release assets in the repositories you choose. Required to upload.</string>
+    <string name="permission_workflow_title">workflow · GitHub Actions files</string>
+    <string name="permission_workflow_body">Only needed when a file you upload lands under .github/workflows. Optional.</string>
+    <string name="permission_required">Required</string>
+    <string name="permission_optional">Optional</string>
+    <string name="permission_granted">Granted</string>
+    <string name="permission_missing">Not granted</string>
+    <string name="permission_unknown">Fine-grained token: GitHub does not report scopes</string>
+    <string name="oauth_setup_title">One-time setup: an OAuth App client ID</string>
+    <string name="oauth_create_app">Create an OAuth App</string>
+    <string name="oauth_device_flow_enable">Enable Device Flow in the app settings, then paste the client ID here. Only the public client ID is used; no secret is shipped.</string>
+    <string name="or_divider">or</string>
+    <string name="use_personal_token">Use a personal access token</string>
+    <string name="token_scope_hint">Create it with the repo scope — the same permission the button above asks for.</string>
+    <string name="account_token">Token</string>
+    <string name="account_permissions">Permissions</string>
+    <string name="grant_missing">Grant the missing permission</string>
+    <string name="signed_in_as">Signed in as %1$s</string>
+    <string name="err_token_cannot_write">This token is read-only. Sign in again and grant the repo permission, then start the upload.</string>
+    <string name="device_code_auto">GitHub opens with the code filled in. Keep this screen open; it finishes by itself.</string>
+    <string name="device_code_expires">Code expires in %1$d min</string>
     <string name="token_help">Classic tokens need the repo scope. Fine-grained tokens need Contents (read/write) and, for releases, Administration (read/write).</string>
     <string name="use_device_flow">Use device flow instead</string>
     <string name="use_token">Use a token instead</string>

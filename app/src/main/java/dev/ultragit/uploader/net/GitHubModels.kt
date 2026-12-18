@@ -168,6 +168,8 @@ data class DeviceCodeResponse(
     @SerialName("device_code") val deviceCode: String = "",
     @SerialName("user_code") val userCode: String = "",
     @SerialName("verification_uri") val verificationUri: String = "https://github.com/login/device",
+    /** Opens the approval page with the code already filled in, so nothing has to be typed. */
+    @SerialName("verification_uri_complete") val verificationUriComplete: String = "",
     @SerialName("expires_in") val expiresIn: Int = 900,
     val interval: Int = 5
 )

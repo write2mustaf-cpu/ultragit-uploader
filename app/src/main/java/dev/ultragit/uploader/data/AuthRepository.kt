@@ -1,5 +1,7 @@
 package dev.ultragit.uploader.data
 
+import dev.ultragit.uploader.core.TokenInspector
+import dev.ultragit.uploader.core.TokenReport
 import dev.ultragit.uploader.core.Tokens
 import dev.ultragit.uploader.net.ApiConfig
 import dev.ultragit.uploader.net.DeviceCodeResponse
@@ -20,9 +22,14 @@ data class AuthState(
     val checking: Boolean = false,
     val error: String? = null,
     /** Scopes from `x-oauth-scopes`; null for fine-grained tokens, which send no header. */
-    val scopes: String? = null
+    val scopes: String? = null,
+    /** Kind, fingerprint and per-permission state of the stored credential. */
+    val report: TokenReport? = null
 ) {
     val isConnected: Boolean get() = hasToken && !login.isNullOrBlank()
+
+    /** True only when GitHub said the credential cannot write; unknown never blocks an upload. */
+    val needsWriteScope: Boolean get() = report?.canWrite == false
 }
 
 class AuthRepository(
@@ -51,7 +58,8 @@ class AuthRepository(
                 login = user.login,
                 avatarUrl = user.avatarUrl,
                 hasToken = true,
-                scopes = api.lastScopes
+                scopes = api.lastScopes,
+                report = vault.token()?.let { TokenInspector.report(it, api.lastScopes) }
             )
             logger.info("auth", "Signed in as ${user.login}")
         } catch (e: GitHubException) {
@@ -94,18 +102,20 @@ class AuthRepository(
             login = user.login,
             avatarUrl = user.avatarUrl,
             hasToken = true,
-            scopes = api.lastScopes
+            scopes = api.lastScopes,
+            report = TokenInspector.report(cleaned, api.lastScopes)
         )
-        logger.info("auth", "Signed in as ${user.login} with a personal access token")
+        logger.info("auth", "Signed in as ${user.login} with a ${TokenInspector.kind(cleaned)} token")
         return user
     }
 
     suspend fun signInWithDeviceFlow(
         clientId: String,
+        scope: String = TokenInspector.requestScope(),
         onCode: (DeviceCodeResponse) -> Unit
     ): GhUser {
         val flow = deviceFlowFactory()
-        val device = flow.requestCode(clientId)
+        val device = flow.requestCode(clientId, scope)
         onCode(device)
         val token = flow.pollForToken(clientId, device)
         return signInWithToken(token)

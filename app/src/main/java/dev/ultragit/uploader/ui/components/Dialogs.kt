@@ -22,6 +22,10 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
+import dev.ultragit.uploader.core.TokenReport
+import dev.ultragit.uploader.core.TokenInspector
+import dev.ultragit.uploader.core.ScopeRow
+import androidx.compose.material.icons.filled.Login
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -348,42 +352,146 @@ fun NewReleaseDialog(
 }
 
 @Composable
-fun TokenDialog(
+fun SignInDialog(
     busy: Boolean,
+    clientId: String,
+    report: TokenReport?,
+    onContinue: (clientId: String) -> Unit,
     onSignIn: (String) -> Unit,
-    onDeviceFlow: () -> Unit,
     onOpenTokens: () -> Unit,
+    onOpenOAuthApps: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    var token by remember { mutableStateOf("") }
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(Radius.sheet),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 0.dp,
-            modifier = Modifier.imePadding()
-        ) {
-            Column(Modifier.padding(20.dp).verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.sign_in_title), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(6.dp))
+        SignInSheet(
+            busy = busy,
+            clientId = clientId,
+            report = report,
+            onContinue = onContinue,
+            onSignIn = onSignIn,
+            onOpenTokens = onOpenTokens,
+            onOpenOAuthApps = onOpenOAuthApps
+        )
+    }
+}
+
+/** The sheet itself, without the dialog window, so a screenshot can render it like any screen. */
+@Composable
+fun SignInSheet(
+    busy: Boolean,
+    clientId: String,
+    report: TokenReport?,
+    onContinue: (clientId: String) -> Unit,
+    onSignIn: (String) -> Unit,
+    onOpenTokens: () -> Unit,
+    onOpenOAuthApps: () -> Unit
+) {
+    var id by remember(clientId) { mutableStateOf(clientId) }
+    var token by remember { mutableStateOf("") }
+    var showPat by remember { mutableStateOf(false) }
+    val rows = report?.rows ?: TokenInspector.requested.map {
+        ScopeRow(it, required = it == TokenInspector.REPO, granted = null)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(Radius.sheet),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        // Capped so the sheet never grows past the screen: the body scrolls instead.
+        modifier = Modifier.fillMaxWidth(0.94f).heightIn(max = 620.dp)
+    ) {
+        Column(Modifier.padding(20.dp).verticalScroll(rememberScrollState())) {
+            Text(stringResource(R.string.sign_in_title), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(R.string.sign_in_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(14.dp))
+            PrimaryButton(
+                onClick = { onContinue(id.trim()) },
+                enabled = !busy && id.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(Modifier.size(18.dp))
+                } else {
+                    Icon(Icons.Filled.Login, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.continue_with_github))
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            Text(
+                stringResource(R.string.permissions_title),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            rows.forEach { row ->
+                PermissionRow(
+                    title = stringResource(
+                        if (row.name == TokenInspector.REPO) R.string.permission_repo_title
+                        else R.string.permission_workflow_title
+                    ),
+                    body = stringResource(
+                        if (row.name == TokenInspector.REPO) R.string.permission_repo_body
+                        else R.string.permission_workflow_body
+                    ),
+                    required = row.required,
+                    granted = row.granted,
+                    modifier = Modifier.padding(vertical = 6.dp)
+                )
+            }
+            if (report != null && report.header == null) {
                 Text(
-                    stringResource(R.string.sign_in_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
+                    stringResource(R.string.permission_unknown),
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(12.dp))
+            }
+
+            if (clientId.isBlank()) {
+                Spacer(Modifier.height(14.dp))
+                Column(Modifier.fillMaxWidth().card().padding(12.dp)) {
+                    Text(stringResource(R.string.oauth_setup_title), style = MaterialTheme.typography.labelLarge)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(R.string.oauth_device_flow_enable),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    AppTextField(
+                        value = id,
+                        onValueChange = { id = it },
+                        label = { Text(stringResource(R.string.oauth_client_id)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    TextButton(onClick = onOpenOAuthApps) { Text(stringResource(R.string.oauth_create_app)) }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = { showPat = !showPat }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.use_personal_token))
+            }
+            if (showPat) {
                 AppTextField(
                     value = token,
                     onValueChange = { token = it },
                     label = { Text(stringResource(R.string.token_label)) },
-                    placeholder = { Text("ghp_… / github_pat_…") },
+                    placeholder = { Text(stringResource(R.string.token_hint)) },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    stringResource(R.string.token_help),
+                    stringResource(R.string.token_scope_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -394,19 +502,14 @@ fun TokenDialog(
                         color = MaterialTheme.colorScheme.error
                     )
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
                 PrimaryButton(
                     onClick = { onSignIn(token) },
                     enabled = token.isNotBlank() && !busy,
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    if (busy) CircularProgressIndicator(Modifier.size(18.dp)) else Text(stringResource(R.string.sign_in))
-                }
+                ) { Text(stringResource(R.string.sign_in)) }
                 TextButton(onClick = onOpenTokens, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.token_open_page))
-                }
-                TextButton(onClick = onDeviceFlow, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.use_device_flow))
                 }
             }
         }
@@ -418,6 +521,7 @@ fun DeviceCodeDialog(
     code: String,
     verificationUri: String,
     waiting: Boolean,
+    expiresInSeconds: Int = 0,
     onCopy: () -> Unit,
     onOpenBrowser: () -> Unit,
     onDismiss: () -> Unit
@@ -440,6 +544,20 @@ fun DeviceCodeDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.device_code_auto),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (expiresInSeconds > 0) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        stringResource(R.string.device_code_expires, expiresInSeconds / 60),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 Row(
                     Modifier

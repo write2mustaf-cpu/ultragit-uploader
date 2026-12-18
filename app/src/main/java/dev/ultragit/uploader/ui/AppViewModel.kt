@@ -22,6 +22,7 @@ import dev.ultragit.uploader.data.db.LogEntity
 import dev.ultragit.uploader.data.db.PartEntity
 import dev.ultragit.uploader.data.db.UploadTaskEntity
 import dev.ultragit.uploader.net.Diagnosis
+import dev.ultragit.uploader.net.DeviceCodeResponse
 import dev.ultragit.uploader.net.ErrorReport
 import dev.ultragit.uploader.net.GhAsset
 import dev.ultragit.uploader.net.GhBranch
@@ -222,13 +223,11 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun signInWithDeviceFlow(clientId: String, onCode: (String, String, String) -> Unit) {
+    fun signInWithDeviceFlow(clientId: String, onCode: (DeviceCodeResponse) -> Unit) {
         safeLaunch {
             busy.value = true
             runCatching {
-                container.auth.signInWithDeviceFlow(clientId) { code ->
-                    onCode(code.userCode, code.verificationUri, code.deviceCode)
-                }
+                container.auth.signInWithDeviceFlow(clientId) { code -> onCode(code) }
             }.onSuccess {
                 message.value = "SIGNED_IN"
                 refreshRepos()
@@ -467,6 +466,15 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             message.value = Diagnosis(
                 ErrorReport.LOCALIZED,
                 container.context.getString(R.string.err_no_push_access, "${ownerOf(repo)}/${repo.name}")
+            ).encode()
+            return
+        }
+        if (container.auth.state.value.needsWriteScope) {
+            // A token GitHub already described as read-only fails deep inside the transfer; say so
+            // here, before a 5 GB file is hashed and the first part is refused.
+            message.value = Diagnosis(
+                ErrorReport.LOCALIZED,
+                container.context.getString(R.string.err_token_cannot_write)
             ).encode()
             return
         }
