@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.ultragit.uploader.AppContainer
 import dev.ultragit.uploader.ai.AiConfig
-import dev.ultragit.uploader.ai.AiException
 import dev.ultragit.uploader.ai.AiFailure
 import dev.ultragit.uploader.ai.AiFailures
 import dev.ultragit.uploader.ai.AiProvider

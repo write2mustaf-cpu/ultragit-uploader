@@ -1,6 +1,5 @@
 package dev.ultragit.uploader.ui
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -37,7 +36,7 @@ fun statusColor(status: String): Color = when (status) {
     "FAILED" -> Rose
     "PAUSED" -> Amber
     "UPLOADING", "HASHING", "VERIFYING", "PREPARING" -> Sky
-    "CANCELED" -> Color(0xFF94A3B8)
+    "CANCELED" -> Indigo
     else -> Indigo
 }
 

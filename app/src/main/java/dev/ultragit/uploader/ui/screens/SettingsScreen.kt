@@ -13,28 +13,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -46,7 +37,8 @@ import dev.ultragit.uploader.R
 import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.errorText
 import dev.ultragit.uploader.ui.components.ChipFlow
-import dev.ultragit.uploader.ui.components.GlassCard
+import dev.ultragit.uploader.ui.components.AppCard
+import dev.ultragit.uploader.ui.components.AppChip
 import dev.ultragit.uploader.ui.components.ScreenHeading
 import dev.ultragit.uploader.ui.components.IconBubble
 import dev.ultragit.uploader.ui.components.KeyValueRow
@@ -57,8 +49,12 @@ import dev.ultragit.uploader.ui.theme.Emerald
 import dev.ultragit.uploader.ui.theme.Indigo
 import dev.ultragit.uploader.ui.theme.Sky
 import dev.ultragit.uploader.ui.theme.Layout
-import dev.ultragit.uploader.ui.theme.Space
 import dev.ultragit.uploader.ui.theme.Violet
+import dev.ultragit.uploader.ui.components.AppTextField
+import dev.ultragit.uploader.ui.components.PrimaryButton
+import dev.ultragit.uploader.ui.components.AppSwitch
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 @Composable
 fun SettingsScreen(
@@ -94,7 +90,7 @@ fun SettingsScreen(
 
         item { SectionHeader(title = stringResource(R.string.account)) }
         item {
-            GlassCard {
+            AppCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconBubble(Icons.Filled.AccountCircle, Sky, size = 42.dp)
                     Spacer(Modifier.width(12.dp))
@@ -114,7 +110,7 @@ fun SettingsScreen(
                     if (auth.isConnected) {
                         TextButton(onClick = { vm.signOut() }) { Text(stringResource(R.string.sign_out)) }
                     } else {
-                        Button(onClick = onSignIn) { Text(stringResource(R.string.sign_in)) }
+                        PrimaryButton(onClick = onSignIn) { Text(stringResource(R.string.sign_in)) }
                     }
                 }
                 if (auth.isConnected) {
@@ -128,7 +124,7 @@ fun SettingsScreen(
 
         item { SectionHeader(title = stringResource(R.string.theme)) }
         item {
-            GlassCard {
+            AppCard {
                 ChipFlow {
                     Chip(stringResource(R.string.theme_system), settings.theme == "system") {
                         vm.updateSettings { it.copy(theme = "system") }
@@ -158,7 +154,7 @@ fun SettingsScreen(
 
         item { SectionHeader(title = stringResource(R.string.transfers)) }
         item {
-            GlassCard {
+            AppCard {
                 Text(stringResource(R.string.chunk_size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(6.dp))
                 ChipFlow {
@@ -225,7 +221,7 @@ fun SettingsScreen(
         }
 
         item {
-            GlassCard {
+            AppCard {
                 SwitchRow(stringResource(R.string.verify_after_upload), settings.verifyAfterUpload) {
                     vm.updateSettings { s -> s.copy(verifyAfterUpload = it) }
                 }
@@ -262,7 +258,7 @@ fun SettingsScreen(
 
         item { SectionHeader(title = stringResource(R.string.diagnostics)) }
         item {
-            GlassCard {
+            AppCard {
                 Text(
                     stringResource(R.string.selftest_hint),
                     style = MaterialTheme.typography.bodySmall,
@@ -309,7 +305,7 @@ fun SettingsScreen(
 
         item { SectionHeader(title = stringResource(R.string.shizuku)) }
         item {
-            GlassCard {
+            AppCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconBubble(Icons.Filled.Terminal, Indigo, size = 40.dp)
                     Spacer(Modifier.width(12.dp))
@@ -329,7 +325,7 @@ fun SettingsScreen(
                         )
                     }
                     if (shizukuAvailable && !shizukuGranted) {
-                        Button(onClick = { vm.requestShizuku() }) { Text(stringResource(R.string.shizuku_grant)) }
+                        PrimaryButton(onClick = { vm.requestShizuku() }) { Text(stringResource(R.string.shizuku_grant)) }
                     } else if (shizukuGranted) {
                         StatusPill(stringResource(R.string.shizuku_granted), Emerald)
                     }
@@ -345,7 +341,7 @@ fun SettingsScreen(
 
         item { SectionHeader(title = stringResource(R.string.limits)) }
         item {
-            GlassCard {
+            AppCard {
                 KeyValueRow(stringResource(R.string.api_rate_limit), rateLimit?.let {
                     stringResource(R.string.rate_limit_remaining, it.remaining, it.limit)
                 } ?: "—")
@@ -361,14 +357,14 @@ fun SettingsScreen(
 
         item { SectionHeader(title = stringResource(R.string.advanced)) }
         item {
-            GlassCard {
+            AppCard {
                 Text(
                     stringResource(R.string.oauth_client_id),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(6.dp))
-                OutlinedTextField(
+                AppTextField(
                     value = oauthDraft,
                     onValueChange = {
                         oauthDraft = it
@@ -415,7 +411,7 @@ fun SettingsScreen(
         }
 
         item {
-            GlassCard {
+            AppCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(8.dp))
@@ -435,14 +431,7 @@ fun SettingsScreen(
 
 @Composable
 private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(label) },
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
-        )
-    )
+    AppChip(label = label, selected = selected, onClick = onClick)
 }
 
 @Composable
@@ -452,6 +441,6 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        AppSwitch(checked = checked, onCheckedChange = onChange)
     }
 }

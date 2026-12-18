@@ -47,25 +47,33 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.ultragit.uploader.R
-import dev.ultragit.uploader.core.Formatting
-import dev.ultragit.uploader.ui.theme.LocalGlass
+import dev.ultragit.uploader.ui.theme.CardTone
+import dev.ultragit.uploader.ui.theme.LocalSurfaces
 import dev.ultragit.uploader.ui.theme.Radius
 import dev.ultragit.uploader.ui.theme.Sizes
 import dev.ultragit.uploader.ui.theme.Space
-import dev.ultragit.uploader.ui.theme.glass
+import dev.ultragit.uploader.ui.theme.card
+import dev.ultragit.uploader.ui.components.AppCard
 
+/**
+ * The app's card: a white 20dp surface with a hairline border. [strong] paints the slightly darker
+ * cream fill used for the hero card; [elevated] adds a 2dp shadow for surfaces that float over content.
+ */
 @Composable
-fun GlassCard(
+fun AppCard(
     modifier: Modifier = Modifier,
     strong: Boolean = false,
-    elevated: Boolean = true,
-    contentPadding: PaddingValues = PaddingValues(18.dp),
+    elevated: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(Space.lg),
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .glass(strong = strong, elevated = elevated)
+            .card(
+                tone = if (strong) CardTone.Alt else CardTone.Surface,
+                elevated = elevated
+            )
             .padding(contentPadding),
         content = content
     )
@@ -99,7 +107,7 @@ fun StatTile(
     tint: Color,
     modifier: Modifier = Modifier
 ) {
-    GlassCard(
+    AppCard(
         modifier = modifier.heightIn(min = Sizes.statMinHeight),
         contentPadding = PaddingValues(Space.md)
     ) {
@@ -200,7 +208,7 @@ fun MeterCard(
     icon: ImageVector,
     modifier: Modifier = Modifier
 ) {
-    GlassCard(modifier = modifier) {
+    AppCard(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBubble(icon, tint, size = 34.dp)
             Spacer(Modifier.width(Space.md))
@@ -339,10 +347,10 @@ fun PartGrid(
     states: List<PartVisual>,
     modifier: Modifier = Modifier,
     activeColor: Color = MaterialTheme.colorScheme.primary,
-    doneColor: Color = Color(0xFF34D399),
+    doneColor: Color = LocalSurfaces.current.success,
     failedColor: Color = MaterialTheme.colorScheme.error
 ) {
-    val tokens = LocalGlass.current
+    val tokens = LocalSurfaces.current
     Canvas(modifier = modifier.fillMaxWidth().height(if (states.size <= 8) 26.dp else 44.dp)) {
         if (states.isEmpty()) return@Canvas
         val columns = if (states.size <= 16) 8 else 16
@@ -354,7 +362,7 @@ fun PartGrid(
             val col = index % columns
             val row = index / columns
             val color = when (state) {
-                PartVisual.Pending -> tokens.stroke.copy(alpha = 0.30f)
+                PartVisual.Pending -> tokens.border.copy(alpha = 0.55f)
                 PartVisual.Active -> activeColor
                 PartVisual.Done -> doneColor
                 PartVisual.Failed -> failedColor

@@ -16,15 +16,17 @@ object Space {
 }
 
 object Radius {
-    val chip = 14.dp
-    val card = 22.dp
-    val sheet = 26.dp
+    val chip = 12.dp
+    val card = 20.dp
+    val sheet = 24.dp
     val pill = 50.dp
 }
 
 object Sizes {
     /** Material's minimum touch target: nothing tappable may measure less. */
     val touch = 48.dp
+    /** Every primary button in the app is this tall. */
+    val button = 56.dp
     val icon = 20.dp
     val logo = 40.dp
     val ring = 96.dp
@@ -39,7 +41,7 @@ object Sizes {
 object Layout {
     val gutter = Space.lg
     val screenTop = Space.sm
-    /** Bottom padding for a scrolling list: clears the floating navigation pill. */
+    /** Bottom padding for a scrolling list: clears the navigation bar. */
     val screenBottom = 96.dp
     val sectionGap = Space.md
 }

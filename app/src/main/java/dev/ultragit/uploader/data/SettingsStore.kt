@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.stateIn
 private val Context.dataStore by preferencesDataStore(name = "ultragit_settings")
 
 data class AppSettings(
-    val theme: String = "system",
+    val theme: String = "light",
     val language: String = "system",
     val partSizeMiB: Int = 0,
     val parallelParts: Int = 2,
@@ -79,7 +79,7 @@ class SettingsStore(context: Context, scope: CoroutineScope) {
     }
 
     private fun Preferences.toSettings() = AppSettings(
-        theme = this[THEME] ?: "system",
+        theme = this[THEME] ?: "light",
         language = this[LANGUAGE] ?: "system",
         partSizeMiB = this[PART_SIZE] ?: 0,
         parallelParts = this[PARALLEL] ?: 2,

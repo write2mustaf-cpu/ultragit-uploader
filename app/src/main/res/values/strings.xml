@@ -3,7 +3,7 @@
     <string name="app_name">UltraGit Uploader</string>
 
     <!-- Navigation -->
-    <string name="nav_home">Dashboard</string>
+    <string name="nav_home">Home</string>
     <string name="nav_uploads">Uploads</string>
     <string name="nav_files">Files</string>
     <string name="nav_repos">Repos</string>

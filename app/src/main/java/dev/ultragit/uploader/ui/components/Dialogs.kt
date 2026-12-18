@@ -21,21 +21,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -49,7 +44,13 @@ import dev.ultragit.uploader.R
 import dev.ultragit.uploader.core.Tokens
 import dev.ultragit.uploader.net.GhRepo
 import dev.ultragit.uploader.ui.ItemKeys
-import dev.ultragit.uploader.ui.theme.glass
+import dev.ultragit.uploader.ui.theme.card
+import dev.ultragit.uploader.ui.components.AppTextField
+import dev.ultragit.uploader.ui.components.PrimaryButton
+import dev.ultragit.uploader.ui.components.AppAlertDialog
+import dev.ultragit.uploader.ui.theme.Radius
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 @Composable
 fun ConfirmDialog(
@@ -59,7 +60,7 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },
@@ -83,11 +84,11 @@ fun InputDialog(
     onDismiss: () -> Unit
 ) {
     var value by remember { mutableStateOf(initial) }
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
+            AppTextField(
                 value = value,
                 onValueChange = { value = it },
                 label = { Text(label) },
@@ -118,9 +119,9 @@ fun RepoPickerDialog(
     val filtered = repos.filter { it.fullName.contains(query, ignoreCase = true) }
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(Radius.sheet),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            tonalElevation = 0.dp,
             // Dialogs get their own window; the keyboard can still cover the fields inside it.
             modifier = Modifier.fillMaxWidth().imePadding()
         ) {
@@ -133,7 +134,7 @@ fun RepoPickerDialog(
                     )
                     TextButton(onClick = onRefresh) { Text(stringResource(R.string.refresh)) }
                 }
-                OutlinedTextField(
+                AppTextField(
                     value = query,
                     onValueChange = { query = it },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
@@ -186,7 +187,7 @@ fun RepoPickerDialog(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = onCreate, modifier = Modifier.fillMaxWidth()) {
+                PrimaryButton(onClick = onCreate, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.new_repo))
                 }
             }
@@ -202,9 +203,9 @@ fun BranchPickerDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(Radius.sheet),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            tonalElevation = 0.dp,
             modifier = Modifier.imePadding()
         ) {
             Column(Modifier.padding(18.dp).verticalScroll(rememberScrollState())) {
@@ -246,15 +247,15 @@ fun NewRepoDialog(
     var isPrivate by remember { mutableStateOf(true) }
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(Radius.sheet),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            tonalElevation = 0.dp,
             modifier = Modifier.imePadding()
         ) {
             Column(Modifier.padding(18.dp).verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.new_repo), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
+                AppTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.repo_name)) },
@@ -262,7 +263,7 @@ fun NewRepoDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                AppTextField(
                     value = description,
                     onValueChange = { description = it },
                     label = { Text(stringResource(R.string.description_optional)) },
@@ -274,7 +275,7 @@ fun NewRepoDialog(
                     Switch(checked = isPrivate, onCheckedChange = { isPrivate = it })
                 }
                 Spacer(Modifier.height(10.dp))
-                Button(
+                PrimaryButton(
                     onClick = { if (name.isNotBlank()) onCreate(name, description, isPrivate) },
                     enabled = name.isNotBlank() && !busy,
                     modifier = Modifier.fillMaxWidth()
@@ -297,9 +298,9 @@ fun NewReleaseDialog(
     var notes by remember { mutableStateOf("") }
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(Radius.sheet),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            tonalElevation = 0.dp,
             modifier = Modifier.imePadding()
         ) {
             Column(Modifier.padding(18.dp).verticalScroll(rememberScrollState())) {
@@ -311,7 +312,7 @@ fun NewReleaseDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
+                AppTextField(
                     value = tag,
                     onValueChange = { tag = it },
                     label = { Text(stringResource(R.string.tag_name)) },
@@ -319,7 +320,7 @@ fun NewReleaseDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                AppTextField(
                     value = title,
                     onValueChange = { title = it },
                     label = { Text(stringResource(R.string.release_name)) },
@@ -327,14 +328,14 @@ fun NewReleaseDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                AppTextField(
                     value = notes,
                     onValueChange = { notes = it },
                     label = { Text(stringResource(R.string.release_notes)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(10.dp))
-                Button(
+                PrimaryButton(
                     onClick = { if (tag.isNotBlank()) onCreate(tag, title, notes) },
                     enabled = tag.isNotBlank() && !busy,
                     modifier = Modifier.fillMaxWidth()
@@ -357,9 +358,9 @@ fun TokenDialog(
     var token by remember { mutableStateOf("") }
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(Radius.sheet),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            tonalElevation = 0.dp,
             modifier = Modifier.imePadding()
         ) {
             Column(Modifier.padding(20.dp).verticalScroll(rememberScrollState())) {
@@ -371,7 +372,7 @@ fun TokenDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
+                AppTextField(
                     value = token,
                     onValueChange = { token = it },
                     label = { Text(stringResource(R.string.token_label)) },
@@ -394,7 +395,7 @@ fun TokenDialog(
                     )
                 }
                 Spacer(Modifier.height(12.dp))
-                Button(
+                PrimaryButton(
                     onClick = { onSignIn(token) },
                     enabled = token.isNotBlank() && !busy,
                     modifier = Modifier.fillMaxWidth()
@@ -423,9 +424,9 @@ fun DeviceCodeDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(Radius.sheet),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            tonalElevation = 0.dp,
             modifier = Modifier.imePadding()
         ) {
             Column(
@@ -443,7 +444,7 @@ fun DeviceCodeDialog(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .glass(shape = RoundedCornerShape(16.dp))
+                        .card(shape = RoundedCornerShape(16.dp))
                         .padding(vertical = 14.dp),
                     horizontalArrangement = Arrangement.Center
                 ) {
@@ -462,8 +463,8 @@ fun DeviceCodeDialog(
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onCopy) { Text(stringResource(R.string.copy_code)) }
-                    Button(onClick = onOpenBrowser) { Text(stringResource(R.string.open_browser)) }
+                    PrimaryButton(onClick = onCopy) { Text(stringResource(R.string.copy_code)) }
+                    PrimaryButton(onClick = onOpenBrowser) { Text(stringResource(R.string.open_browser)) }
                 }
                 if (waiting) {
                     Spacer(Modifier.height(12.dp))

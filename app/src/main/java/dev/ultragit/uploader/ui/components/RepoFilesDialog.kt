@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -41,10 +40,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,7 +60,10 @@ import dev.ultragit.uploader.net.GhContentEntry
 import dev.ultragit.uploader.ui.errorText
 import dev.ultragit.uploader.ui.theme.Sizes
 import dev.ultragit.uploader.ui.theme.Sky
-import dev.ultragit.uploader.ui.theme.glass
+import dev.ultragit.uploader.ui.theme.card
+import dev.ultragit.uploader.ui.theme.Radius
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** A folder the user asked to delete, with the exact paths that will go in one commit. */
 data class FolderDeletion(val path: String, val count: Int, val paths: List<String> = emptyList())
@@ -230,9 +230,9 @@ fun RepoFilesCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(Radius.sheet),
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 8.dp,
+        tonalElevation = 0.dp,
         modifier = Modifier.fillMaxWidth(0.94f).heightIn(max = 720.dp)
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -428,7 +428,7 @@ private fun FolderRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .glass(shape = RoundedCornerShape(16.dp))
+            .card(shape = RoundedCornerShape(16.dp))
             .clickable(onClick = onOpen)
             .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -513,7 +513,7 @@ private fun FileRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .glass(shape = RoundedCornerShape(16.dp))
+            .card(shape = RoundedCornerShape(16.dp))
             .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

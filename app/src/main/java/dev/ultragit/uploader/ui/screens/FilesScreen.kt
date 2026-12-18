@@ -1,9 +1,7 @@
 package dev.ultragit.uploader.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -32,25 +30,17 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,7 +56,8 @@ import dev.ultragit.uploader.ui.components.BranchPickerDialog
 import dev.ultragit.uploader.ui.components.EmptyState
 import dev.ultragit.uploader.ui.components.ScreenHeading
 import dev.ultragit.uploader.ui.components.ChipFlow
-import dev.ultragit.uploader.ui.components.GlassCard
+import dev.ultragit.uploader.ui.components.AppCard
+import dev.ultragit.uploader.ui.components.AppChip
 import dev.ultragit.uploader.ui.components.ltrValue
 import dev.ultragit.uploader.ui.components.IconBubble
 import dev.ultragit.uploader.ui.components.NewRepoDialog
@@ -76,14 +67,17 @@ import dev.ultragit.uploader.ui.components.StatusPill
 import dev.ultragit.uploader.ui.reasonText
 import dev.ultragit.uploader.ui.strategyText
 import dev.ultragit.uploader.ui.strategyTint
-import dev.ultragit.uploader.ui.theme.Indigo
 import dev.ultragit.uploader.ui.theme.Sky
 import dev.ultragit.uploader.ui.theme.Layout
 import dev.ultragit.uploader.ui.theme.Sizes
-import dev.ultragit.uploader.ui.theme.Space
 import dev.ultragit.uploader.ui.theme.Teal
-import dev.ultragit.uploader.ui.theme.Violet
-import dev.ultragit.uploader.ui.theme.glass
+import dev.ultragit.uploader.ui.theme.card
+import dev.ultragit.uploader.ui.components.AppCard
+import dev.ultragit.uploader.ui.components.AppTextField
+import dev.ultragit.uploader.ui.components.PrimaryButton
+import dev.ultragit.uploader.ui.components.SecondaryButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 @Composable
 fun FilesScreen(
@@ -175,23 +169,17 @@ fun FilesScreen(
 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
+                PrimaryButton(
                     onClick = onPickFiles,
-                    modifier = Modifier.weight(1f).height(48.dp),
-                    shape = RoundedCornerShape(16.dp)
+                    modifier = Modifier.weight(1f),
                 ) {
                     Icon(Icons.Filled.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.add_files), maxLines = 1)
                 }
-                Button(
+                SecondaryButton(
                     onClick = onPickFolder,
-                    modifier = Modifier.weight(1f).height(48.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f),
-                        contentColor = MaterialTheme.colorScheme.secondary
-                    )
+                    modifier = Modifier.weight(1f),
                 ) {
                     Icon(Icons.Filled.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -205,7 +193,7 @@ fun FilesScreen(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .glass(shape = RoundedCornerShape(16.dp))
+                        .card(shape = RoundedCornerShape(16.dp))
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -218,7 +206,7 @@ fun FilesScreen(
 
         if (files.isEmpty()) {
             item {
-                GlassCard {
+                AppCard {
                     EmptyState(
                         icon = Icons.AutoMirrored.Filled.InsertDriveFile,
                         title = stringResource(R.string.no_files),
@@ -232,7 +220,7 @@ fun FilesScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .glass(shape = RoundedCornerShape(18.dp))
+                        .card(shape = RoundedCornerShape(18.dp))
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -285,7 +273,7 @@ fun FilesScreen(
         }
 
         item {
-            GlassCard {
+            AppCard {
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -308,7 +296,7 @@ fun FilesScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
+                    AppTextField(
                         value = branch,
                         onValueChange = { vm.selectedBranch.value = it },
                         label = { Text(stringResource(R.string.choose_branch)) },
@@ -322,7 +310,7 @@ fun FilesScreen(
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
+                AppTextField(
                     value = tag,
                     onValueChange = { vm.setReleaseTag(it) },
                     label = { Text(stringResource(R.string.release_tag)) },
@@ -331,7 +319,7 @@ fun FilesScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
+                AppTextField(
                     value = path,
                     onValueChange = { vm.remotePath.value = it },
                     label = { Text(stringResource(R.string.remote_path)) },
@@ -341,7 +329,7 @@ fun FilesScreen(
                 )
                 Spacer(Modifier.height(10.dp))
                 val commitDraft by vm.commitMessage.collectAsStateWithLifecycle()
-                OutlinedTextField(
+                AppTextField(
                     value = commitDraft,
                     onValueChange = { vm.commitMessage.value = it },
                     label = { Text(stringResource(R.string.ai_commit_message_label)) },
@@ -381,7 +369,7 @@ fun FilesScreen(
         }
 
         item {
-            GlassCard(contentPadding = PaddingValues(14.dp)) {
+            AppCard(contentPadding = PaddingValues(14.dp)) {
                 Text(
                     text = stringResource(R.string.lfs_pointer_note),
                     style = MaterialTheme.typography.labelSmall,
@@ -407,18 +395,11 @@ fun FilesScreen(
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(0, 64, 128, 256, 512).forEach { value ->
-                            FilterChip(
+                            AppChip(
+                                label = if (value == 0) stringResource(R.string.chunk_size_auto, "90 MiB")
+                                else stringResource(R.string.part_size_label, value),
                                 selected = partMiB == value,
-                                onClick = { vm.setManualPartMiB(value) },
-                                label = {
-                                    Text(
-                                        if (value == 0) stringResource(R.string.chunk_size_auto, "90 MiB")
-                                        else stringResource(R.string.part_size_label, value)
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                                )
+                                onClick = { vm.setManualPartMiB(value) }
                             )
                         }
                     }
@@ -432,7 +413,7 @@ fun FilesScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .glass(shape = RoundedCornerShape(18.dp))
+                        .card(shape = RoundedCornerShape(18.dp))
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.Top
                 ) {
@@ -477,15 +458,13 @@ fun FilesScreen(
         }
 
         item {
-            Button(
+            PrimaryButton(
                 onClick = {
                     vm.startUpload()
                     onQueued()
                 },
                 enabled = files.isNotEmpty() && repo != null && !busy,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 if (busy) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -505,13 +484,10 @@ fun FilesScreen(
 
 @Composable
 private fun StrategyChip(strategy: UploadStrategy, selected: UploadStrategy, onSelect: (UploadStrategy) -> Unit) {
-    FilterChip(
+    AppChip(
+        label = strategyText(strategy),
         selected = selected == strategy,
-        onClick = { onSelect(strategy) },
-        label = { Text(strategyText(strategy)) },
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = strategyTint(strategy).copy(alpha = 0.22f)
-        )
+        onClick = { onSelect(strategy) }
     )
 }
 

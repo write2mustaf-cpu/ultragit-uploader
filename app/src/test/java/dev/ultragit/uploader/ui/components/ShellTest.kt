@@ -44,7 +44,7 @@ class ShellTest {
         var navigated: String? = null
         rule.setContent {
             UltraGitTheme(darkTheme = true) {
-                FloatingNav(current = "home", activeUploads = 0) { navigated = it }
+                AppNavigationBar(current = "home", activeUploads = 0) { navigated = it }
             }
         }
 
@@ -140,7 +140,7 @@ class ShellTest {
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
                 UltraGitTheme(darkTheme = true) {
-                    FloatingNav(current = "home", activeUploads = 0) {}
+                    AppNavigationBar(current = "home", activeUploads = 0) {}
                 }
             }
         }

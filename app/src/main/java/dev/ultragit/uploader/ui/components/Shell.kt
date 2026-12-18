@@ -1,6 +1,5 @@
 package dev.ultragit.uploader.ui.components
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -36,11 +35,13 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,13 +71,15 @@ import dev.ultragit.uploader.core.Formatting
 import dev.ultragit.uploader.ui.theme.Emerald
 import dev.ultragit.uploader.ui.theme.Indigo
 import dev.ultragit.uploader.ui.theme.Layout
-import dev.ultragit.uploader.ui.theme.LocalGlass
+import dev.ultragit.uploader.ui.theme.LocalSurfaces
+import dev.ultragit.uploader.ui.theme.CardTone
 import dev.ultragit.uploader.ui.theme.Radius
 import dev.ultragit.uploader.ui.theme.Sizes
 import dev.ultragit.uploader.ui.theme.Space
-import dev.ultragit.uploader.ui.theme.Sky
-import dev.ultragit.uploader.ui.theme.Violet
-import dev.ultragit.uploader.ui.theme.glass
+import dev.ultragit.uploader.ui.theme.card
+import dev.ultragit.uploader.ui.components.AppCard
+import dev.ultragit.uploader.ui.theme.motionMillis
+import androidx.compose.runtime.getValue
 
 /**
  * Numbers with Latin units are reordered by the bidi algorithm inside an Arabic sentence ("0 B/s"
@@ -147,7 +150,10 @@ fun AppTopBar(
     val narrow = LocalConfiguration.current.screenWidthDp < 360
     val showTagline = LocalDensity.current.fontScale < 1.4f
     Box(
-        modifier = modifier.fillMaxWidth().windowInsetsPadding(insets),
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(insets),
         contentAlignment = Alignment.Center
     ) {
     Row(
@@ -162,13 +168,13 @@ fun AppTopBar(
             modifier = Modifier
                 .size(Sizes.logo)
                 .clip(RoundedCornerShape(Radius.chip))
-                .background(Brush.linearGradient(listOf(Sky, Violet))),
+                .background(MaterialTheme.colorScheme.primary),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 Icons.Filled.CloudUpload,
                 contentDescription = null,
-                tint = Color.White,
+                tint = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -212,7 +218,7 @@ private fun AccountChip(connected: Boolean, login: String?, compact: Boolean, on
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .heightIn(min = Sizes.touch)
-            .glass(shape = RoundedCornerShape(Radius.pill), elevated = false)
+            .card(shape = RoundedCornerShape(Radius.pill), tone = CardTone.Surface)
             .clip(RoundedCornerShape(Radius.pill))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = Space.md)
@@ -248,13 +254,13 @@ private val tabs = listOf(
 )
 
 /**
- * Floating pill instead of a full-width bar: the aurora background stays visible around it. The pill
- * owns the navigation bar inset, so it clears both gesture and three-button navigation, and every tab
- * is a 48dp target. Labels drop out when the user runs a very large font, which would otherwise be cut
- * in five columns; the icon keeps its description for screen readers.
+ * A Material 3 navigation bar: cream surface, no shadow, and a brown pill behind the selected tab.
+ * It owns the navigation bar inset, so it clears gesture and three-button navigation, and every tab
+ * is a 48dp target. Labels drop out only when six of them cannot fit at the current font scale; the
+ * icon keeps its description for screen readers either way.
  */
 @Composable
-fun FloatingNav(
+fun AppNavigationBar(
     current: String,
     activeUploads: Int,
     insets: WindowInsets = WindowInsets.navigationBars,
@@ -262,87 +268,77 @@ fun FloatingNav(
 ) {
     val labelsFit = LocalDensity.current.fontScale < 1.6f
     BoxWithConstraints(
-        Modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(insets)
-            .padding(horizontal = Space.md, vertical = Space.sm),
-        contentAlignment = Alignment.Center
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
     ) {
-    // ~64dp per tab is what the longest label needs; below that the pill is icon-only.
-    val roomForLabels = labelsFit && maxWidth >= 64.dp * tabs.size && maxHeight > 480.dp
-    Row(
-        modifier = Modifier
-            .widthIn(max = Sizes.contentMaxWidth)
-            .fillMaxWidth()
-            .glass(shape = RoundedCornerShape(Radius.sheet), strong = true)
-            .padding(horizontal = Space.xs, vertical = Space.xs)
-            .testTag("bottom-nav"),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        tabs.forEach { tab ->
-            val selected = current == tab.route
-            val label = stringResource(tab.label)
-            val tint by animateColorAsState(
-                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                tween(180),
-                label = "navTint"
-            )
-            val fill by animateColorAsState(
-                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent,
-                tween(180),
-                label = "navFill"
-            )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = Sizes.touch)
-                    .clip(RoundedCornerShape(Radius.card))
-                    .background(fill)
-                    .clickable(role = Role.Tab, onClickLabel = label) { onNavigate(tab.route) }
-                    .semantics { contentDescription = label }
-                    .padding(vertical = Space.xs),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Box {
-                    Icon(
-                        tab.icon,
-                        contentDescription = null,
-                        tint = tint,
-                        modifier = Modifier.size(21.dp)
-                    )
-                    if (tab.route == "uploads" && activeUploads > 0) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .size(14.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.error),
-                            contentAlignment = Alignment.Center
-                        ) {
+        val roomForLabels = labelsFit && maxWidth >= 60.dp * tabs.size
+        NavigationBar(
+            // The cream surface spans the phone, but the six items stop at the content width so a
+            // tablet does not spread them a hand's width apart.
+            modifier = Modifier
+                .widthIn(max = Sizes.contentMaxWidth)
+                .fillMaxWidth()
+                .align(Alignment.Center)
+                .testTag("bottom-nav"),
+            containerColor = MaterialTheme.colorScheme.background,
+            tonalElevation = 0.dp,
+            windowInsets = insets
+        ) {
+            tabs.forEach { tab ->
+                val selected = current == tab.route
+                val label = stringResource(tab.label)
+                NavigationBarItem(
+                    selected = selected,
+                    onClick = { onNavigate(tab.route) },
+                    modifier = Modifier
+                        .heightIn(min = Sizes.touch)
+                        .semantics { contentDescription = label },
+                    icon = {
+                        Box {
+                            Icon(
+                                tab.icon,
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            if (tab.route == "uploads" && activeUploads > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(14.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.error),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = ltrValue(activeUploads.coerceAtMost(9).toString()),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onError
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    label = if (roomForLabels) {
+                        {
                             Text(
-                                text = ltrValue(activeUploads.coerceAtMost(9).toString()),
+                                text = label,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onError
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                    }
-                }
-                if (roomForLabels) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tint,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
+                    } else null,
+                    alwaysShowLabel = roomForLabels,
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
+                )
             }
         }
-    }
     }
 }
 
@@ -352,11 +348,11 @@ fun ProgressRing(
     fraction: Float,
     size: Dp,
     stroke: Dp = 9.dp,
-    color: Color = Sky,
-    track: Color = LocalGlass.current.stroke,
+    color: Color = MaterialTheme.colorScheme.primary,
+    track: Color = LocalSurfaces.current.border,
     content: @Composable () -> Unit
 ) {
-    val animated by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(400), label = "ring")
+    val animated by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(motionMillis(400)), label = "ring")
     Box(contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.size(size)) {
             val inset = stroke.toPx() / 2
@@ -401,7 +397,7 @@ fun HeroTransfer(
     active: Boolean,
     sparkline: @Composable () -> Unit
 ) {
-    GlassCard(strong = true, contentPadding = PaddingValues(Space.lg)) {
+    AppCard(strong = true, contentPadding = PaddingValues(Space.lg)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val fontScale = LocalDensity.current.fontScale
             // With a 200% font the ring and the numbers cannot share a line without breaking "MiB/s"
@@ -414,7 +410,7 @@ fun HeroTransfer(
                 ProgressRing(
                     fraction = fraction,
                     size = ringSize,
-                    color = if (active) Sky else Emerald
+                    color = if (active) MaterialTheme.colorScheme.primary else LocalSurfaces.current.success
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
@@ -510,8 +506,7 @@ fun ActionTile(
     Column(
         modifier = modifier
             .heightIn(min = Sizes.tileMinHeight)
-            .clip(RoundedCornerShape(Radius.card))
-            .glass(shape = RoundedCornerShape(Radius.card))
+            .card(shape = RoundedCornerShape(Radius.card))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(Space.md)
     ) {
@@ -540,8 +535,8 @@ fun Banner(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .glass(shape = RoundedCornerShape(Radius.chip), elevated = false)
-            .background(tint.copy(alpha = 0.10f), RoundedCornerShape(Radius.chip))
+            .card(shape = RoundedCornerShape(Radius.chip), tone = CardTone.Alt)
+            .background(tint.copy(alpha = 0.08f), RoundedCornerShape(Radius.chip))
             .padding(horizontal = Space.md, vertical = Space.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -570,7 +565,7 @@ fun EmptyBlock(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .glass(shape = RoundedCornerShape(Radius.card), elevated = false)
+            .card(shape = RoundedCornerShape(Radius.card), tone = CardTone.Alt)
             .padding(Space.xl),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

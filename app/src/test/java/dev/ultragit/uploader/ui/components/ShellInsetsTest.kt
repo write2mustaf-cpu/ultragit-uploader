@@ -44,7 +44,7 @@ class ShellInsetsTest {
                         onAccount = {},
                         insets = WindowInsets(0, with(rule.density) { statusBar.roundToPx() }, 0, 0)
                     )
-                    FloatingNav(
+                    AppNavigationBar(
                         current = "home",
                         activeUploads = 0,
                         insets = WindowInsets(0, 0, 0, with(rule.density) { navBar.roundToPx() })
@@ -73,7 +73,7 @@ class ShellInsetsTest {
             UltraGitTheme(darkTheme = true) {
                 Column(Modifier.fillMaxSize()) {
                     AppTopBar(connected = false, login = null, onAccount = {})
-                    FloatingNav(current = "home", activeUploads = 0) {}
+                    AppNavigationBar(current = "home", activeUploads = 0) {}
                 }
             }
         }

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,15 +27,12 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -55,7 +51,7 @@ import dev.ultragit.uploader.ui.components.Banner
 import dev.ultragit.uploader.ui.components.EmptyBlock
 import dev.ultragit.uploader.ui.components.IconBubble
 import dev.ultragit.uploader.ui.components.ltrValue
-import dev.ultragit.uploader.ui.components.GlassCard
+import dev.ultragit.uploader.ui.components.AppCard
 import dev.ultragit.uploader.ui.components.HeroTransfer
 import dev.ultragit.uploader.ui.components.MeterCard
 import dev.ultragit.uploader.ui.components.SectionHeader
@@ -72,6 +68,10 @@ import dev.ultragit.uploader.ui.theme.Rose
 import dev.ultragit.uploader.ui.theme.Sky
 import dev.ultragit.uploader.ui.theme.Teal
 import dev.ultragit.uploader.util.CrashReporter
+import dev.ultragit.uploader.ui.components.AppCard
+import dev.ultragit.uploader.ui.components.PrimaryButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /**
  * The dashboard answers four questions in order: is GitHub connected, what is transferring, how much
@@ -128,7 +128,7 @@ fun HomeScreen(
     ) {
         if (!auth.isConnected) {
             item {
-                GlassCard(strong = true) {
+                AppCard(strong = true) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconBubble(Icons.Filled.CloudUpload, Sky, size = 38.dp)
                         Spacer(Modifier.width(Space.md))
@@ -147,7 +147,7 @@ fun HomeScreen(
                         }
                     }
                     Spacer(Modifier.height(Space.md))
-                    Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                    PrimaryButton(onClick = onSignIn, modifier = Modifier.fillMaxWidth().fillMaxWidth()) {
                         Text(stringResource(R.string.connect_github))
                     }
                 }
@@ -165,7 +165,7 @@ fun HomeScreen(
 
         if (crash != null) {
             item {
-                GlassCard(contentPadding = PaddingValues(Space.md)) {
+                AppCard(contentPadding = PaddingValues(Space.md)) {
                     Text(
                         text = stringResource(R.string.crash_title),
                         style = MaterialTheme.typography.titleSmall,
@@ -331,7 +331,7 @@ fun HomeScreen(
         if (failedTasks.isNotEmpty()) {
             item { SectionHeader(stringResource(R.string.dash_recent_failures)) }
             items(failedTasks.take(3), key = { "failed:${it.id}" }) { task ->
-                GlassCard(contentPadding = PaddingValues(Space.md)) {
+                AppCard(contentPadding = PaddingValues(Space.md)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(

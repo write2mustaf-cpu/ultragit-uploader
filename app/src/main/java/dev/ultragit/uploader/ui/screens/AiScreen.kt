@@ -23,23 +23,16 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -63,7 +56,8 @@ import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.aiFailureText
 import dev.ultragit.uploader.ui.belongsToEditor
 import dev.ultragit.uploader.ui.components.ChipFlow
-import dev.ultragit.uploader.ui.components.GlassCard
+import dev.ultragit.uploader.ui.components.AppCard
+import dev.ultragit.uploader.ui.components.AppChip
 import dev.ultragit.uploader.ui.components.IconBubble
 import dev.ultragit.uploader.ui.components.ScreenHeading
 import dev.ultragit.uploader.ui.components.SectionHeader
@@ -76,6 +70,12 @@ import dev.ultragit.uploader.ui.theme.Layout
 import dev.ultragit.uploader.ui.theme.Rose
 import dev.ultragit.uploader.ui.theme.Space
 import dev.ultragit.uploader.ui.theme.Sky
+import dev.ultragit.uploader.ui.components.AppCard
+import dev.ultragit.uploader.ui.components.AppTextField
+import dev.ultragit.uploader.ui.components.PrimaryButton
+import dev.ultragit.uploader.ui.components.SecondaryButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /**
  * Two jobs on one screen: ask a model how to upload a file, and ask it to rewrite a repository file.
@@ -120,7 +120,7 @@ fun AiScreen(
         item { EditCard(aiVm, state, repos) }
 
         item {
-            GlassCard(elevated = false) {
+            AppCard(elevated = false) {
                 Text(
                     text = stringResource(R.string.ai_privacy),
                     style = MaterialTheme.typography.bodySmall,
@@ -136,7 +136,7 @@ private fun ProviderCard(aiVm: AiViewModel, state: AiViewModel.State) {
     var keyInput by remember(state.provider) { mutableStateOf("") }
     var showModels by remember { mutableStateOf(false) }
 
-    GlassCard(strong = true) {
+    AppCard(strong = true) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBubble(Icons.Filled.AutoAwesome, Indigo)
             Spacer(Modifier.size(Space.sm))
@@ -163,22 +163,17 @@ private fun ProviderCard(aiVm: AiViewModel, state: AiViewModel.State) {
         Spacer(Modifier.height(Space.sm))
         ChipFlow {
             AiProvider.entries.forEach { provider ->
-                FilterChip(
+                AppChip(
+                    label = provider.label,
                     selected = state.provider == provider,
-                    onClick = { aiVm.selectProvider(provider) },
-                    // Two lines so "Custom (OpenAI-compatible)" survives a 200% font scale instead
-                    // of being clipped to "Custom", which hides what the option is.
-                    label = { Text(provider.label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                    )
+                    onClick = { aiVm.selectProvider(provider) }
                 )
             }
         }
 
         Spacer(Modifier.height(Space.sm))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
+            AppTextField(
                 value = state.model,
                 onValueChange = aiVm::saveModel,
                 label = { Text(stringResource(R.string.ai_model)) },
@@ -205,7 +200,7 @@ private fun ProviderCard(aiVm: AiViewModel, state: AiViewModel.State) {
         }
 
         Spacer(Modifier.height(Space.sm))
-        OutlinedTextField(
+        AppTextField(
             value = state.baseUrl,
             onValueChange = aiVm::saveBaseUrl,
             label = { Text(stringResource(R.string.ai_base_url)) },
@@ -227,7 +222,7 @@ private fun ProviderCard(aiVm: AiViewModel, state: AiViewModel.State) {
                 TextButton(onClick = aiVm::clearKey) { Text(stringResource(R.string.ai_key_remove)) }
             }
             Spacer(Modifier.height(Space.xs))
-            OutlinedTextField(
+            AppTextField(
                 value = keyInput,
                 onValueChange = { keyInput = it },
                 label = { Text(stringResource(R.string.ai_key_replace)) },
@@ -236,7 +231,7 @@ private fun ProviderCard(aiVm: AiViewModel, state: AiViewModel.State) {
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(Space.xs))
-            Button(
+            PrimaryButton(
                 onClick = {
                     aiVm.saveKey(keyInput)
                     keyInput = ""
@@ -244,7 +239,7 @@ private fun ProviderCard(aiVm: AiViewModel, state: AiViewModel.State) {
                 enabled = keyInput.isNotBlank()
             ) { Text(stringResource(R.string.ai_key_save)) }
         } else {
-            OutlinedTextField(
+            AppTextField(
                 value = keyInput,
                 onValueChange = { keyInput = it },
                 label = { Text(stringResource(R.string.ai_key)) },
@@ -260,7 +255,7 @@ private fun ProviderCard(aiVm: AiViewModel, state: AiViewModel.State) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(Space.sm))
-            Button(
+            PrimaryButton(
                 onClick = {
                     aiVm.saveKey(keyInput)
                     keyInput = ""
@@ -271,7 +266,7 @@ private fun ProviderCard(aiVm: AiViewModel, state: AiViewModel.State) {
 
         Spacer(Modifier.height(Space.sm))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(
+            SecondaryButton(
                 onClick = aiVm::testConnection,
                 enabled = !state.busy
             ) {
@@ -301,7 +296,7 @@ private fun ProviderCard(aiVm: AiViewModel, state: AiViewModel.State) {
         // banner stays for the provider, where the key and the model are chosen.
         state.failure?.takeUnless { it.belongsToEditor }?.let { failure ->
             Spacer(Modifier.height(Space.sm))
-            GlassCard(elevated = false, contentPadding = PaddingValues(Space.sm)) {
+            AppCard(elevated = false, contentPadding = PaddingValues(Space.sm)) {
                 Text(
                     text = aiFailureText(failure),
                     style = MaterialTheme.typography.bodySmall,
@@ -335,7 +330,7 @@ private fun AdviceCard(
     var chosen by remember(files) { mutableStateOf(0) }
     val file = files.getOrNull(chosen.coerceIn(0, (files.size - 1).coerceAtLeast(0)))
 
-    GlassCard {
+    AppCard {
         Text(
             stringResource(R.string.ai_advice_body),
             style = MaterialTheme.typography.bodySmall,
@@ -353,14 +348,12 @@ private fun AdviceCard(
             if (files.size > 1) {
                 ChipFlow {
                     files.forEachIndexed { index, candidate ->
-                        FilterChip(
+                        AppChip(
+                            label = candidate.displayName,
                             selected = chosen == index,
                             onClick = {
                                 chosen = index
                                 aiVm.dismissAdvice()
-                            },
-                            label = {
-                                Text(candidate.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         )
                     }
@@ -385,7 +378,7 @@ private fun AdviceCard(
                 }
             }
             Spacer(Modifier.height(Space.sm))
-            Button(
+            PrimaryButton(
                 onClick = { aiVm.advise(file, repo ?: repos.firstOrNull(), branch) },
                 enabled = !state.busy && state.configured && file.size > 0
             ) {
@@ -399,7 +392,7 @@ private fun AdviceCard(
 
         state.advice?.let { advice ->
             Spacer(Modifier.height(Space.md))
-            GlassCard(strong = true, contentPadding = PaddingValues(Space.md)) {
+            AppCard(strong = true, contentPadding = PaddingValues(Space.md)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         strategyText(advice.strategy),
@@ -456,7 +449,7 @@ private fun AdviceCard(
                 }
                 Spacer(Modifier.height(Space.sm))
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    Button(onClick = { onApply(advice) }) {
+                    PrimaryButton(onClick = { onApply(advice) }) {
                         Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.size(4.dp))
                         Text(stringResource(R.string.ai_apply))
@@ -478,7 +471,7 @@ internal fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<G
     var branch by remember { mutableStateOf("main") }
     var message by remember(state.path) { mutableStateOf("") }
 
-    GlassCard {
+    AppCard {
         Text(
             stringResource(R.string.ai_edit_body),
             style = MaterialTheme.typography.bodySmall,
@@ -513,7 +506,7 @@ internal fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<G
                 }
             }
             Spacer(Modifier.size(Space.xs))
-            OutlinedTextField(
+            AppTextField(
                 value = branch,
                 onValueChange = { branch = it },
                 label = { Text(stringResource(R.string.choose_branch)) },
@@ -523,7 +516,7 @@ internal fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<G
         }
 
         Spacer(Modifier.height(Space.sm))
-        OutlinedTextField(
+        AppTextField(
             value = state.path,
             onValueChange = aiVm::setPath,
             label = { Text(stringResource(R.string.ai_path)) },
@@ -533,7 +526,7 @@ internal fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<G
         )
 
         Spacer(Modifier.height(Space.sm))
-        OutlinedButton(
+        SecondaryButton(
             onClick = { repo?.let { aiVm.loadFile(it, branch) } },
             enabled = !state.busy && repo != null && state.path.isNotBlank()
         ) { Text(stringResource(R.string.ai_load)) }
@@ -551,7 +544,7 @@ internal fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<G
         // and two ways to re-apply it would be one too many.
         state.pendingEdit?.takeIf { state.original != null && state.edited == null }?.let {
             Spacer(Modifier.height(Space.sm))
-            GlassCard(strong = true, contentPadding = PaddingValues(Space.sm)) {
+            AppCard(strong = true, contentPadding = PaddingValues(Space.sm)) {
                 Text(
                     stringResource(R.string.ai_pending_body),
                     style = MaterialTheme.typography.bodySmall,
@@ -559,7 +552,7 @@ internal fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<G
                 )
                 Spacer(Modifier.height(Space.xs))
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    Button(onClick = aiVm::applyPendingEdit) {
+                    PrimaryButton(onClick = aiVm::applyPendingEdit) {
                         Text(stringResource(R.string.ai_pending_use))
                     }
                     TextButton(onClick = aiVm::dropPendingEdit) {
@@ -594,7 +587,7 @@ internal fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<G
                 )
             }
             Spacer(Modifier.height(Space.sm))
-            OutlinedTextField(
+            AppTextField(
                 value = instruction,
                 onValueChange = { instruction = it },
                 label = { Text(stringResource(R.string.ai_instruction)) },
@@ -604,7 +597,7 @@ internal fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<G
                 modifier = Modifier.fillMaxWidth().testTag("ai-instruction")
             )
             Spacer(Modifier.height(Space.sm))
-            Button(
+            PrimaryButton(
                 onClick = { aiVm.edit(instruction) },
                 enabled = !state.busy && instruction.isNotBlank()
             ) {
@@ -620,7 +613,7 @@ internal fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<G
 
         state.diff?.let { diff ->
             Spacer(Modifier.height(Space.md))
-            GlassCard(strong = true, contentPadding = PaddingValues(Space.md)) {
+            AppCard(strong = true, contentPadding = PaddingValues(Space.md)) {
                 if (diff.identical) {
                     Text(
                         stringResource(R.string.ai_diff_none),
@@ -669,7 +662,7 @@ internal fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<G
                     }
                 }
                 Spacer(Modifier.height(Space.sm))
-                OutlinedTextField(
+                AppTextField(
                     value = message.ifBlank { state.commitMessage },
                     onValueChange = {
                         message = it
@@ -686,7 +679,7 @@ internal fun EditCard(aiVm: AiViewModel, state: AiViewModel.State, repos: List<G
                     horizontalArrangement = Arrangement.spacedBy(Space.xs),
                     verticalArrangement = Arrangement.spacedBy(Space.xs)
                 ) {
-                    Button(
+                    PrimaryButton(
                         onClick = { repo?.let { aiVm.commit(it, branch) } },
                         enabled = !state.busy && repo != null && !diff.identical
                     ) {

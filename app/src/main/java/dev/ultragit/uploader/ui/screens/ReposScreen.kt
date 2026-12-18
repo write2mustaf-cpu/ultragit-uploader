@@ -31,26 +31,21 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -65,7 +60,7 @@ import dev.ultragit.uploader.ui.ItemKeys
 import dev.ultragit.uploader.ui.components.ConfirmDialog
 import dev.ultragit.uploader.ui.components.EmptyState
 import dev.ultragit.uploader.ui.components.ScreenHeading
-import dev.ultragit.uploader.ui.components.GlassCard
+import dev.ultragit.uploader.ui.components.AppCard
 import dev.ultragit.uploader.ui.components.ltrValue
 import dev.ultragit.uploader.ui.components.IconBubble
 import dev.ultragit.uploader.ui.components.NewReleaseDialog
@@ -79,7 +74,12 @@ import dev.ultragit.uploader.ui.theme.Layout
 import dev.ultragit.uploader.ui.theme.Sizes
 import dev.ultragit.uploader.ui.theme.Space
 import dev.ultragit.uploader.ui.theme.Violet
-import dev.ultragit.uploader.ui.theme.glass
+import dev.ultragit.uploader.ui.theme.card
+import dev.ultragit.uploader.ui.components.AppTextField
+import dev.ultragit.uploader.ui.components.PrimaryButton
+import dev.ultragit.uploader.ui.theme.Radius
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 @Composable
 fun ReposScreen(vm: AppViewModel, onRestoreRequest: (GhRelease) -> Unit, onSignIn: () -> Unit) {
@@ -104,7 +104,7 @@ fun ReposScreen(vm: AppViewModel, onRestoreRequest: (GhRelease) -> Unit, onSignI
             }
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        AppTextField(
             value = query,
             onValueChange = { query = it },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
@@ -131,7 +131,7 @@ fun ReposScreen(vm: AppViewModel, onRestoreRequest: (GhRelease) -> Unit, onSignI
         ) {
             if (filtered.isEmpty() && !loading) {
                 item {
-                    GlassCard {
+                    AppCard {
                         EmptyState(
                             icon = Icons.Filled.CloudOff,
                             title = if (auth.isConnected) stringResource(R.string.no_repos)
@@ -140,9 +140,9 @@ fun ReposScreen(vm: AppViewModel, onRestoreRequest: (GhRelease) -> Unit, onSignI
                             else stringResource(R.string.connect_github_hint),
                             action = if (auth.isConnected) null else {
                                 {
-                                    Button(
+                                    PrimaryButton(
                                         onClick = onSignIn,
-                                        modifier = Modifier.height(48.dp)
+                                        modifier = Modifier
                                     ) { Text(stringResource(R.string.connect_github)) }
                                 }
                             }
@@ -166,7 +166,7 @@ private fun RepoRow(repo: GhRepo, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .glass(shape = RoundedCornerShape(20.dp))
+            .card(shape = RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -284,9 +284,9 @@ private fun RepoDetailDialog(
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 8.dp,
+            shape = RoundedCornerShape(Radius.sheet),
+            tonalElevation = 0.dp,
             modifier = Modifier.fillMaxWidth(0.94f).heightIn(max = 720.dp)
         ) {
             Column(Modifier.padding(16.dp)) {
@@ -349,7 +349,7 @@ private fun RepoDetailDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     SectionHeader(title = stringResource(R.string.releases), modifier = Modifier.weight(1f))
-                    Button(onClick = { showNewRelease = true }) { Text(stringResource(R.string.create_release)) }
+                    PrimaryButton(onClick = { showNewRelease = true }) { Text(stringResource(R.string.create_release)) }
                 }
 
                 LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -367,7 +367,7 @@ private fun RepoDetailDialog(
                         Column(
                             Modifier
                                 .fillMaxWidth()
-                                .glass(shape = RoundedCornerShape(18.dp))
+                                .card(shape = RoundedCornerShape(18.dp))
                                 .padding(12.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -422,10 +422,9 @@ private fun RepoDetailDialog(
                             }
                             Spacer(Modifier.height(6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
+                                PrimaryButton(
                                     onClick = { vm.verifyRelease(release) },
                                     enabled = verifyingId == null,
-                                    shape = RoundedCornerShape(14.dp)
                                 ) {
                                     if (verifyingId == release.id) {
                                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -436,10 +435,9 @@ private fun RepoDetailDialog(
                                     }
                                 }
                                 if (release.id in resumable) {
-                                    Button(
+                                    PrimaryButton(
                                         onClick = { vm.resumeRestore(release.id) },
                                         enabled = !restore.running,
-                                        shape = RoundedCornerShape(14.dp)
                                     ) {
                                         Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))

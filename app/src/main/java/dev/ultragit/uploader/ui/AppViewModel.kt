@@ -9,7 +9,6 @@ import dev.ultragit.uploader.AppContainer
 import dev.ultragit.uploader.R
 import dev.ultragit.uploader.core.ChunkPlanner
 import dev.ultragit.uploader.core.Destination
-import dev.ultragit.uploader.core.FileHasher
 import dev.ultragit.uploader.core.GitHubLimits
 import dev.ultragit.uploader.core.Hashing
 import dev.ultragit.uploader.core.SourceFile
@@ -43,7 +42,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch

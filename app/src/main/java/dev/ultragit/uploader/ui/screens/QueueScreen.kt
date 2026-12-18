@@ -11,30 +11,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ultragit.uploader.R
@@ -45,7 +36,8 @@ import dev.ultragit.uploader.ui.components.EmptyState
 import dev.ultragit.uploader.ui.components.ScreenHeading
 import dev.ultragit.uploader.ui.components.ChipFlow
 import dev.ultragit.uploader.ui.components.ConfirmDialog
-import dev.ultragit.uploader.ui.components.GlassCard
+import dev.ultragit.uploader.ui.components.AppCard
+import dev.ultragit.uploader.ui.components.AppChip
 import dev.ultragit.uploader.ui.components.ltrValue
 import dev.ultragit.uploader.ui.components.KeyValueRow
 import dev.ultragit.uploader.ui.components.TaskCard
@@ -54,9 +46,11 @@ import dev.ultragit.uploader.ui.errorText
 import dev.ultragit.uploader.data.db.UploadTaskEntity
 import dev.ultragit.uploader.upload.UploadEngine
 import dev.ultragit.uploader.ui.strategyText
-import dev.ultragit.uploader.ui.theme.Sizes
 import dev.ultragit.uploader.ui.theme.Layout
-import dev.ultragit.uploader.ui.theme.glass
+import dev.ultragit.uploader.ui.components.AppCard
+import dev.ultragit.uploader.ui.components.PrimaryButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 private enum class QueueFilter { All, Active, Done, Failed }
 
@@ -113,15 +107,15 @@ fun QueueScreen(vm: AppViewModel, onPickFiles: () -> Unit) {
 
         if (filtered.isEmpty()) {
             item {
-                GlassCard {
+                AppCard {
                     EmptyState(
                         icon = Icons.Filled.CloudQueue,
                         title = stringResource(R.string.empty_uploads),
                         subtitle = stringResource(R.string.queue_empty_hint),
                         action = {
-                            Button(
+                            PrimaryButton(
                                 onClick = onPickFiles,
-                                modifier = Modifier.height(Sizes.touch)
+                                modifier = Modifier
                             ) { Text(stringResource(R.string.pick_files)) }
                         }
                     )
@@ -173,7 +167,7 @@ fun QueueScreen(vm: AppViewModel, onPickFiles: () -> Unit) {
                         }
                     }
                     if (expanded == task.id) {
-                        GlassCard(contentPadding = PaddingValues(14.dp)) {
+                        AppCard(contentPadding = PaddingValues(14.dp)) {
                             KeyValueRow(stringResource(R.string.details_strategy), strategyText(task.strategy))
                             KeyValueRow(stringResource(R.string.details_remote), ltrValue("${task.owner}/${task.repo} · ${task.branch}"))
                             KeyValueRow(stringResource(R.string.remote_path), ltrValue(task.remotePath.ifBlank { task.fileName }))
@@ -229,12 +223,5 @@ fun QueueScreen(vm: AppViewModel, onPickFiles: () -> Unit) {
 
 @Composable
 private fun QueueChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
-        )
-    )
+    AppChip(label = label, selected = selected, onClick = onClick)
 }

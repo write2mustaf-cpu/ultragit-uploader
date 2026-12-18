@@ -347,10 +347,42 @@ the status/navigation icons follow the in-app theme rather than the system one.
 
 The layout is adaptive rather than fixed: the header drops its tagline and shortens the account pill
 below 360dp or at a 200% font, the dashboard grid falls back to one column, the hero card stacks, the
-navigation becomes icon-only (keeping its descriptions for screen readers) when five labels cannot
+navigation becomes icon-only (keeping its descriptions for screen readers) when six labels cannot
 fit, chip groups wrap instead of scrolling off the edge, and content is capped at 720dp and centred on
 tablets and in landscape. The reasoning for every change is written down in
 [docs/ui-audit.md](docs/ui-audit.md).
+
+### Design: one cream Material 3 theme
+
+The whole interface is native Compose Material 3 — no WebView, no HTML, no image-based chrome — and
+every colour comes from a single file, `ui/theme/Theme.kt`. A screen that needs a colour reads
+`MaterialTheme.colorScheme` or `LocalSurfaces`; it never writes a hex value of its own.
+
+| Role | Light (default) | Dark |
+| --- | --- | --- |
+| Page background | `#FFF8F3` cream | `#1A120C` cocoa |
+| Card | `#FFFFFF` | `#231A13` |
+| Second card fill | `#F6EBE1` | `#2C211A` |
+| Primary (buttons, selected) | `#8B5220` brown | `#E2B183` |
+| Text / secondary text | `#2B1A10` / `#6B5748` | `#F4E8DC` / `#CBB8A7` |
+| Borders and dividers | `#E8D9CB` | `#4A3A2D` |
+| Success / warning / error | `#4F7A4A` / `#B7791F` / `#B4453A` | warm equivalents |
+
+- **Components come from one place.** `ui/components/Controls.kt` owns `PrimaryButton` (56dp brown
+  pill), `SecondaryButton` (brown outline), `AppTextField` (white fill, hairline border, brown focus),
+  `AppChip` (white → brown when selected), `AppSwitch` and `AppAlertDialog`; `AppCard` in
+  `AppComponents.kt` is the 20dp card with a 1dp border instead of a heavy shadow. Screens call these
+  and pass no styling of their own.
+- **Theme choice** lives in Settings → Appearance: System, Light, Dark. The default is the light cream
+  theme; the dark theme is the same warm palette with the lights off, not a blue-black inversion.
+- **Motion** is short and respects the system switch: `LocalMotion` reads
+  `Settings.Global.ANIMATOR_DURATION_SCALE`, and every animation — screen crossfades, the progress
+  ring, the navigation pill — is built from `motionMillis()`, which returns `0` when animations are
+  turned off.
+- **System bars** are painted with the theme background (icons dark on cream, light on cocoa), so the
+  status and navigation bars belong to the app rather than to the phone's theme.
+- `CreamThemeTest` pins the palette hex values, the 20dp card radius, the warmth of the dark theme and
+  the reduced-motion behaviour, so the theme cannot drift back one screen at a time.
 
 ### Screenshots
 
@@ -410,7 +442,7 @@ the PNGs. Regenerate them with `./gradlew :app:testDebugUnitTest -Pscreenshots=1
 | --- | --- |
 | ![The batch delete confirmation naming the number of files and the branch](docs/screenshots/31-delete-selection-confirm.png) | ![The selection bar at the 320dp floor, both actions fully visible](docs/screenshots/32-repo-files-selected-320.png) |
 
-| Dark theme |
+| Dark theme, chosen in Settings → Appearance |
 | --- |
 | ![Dark dashboard](docs/screenshots/9-dark-dashboard.png) |
 

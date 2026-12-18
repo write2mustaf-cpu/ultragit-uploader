@@ -34,7 +34,7 @@ import dev.ultragit.uploader.ui.statusColor
 import dev.ultragit.uploader.ui.statusText
 import dev.ultragit.uploader.upload.TaskProgress
 import dev.ultragit.uploader.ui.theme.Sizes
-import dev.ultragit.uploader.ui.theme.glass
+import dev.ultragit.uploader.ui.theme.card
 import androidx.compose.foundation.shape.RoundedCornerShape
 
 @Composable
@@ -71,7 +71,7 @@ fun TaskCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .glass(shape = RoundedCornerShape(22.dp))
+            .card(shape = RoundedCornerShape(22.dp))
             .padding(PaddingValues(horizontal = 14.dp, vertical = 13.dp))
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

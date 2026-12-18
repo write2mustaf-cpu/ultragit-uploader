@@ -17,9 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material3.Badge
@@ -30,11 +28,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,7 +42,8 @@ import dev.ultragit.uploader.R
 import dev.ultragit.uploader.data.db.LogEntity
 import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.components.ConfirmDialog
-import dev.ultragit.uploader.ui.components.GlassCard
+import dev.ultragit.uploader.ui.components.AppCard
+import dev.ultragit.uploader.ui.components.AppChip
 import dev.ultragit.uploader.ui.components.ScreenHeading
 import dev.ultragit.uploader.ui.components.StatusPill
 import dev.ultragit.uploader.util.CrashReporter
@@ -54,11 +51,13 @@ import dev.ultragit.uploader.ui.theme.Amber
 import dev.ultragit.uploader.ui.theme.Sky
 import dev.ultragit.uploader.ui.theme.Layout
 import dev.ultragit.uploader.ui.theme.Space
-import dev.ultragit.uploader.ui.theme.glass
+import dev.ultragit.uploader.ui.theme.card
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 @Composable
 fun LogScreen(vm: AppViewModel) {
@@ -127,21 +126,25 @@ fun LogScreen(vm: AppViewModel) {
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilterChip(filter == "all", { filter = "all" }, label = { Text(stringResource(R.string.filter_all)) })
-            FilterChip(
-                filter == "warnings",
-                { filter = "warnings" },
-                label = { Text(stringResource(R.string.filter_warnings)) }
+            AppChip(
+                label = stringResource(R.string.filter_all),
+                selected = filter == "all",
+                onClick = { filter = "all" }
             )
-            FilterChip(
-                filter == "errors",
-                { filter = "errors" },
-                label = { Text(stringResource(R.string.filter_errors) + if (errorCount > 0) " · $errorCount" else "") }
+            AppChip(
+                label = stringResource(R.string.filter_warnings),
+                selected = filter == "warnings",
+                onClick = { filter = "warnings" }
+            )
+            AppChip(
+                label = stringResource(R.string.filter_errors) + if (errorCount > 0) " · $errorCount" else "",
+                selected = filter == "errors",
+                onClick = { filter = "errors" }
             )
         }
         Spacer(Modifier.padding(top = 8.dp))
         if (crash != null) {
-            GlassCard {
+            AppCard {
                 Text(stringResource(R.string.crash_title), style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.padding(top = 4.dp))
                 Text(
@@ -174,7 +177,7 @@ fun LogScreen(vm: AppViewModel) {
         ) {
             if (visible.isEmpty()) {
                 item {
-                    GlassCard {
+                    AppCard {
                         Text(
                             stringResource(R.string.empty_logs),
                             style = MaterialTheme.typography.bodySmall,
@@ -192,7 +195,7 @@ fun LogScreen(vm: AppViewModel) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .glass(shape = RoundedCornerShape(16.dp))
+                        .card(shape = RoundedCornerShape(16.dp))
                         .padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.Top
                 ) {

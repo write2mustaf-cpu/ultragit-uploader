@@ -4,6 +4,40 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] — 2026-12-18
+
+The app is now a cream Material 3 interface. No behaviour, network call, limit or storage path changed:
+this release is the whole UI, re-skinned from one theme file.
+
+### Changed
+- **Palette.** Cream background `#FFF8F3`, white cards, brown `#8B5220` primary, ink `#2B1A10`,
+  secondary text `#6B5748`, beige `#E8D9CB` borders, and calm warm success/warning/error colours.
+  Every value lives in `ui/theme/Theme.kt`; screens hold no hex colours (a stray `#94A3B8` in the
+  status colours was the last one and is gone).
+- **Native Material 3 only.** The translucent "glass" gradient surfaces, the aurora background and the
+  floating pill navigation are gone. Cards are flat 20dp surfaces with a 1dp border (2dp shadow only
+  where a surface floats), the bottom bar is a real `NavigationBar` with a brown pill indicator, and
+  dialogs are white 24dp sheets.
+- **Components centralised.** `PrimaryButton` (56dp brown pill), `SecondaryButton` (brown outline),
+  `AppTextField` (white, hairline border, brown focus), `AppChip`, `AppSwitch`, `AppAlertDialog` and
+  `AppCard` replace per-screen `Button`, `OutlinedTextField`, `FilterChip`, `Switch` and `AlertDialog`
+  styling; 13 buttons, 14 text fields and 8 chip call sites now pass no colours at all.
+- **Theme choice.** System / Light / Dark in Settings → Appearance, defaulting to the light cream
+  theme. The dark theme is a warm cocoa palette, not a blue-black one.
+- **Reduced motion.** `LocalMotion` reads the system animator scale; screen crossfades, the progress
+  ring and the navigation indicator collapse to a single frame when animations are off.
+- **System bars** take the theme background, and the app window background is the theme colour, so
+  there is no white flash before the first frame.
+- The home tab label is "Home" instead of "Dashboard": six labels have to fit on a 411dp phone.
+
+### Verified
+- `CreamThemeTest` (5) pins the palette hex values, the 20dp card radius, the warm dark theme and the
+  reduced-motion path; `ContrastTest` still holds every accent pill and icon bubble at WCAG AA in both
+  themes (the dark accent lift moved from 0.30 to 0.40 to clear 4.5:1).
+- Full suite: 355 tests, 0 failures.
+- Screenshots regenerated from the real Compose tree: dashboard, files, uploads, repositories,
+  settings, Arabic RTL, 320dp, landscape, dark, the assistant, and every repository-file dialog.
+
 ## [2.7.0] — 2026-12-18
 
 Selection mode could only move. Cleaning a repository still meant one commit per file.

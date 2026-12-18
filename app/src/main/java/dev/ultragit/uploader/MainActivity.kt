@@ -27,13 +27,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -56,7 +57,7 @@ import androidx.navigation.compose.rememberNavController
 import dev.ultragit.uploader.data.ShareIntake
 import dev.ultragit.uploader.net.GhRelease
 import dev.ultragit.uploader.ui.components.AppTopBar
-import dev.ultragit.uploader.ui.components.FloatingNav
+import dev.ultragit.uploader.ui.components.AppNavigationBar
 import dev.ultragit.uploader.ui.AppViewModel
 import dev.ultragit.uploader.ui.components.DeviceCodeDialog
 import dev.ultragit.uploader.ui.components.TokenDialog
@@ -69,11 +70,14 @@ import dev.ultragit.uploader.ui.screens.LogScreen
 import dev.ultragit.uploader.ui.screens.QueueScreen
 import dev.ultragit.uploader.ui.screens.ReposScreen
 import dev.ultragit.uploader.ui.screens.SettingsScreen
-import dev.ultragit.uploader.ui.theme.AuroraBackground
+import dev.ultragit.uploader.ui.theme.CreamBackground
+import dev.ultragit.uploader.ui.theme.LocalMotion
 import dev.ultragit.uploader.ui.theme.Sizes
 import dev.ultragit.uploader.ui.theme.UltraGitTheme
 import dev.ultragit.uploader.util.ShizukuBridge
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 class MainActivity : AppCompatActivity() {
 
@@ -135,7 +139,7 @@ class MainActivity : AppCompatActivity() {
                 else -> androidx.compose.foundation.isSystemInDarkTheme()
             }
             UltraGitTheme(darkTheme = dark) {
-                AuroraBackground {
+                CreamBackground {
                     AppRoot(
                         viewModel = viewModel,
                         startDestination = if (openUploadsInitially) "uploads" else "home",
@@ -337,7 +341,7 @@ private fun AppRoot(
             )
         },
         bottomBar = {
-            FloatingNav(current = route, activeUploads = activeUploads) { target ->
+            AppNavigationBar(current = route, activeUploads = activeUploads) { target ->
                 navController.navigate(target) {
                     popUpTo("home") { inclusive = false }
                     launchSingleTop = true
@@ -349,9 +353,15 @@ private fun AppRoot(
             modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
             contentAlignment = Alignment.TopCenter
         ) {
+        val motion = LocalMotion.current
         NavHost(
             navController = navController,
             startDestination = startDestination,
+            // Light, short crossfades; a phone with animations turned off gets an instant swap.
+            enterTransition = { fadeIn(tween(if (motion) 180 else 0)) },
+            exitTransition = { fadeOut(tween(if (motion) 120 else 0)) },
+            popEnterTransition = { fadeIn(tween(if (motion) 180 else 0)) },
+            popExitTransition = { fadeOut(tween(if (motion) 120 else 0)) },
             modifier = Modifier
                 .widthIn(max = Sizes.contentMaxWidth)
                 .fillMaxSize()

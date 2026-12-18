@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
@@ -53,13 +54,40 @@ class ScreenshotTest {
         }
     }
 
-    /** Dark theme is claimed in the README; `+night` is what makes the system preference resolve dark. */
+    /**
+     * The default is the cream light theme, so `+night` alone no longer produces a dark screen: the
+     * test flips the in-app switch and comes back, which is the path a user takes.
+     */
     @Test
-    @Config(qualifiers = "w411dp-h891dp-night-xxhdpi")
     fun `capture the dashboard in dark theme`() {
         assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription(context.getString(R.string.nav_settings)).performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        rule.onNodeWithText(context.getString(R.string.theme_dark)).performClick()
+        // The switch is persisted through DataStore on another thread; the test thread is the main
+        // thread here, so waitUntil would block the very queue that delivers the result. Pump instead.
+        val settings = (context as UltraGitApp).container.settings
+        var attempts = 0
+        while (settings.current.theme != "dark" && attempts++ < 60) {
+            rule.waitForIdle()
+            Thread.sleep(20)
+        }
+        rule.waitForIdle()
+        org.junit.Assert.assertEquals("the in-app switch did not reach the store", "dark", settings.current.theme)
+        rule.onNodeWithContentDescription(context.getString(R.string.nav_home)).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         save("9-dark-dashboard")
+        // The store outlives a single test, so put the cream theme back for whichever capture runs next.
+        rule.onNodeWithContentDescription(context.getString(R.string.nav_settings)).performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        rule.onNodeWithText(context.getString(R.string.theme_light)).performClick()
+        attempts = 0
+        while (settings.current.theme != "light" && attempts++ < 60) {
+            rule.waitForIdle()
+            Thread.sleep(20)
+        }
     }
 
     /** A 320dp phone: the smallest width the app claims to support. */

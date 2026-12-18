@@ -47,8 +47,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
-import dev.ultragit.uploader.ui.theme.glass
-import dev.ultragit.uploader.ui.components.FloatingNav
+import dev.ultragit.uploader.ui.theme.card
+import dev.ultragit.uploader.ui.components.AppNavigationBar
 import dev.ultragit.uploader.ui.components.ltrValue
 import dev.ultragit.uploader.ui.components.HeroTransfer
 import dev.ultragit.uploader.ui.components.MeterCard
@@ -253,7 +253,7 @@ class UiGalleryTest {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .glass(shape = RoundedCornerShape(18.dp))
+                    .card(shape = RoundedCornerShape(18.dp))
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -271,7 +271,7 @@ class UiGalleryTest {
                     modifier = Modifier.weight(1f)
                 )
             }
-            FloatingNav(current = "home", activeUploads = 3) {}
+            AppNavigationBar(current = "home", activeUploads = 3) {}
         }
     }
 }
