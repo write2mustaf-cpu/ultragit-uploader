@@ -118,9 +118,20 @@ fun errorText(code: String?): String {
         key.startsWith("FOLDER_DELETED:") ->
             stringResource(R.string.folder_deleted, key.substringAfter(':').toIntOrNull() ?: 0)
         key.startsWith("RENAMED:") -> stringResource(R.string.renamed, key.substringAfterLast(':'))
+        key.startsWith("MOVED:") -> movedText(
+            key.substringAfter(':').substringBefore('|').toIntOrNull() ?: 0,
+            key.substringAfter('|', "")
+        )
         key.startsWith("RATE_LIMIT:") -> stringResource(R.string.err_rate_limit)
         else -> code
     }
+}
+
+@Composable
+private fun movedText(count: Int, dest: String): String = if (dest.isBlank()) {
+    stringResource(R.string.moved_count_root, count)
+} else {
+    stringResource(R.string.moved_count, count, dest)
 }
 
 /** Every provider failure, worded once so the assistant screen and a snackbar agree. */
@@ -206,6 +217,15 @@ fun messageText(context: android.content.Context, code: String?): String {
         key.startsWith("FOLDER_DELETED:") ->
             context.getString(R.string.folder_deleted, key.substringAfter(':').toIntOrNull() ?: 0)
         key.startsWith("RENAMED:") -> context.getString(R.string.renamed, key.substringAfterLast(':'))
+        key.startsWith("MOVED:") -> {
+            val count = key.substringAfter(':').substringBefore('|').toIntOrNull() ?: 0
+            val dest = key.substringAfter('|', "")
+            if (dest.isBlank()) {
+                context.getString(R.string.moved_count_root, count)
+            } else {
+                context.getString(R.string.moved_count, count, dest)
+            }
+        }
         key.startsWith("VERIFIED:") -> context.getString(R.string.verify_ok)
         key.startsWith("QUEUED:") -> context.getString(
             R.string.upload_started,

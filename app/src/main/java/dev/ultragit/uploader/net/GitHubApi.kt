@@ -293,7 +293,7 @@ class GitHubApi(
 
     /** `sha: null` in a tree entry is how the Git Data API removes a path. */
     suspend fun createTreeRemoving(owner: String, repo: String, baseTree: String?, paths: List<String>): GhTree =
-        createTreeChanging(owner, repo, baseTree, paths.map { TreeChange(path = it) })
+        createTreeChanging(owner, repo, baseTree, paths.map { TreeChange(path = it, sha = null) })
 
     suspend fun createTreeChanging(
         owner: String,
@@ -319,34 +319,61 @@ class GitHubApi(
         from: String,
         to: String,
         message: String
+    ): GhCommit = movePaths(owner, repo, branch, listOf(from to to), message)
+
+    /**
+     * Moves any number of files or folders in one commit. Every blob keeps its sha, so nothing is
+     * uploaded; the only cost is the tree write itself. Refused before the branch is touched when a
+     * source is missing, a destination is taken, or a destination lands inside a moved folder.
+     */
+    suspend fun movePaths(
+        owner: String,
+        repo: String,
+        branch: String,
+        moves: List<Pair<String, String>>,
+        message: String
     ): GhCommit {
-        val source = from.trim('/')
-        val target = to.trim('/')
-        require(source.isNotEmpty() && target.isNotEmpty()) { "empty path" }
-        require(target != source) { "source and target are the same path" }
-        require(!target.startsWith("$source/")) { "a folder cannot be moved inside itself" }
+        require(moves.isNotEmpty()) { "nothing to move" }
+        val pairs = moves.map { it.first.trim('/') to it.second.trim('/') }
+        val sources = pairs.map { it.first }
+        pairs.forEach { (from, to) ->
+            require(from.isNotEmpty() && to.isNotEmpty()) { "empty path" }
+            require(from != to) { "source and target are the same path" }
+            require(sources.none { source -> to == source || to.startsWith("$source/") }) {
+                "a folder cannot be moved inside itself"
+            }
+        }
+        require(pairs.map { it.second }.toSet().size == pairs.size) { "two entries cannot land on one path" }
 
         val head = getBranch(owner, repo, branch)?.commit?.sha
             ?: throw GitHubException(404, "Branch $branch not found")
         val root = listTree(owner, repo, branch)
         val blobs = root.tree.filter { it.type == "blob" }
+        val taken = blobs.map { it.path }.toSet() +
+            root.tree.filter { it.type == "tree" }.map { it.path }
 
-        val moved = blobs.filter { it.path == source || it.path.startsWith("$source/") }
-        if (moved.isEmpty()) throw GitHubException(404, "Nothing at $source")
+        val removed = mutableListOf<GhTreeEntry>()
+        val additions = mutableListOf<TreeChange>()
+        pairs.forEach { (from, to) ->
+            val moved = blobs.filter { it.path == from || it.path.startsWith("$from/") }
+            if (moved.isEmpty()) throw GitHubException(404, "Nothing at $from")
+            moved.forEach { blob ->
+                removed += blob
+                additions += TreeChange(
+                    path = if (blob.path == from) to else to + blob.path.removePrefix(from),
+                    mode = blob.mode,
+                    type = "blob",
+                    sha = blob.sha
+                )
+            }
+        }
+        additions.forEach { addition ->
+            val blocked = addition.path in taken || taken.any { it.startsWith(addition.path + "/") }
+            if (blocked) throw GitHubException(422, "${addition.path} already exists")
+        }
 
-        val taken = blobs.any { it.path == target || it.path.startsWith("$target/") } ||
-            root.tree.any { it.type == "tree" && it.path == target }
-        if (taken) throw GitHubException(422, "$target already exists")
-
-        val changes = moved.map { blob ->
-            TreeChange(
-                path = if (blob.path == source) target else target + blob.path.removePrefix(source),
-                mode = blob.mode,
-                type = "blob",
-                sha = blob.sha
-            )
-        } + moved.map { TreeChange(path = it.path) }
-
+        // A deletion carries the mode it had, so the payload describes the entry it removes.
+        val changes = additions + removed.map { TreeChange(path = it.path, mode = it.mode, type = it.type) }
         val tree = createTreeChanging(owner, repo, root.sha, changes)
         val commit = createCommit(owner, repo, message, tree.sha, head)
         updateRef(owner, repo, branch, commit.sha)

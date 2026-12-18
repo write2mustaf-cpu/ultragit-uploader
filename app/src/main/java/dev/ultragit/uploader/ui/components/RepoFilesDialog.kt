@@ -18,6 +18,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
@@ -86,6 +91,7 @@ fun RepoFilesDialog(
     folderDeletion: FolderDeletion? = null,
     onDeleteFolder: (GhContentEntry) -> Unit = {},
     onRename: (GhContentEntry, String) -> Unit = { _, _ -> },
+    onMoveSelection: (List<GhContentEntry>, String) -> Unit = { _, _ -> },
     onConfirmFolderDelete: () -> Unit = {},
     onCancelFolderDelete: () -> Unit = {}
 ) {
@@ -108,7 +114,8 @@ fun RepoFilesDialog(
             onDeleteFolder = onDeleteFolder,
             onConfirmFolderDelete = onConfirmFolderDelete,
             onCancelFolderDelete = onCancelFolderDelete,
-            onRename = onRename
+            onRename = onRename,
+            onMoveSelection = onMoveSelection
         )
     }
 }
@@ -133,11 +140,16 @@ fun RepoFilesCard(
     onDeleteFolder: (GhContentEntry) -> Unit = {},
     onConfirmFolderDelete: () -> Unit = {},
     onCancelFolderDelete: () -> Unit = {},
-    onRename: (GhContentEntry, String) -> Unit = { _, _ -> }
+    onRename: (GhContentEntry, String) -> Unit = { _, _ -> },
+    onMoveSelection: (List<GhContentEntry>, String) -> Unit = { _, _ -> }
 ) {
     var deleteTarget by remember { mutableStateOf<GhContentEntry?>(null) }
     var renameTarget by remember { mutableStateOf<GhContentEntry?>(null) }
     var branchMenu by remember { mutableStateOf(false) }
+    var selecting by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(setOf<String>()) }
+    var moveOpen by remember { mutableStateOf(false) }
+    val chosen = entries.filter { it.path in selected }
     val branchPickerLabel = stringResource(R.string.switch_branch)
 
     folderDeletion?.let { pending ->
@@ -162,6 +174,21 @@ fun RepoFilesCard(
             confirmLabel = stringResource(R.string.rename),
             onConfirm = { newPath -> onRename(target, newPath) },
             onDismiss = { renameTarget = null }
+        )
+    }
+
+    if (moveOpen) {
+        InputDialog(
+            title = stringResource(R.string.move_items_title, chosen.size),
+            label = stringResource(R.string.destination_folder),
+            initial = path,
+            confirmLabel = stringResource(R.string.rename),
+            onConfirm = { folder ->
+                selecting = false
+                selected = emptySet()
+                onMoveSelection(chosen, folder)
+            },
+            onDismiss = { moveOpen = false }
         )
     }
 
@@ -237,6 +264,19 @@ fun RepoFilesCard(
                             }
                         }
                     }
+                    IconButton(
+                        onClick = {
+                            selecting = !selecting
+                            selected = emptySet()
+                        },
+                        enabled = entries.isNotEmpty() && !busy
+                    ) {
+                        if (selecting) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cancel_selection))
+                        } else {
+                            Icon(Icons.Filled.Checklist, contentDescription = stringResource(R.string.select_files))
+                        }
+                    }
                     IconButton(onClick = onRefresh, enabled = !busy) {
                         Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.refresh))
                     }
@@ -286,11 +326,18 @@ fun RepoFilesCard(
                         }
                     }
                     items(entries, key = { it.path }) { entry ->
+                        val picked = entry.path in selected
+                        val toggle = {
+                            selected = if (picked) selected - entry.path else selected + entry.path
+                        }
                         if (entry.isDirectory) {
                             FolderRow(
                                 entry = entry,
                                 enabled = !busy,
-                                onOpen = { onOpenFolder(entry) },
+                                selecting = selecting,
+                                picked = picked,
+                                onOpen = { if (selecting) toggle() else onOpenFolder(entry) },
+                                onToggle = toggle,
                                 onDelete = { onDeleteFolder(entry) },
                                 onRename = { renameTarget = entry }
                             )
@@ -298,9 +345,28 @@ fun RepoFilesCard(
                             FileRow(
                                 entry = entry,
                                 enabled = !busy,
+                                selecting = selecting,
+                                picked = picked,
+                                onToggle = toggle,
                                 onDelete = { deleteTarget = entry },
                                 onRename = { renameTarget = entry }
                             )
+                        }
+                    }
+                }
+                if (selecting && chosen.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { selecting = false; selected = emptySet() }) {
+                            Text(stringResource(R.string.cancel_selection), maxLines = 1)
+                        }
+                        TextButton(onClick = { moveOpen = true }, enabled = !busy) {
+                            Icon(Icons.Filled.DriveFileMove, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.move_selected, chosen.size), maxLines = 1)
                         }
                     }
                 }
@@ -313,7 +379,10 @@ fun RepoFilesCard(
 private fun FolderRow(
     entry: GhContentEntry,
     enabled: Boolean,
+    selecting: Boolean,
+    picked: Boolean,
     onOpen: () -> Unit,
+    onToggle: () -> Unit,
     onDelete: () -> Unit,
     onRename: () -> Unit
 ) {
@@ -325,7 +394,11 @@ private fun FolderRow(
             .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Filled.Folder, contentDescription = null, tint = Sky, modifier = Modifier.size(20.dp))
+        if (selecting) {
+            PickBox(entry, picked, enabled, onToggle)
+        } else {
+            Icon(Icons.Filled.Folder, contentDescription = null, tint = Sky, modifier = Modifier.size(20.dp))
+        }
         Spacer(Modifier.width(10.dp))
         Text(
             text = ltrValue(entry.name),
@@ -334,12 +407,14 @@ private fun FolderRow(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        RowActions(enabled, R.string.delete_folder, onRename, onDelete)
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            modifier = Modifier.size(20.dp)
-        )
+        if (!selecting) {
+            RowActions(enabled, R.string.delete_folder, onRename, onDelete)
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 
@@ -390,6 +465,9 @@ private fun RowActions(
 private fun FileRow(
     entry: GhContentEntry,
     enabled: Boolean,
+    selecting: Boolean,
+    picked: Boolean,
+    onToggle: () -> Unit,
     onDelete: () -> Unit,
     onRename: () -> Unit
 ) {
@@ -400,7 +478,11 @@ private fun FileRow(
             .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(20.dp))
+        if (selecting) {
+            PickBox(entry, picked, enabled, onToggle)
+        } else {
+            Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(20.dp))
+        }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -415,6 +497,26 @@ private fun FileRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        RowActions(enabled, R.string.delete_file, onRename, onDelete)
+        if (!selecting) {
+            RowActions(enabled, R.string.delete_file, onRename, onDelete)
+        }
+    }
+}
+
+/** The tap target that picks a row, labelled per entry so a test (and TalkBack) can name it. */
+@Composable
+private fun PickBox(
+    entry: GhContentEntry,
+    picked: Boolean,
+    enabled: Boolean,
+    onToggle: () -> Unit
+) {
+    IconButton(onClick = onToggle, enabled = enabled, modifier = Modifier.size(Sizes.touch)) {
+        Icon(
+            if (picked) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank,
+            contentDescription = stringResource(R.string.select_entry, entry.name),
+            tint = if (picked) Sky else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }

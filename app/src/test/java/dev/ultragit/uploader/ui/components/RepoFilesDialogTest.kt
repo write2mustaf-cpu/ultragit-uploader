@@ -58,7 +58,8 @@ class RepoFilesDialogTest {
         onDeleteFolder: (GhContentEntry) -> Unit = {},
         onConfirmFolderDelete: () -> Unit = {},
         onCancelFolderDelete: () -> Unit = {},
-        onRename: (GhContentEntry, String) -> Unit = { _, _ -> }
+        onRename: (GhContentEntry, String) -> Unit = { _, _ -> },
+        onMoveSelection: (List<GhContentEntry>, String) -> Unit = { _, _ -> }
     ) {
         rule.setContent {
             RepoFilesDialog(
@@ -79,7 +80,8 @@ class RepoFilesDialogTest {
                 onDeleteFolder = onDeleteFolder,
                 onConfirmFolderDelete = onConfirmFolderDelete,
                 onCancelFolderDelete = onCancelFolderDelete,
-                onRename = onRename
+                onRename = onRename,
+                onMoveSelection = onMoveSelection
             )
         }
     }
@@ -190,6 +192,53 @@ class RepoFilesDialogTest {
         rule.onAllNodesWithContentDescription("More actions")[0].performClick()
         rule.onNodeWithText("Rename or move…").assertExists()
         rule.onNodeWithText("Delete folder").assertExists()
+    }
+
+    @Test
+    fun `selecting two rows offers one move for both`() {
+        render()
+
+        rule.onNodeWithContentDescription("Select").performClick()
+        rule.onNodeWithContentDescription("Select app-release.apk").performClick()
+        rule.onNodeWithContentDescription("Select docs").performClick()
+
+        rule.onNodeWithText("Move 2…").assertExists()
+        rule.onNodeWithText("Cancel selection").assertExists()
+    }
+
+    @Test
+    fun `a picked row can be unpicked and the action disappears`() {
+        render()
+
+        rule.onNodeWithContentDescription("Select").performClick()
+        rule.onNodeWithContentDescription("Select docs").performClick()
+        rule.onNodeWithText("Move 1…").assertExists()
+
+        rule.onNodeWithContentDescription("Select docs").performClick()
+        rule.onNodeWithText("Move 1…").assertDoesNotExist()
+    }
+
+    @Test
+    fun `leaving selection mode clears what was picked`() {
+        render()
+
+        rule.onNodeWithContentDescription("Select").performClick()
+        rule.onNodeWithContentDescription("Select docs").performClick()
+        rule.onNodeWithContentDescription("Cancel selection").performClick()
+
+        rule.onNodeWithText("Move 1…").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Select").assertExists()
+    }
+
+    @Test
+    fun `picking a folder does not open it`() {
+        var opened: GhContentEntry? = null
+        render(onOpen = { opened = it })
+
+        rule.onNodeWithContentDescription("Select").performClick()
+        rule.onNodeWithContentDescription("Select docs").performClick()
+
+        assertNull("a pick is not a navigation", opened)
     }
 
     @Test

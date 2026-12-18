@@ -140,6 +140,49 @@ class RepoFilesLiveTest {
     }
 
     @Test
+    fun `a batch of files moves in one commit with every blob intact`() = runBlocking {
+        val (owner, repo) = slug!!.split("/")
+        val api = GitHubApi(ApiConfig(), { token }, OkHttpClient(), SpeedLimiter(0))
+        val repoInfo = api.getRepo(owner, repo)
+        val base = api.getBranch(owner, repo, repoInfo.defaultBranch)?.commit?.sha
+            ?: error("no default branch")
+        val branch = "ultragit-batch-${System.currentTimeMillis()}"
+        api.createRef(owner, repo, branch, base)
+        val stamp = System.currentTimeMillis()
+        try {
+            val sources = listOf(
+                "ultragit-b1-$stamp/one.apk" to "ultragit-b2-$stamp/one.apk",
+                "ultragit-b1-$stamp/two.apk" to "ultragit-b2-$stamp/two.apk",
+                "ultragit-b1-$stamp/three.apk" to "ultragit-b2-$stamp/three.apk"
+            )
+            sources.forEach { (path, _) ->
+                api.putFile(owner, repo, path, Base64Codec.encode(path.toByteArray()), "Add $path", branch)
+            }
+            val shas = sources.associate { (from, _) -> from to api.getFileSha(owner, repo, from, branch) }
+            val before = api.getBranch(owner, repo, branch)!!.commit.sha
+
+            api.movePaths(owner, repo, branch, sources, "Move three files")
+
+            sources.forEach { (from, to) ->
+                assertEquals(
+                    "the blob must travel untouched",
+                    shas[from],
+                    api.getFileSha(owner, repo, to, branch)
+                )
+            }
+            assertTrue(api.listContents(owner, repo, "ultragit-b1-$stamp", branch).isEmpty())
+            val head = api.getBranch(owner, repo, branch)!!.commit.sha
+            assertEquals(
+                "one commit for three files",
+                listOf(before),
+                api.getCommit(owner, repo, head).parents.map { it.sha }
+            )
+        } finally {
+            runCatching { api.deleteRef(owner, repo, branch) }
+        }
+    }
+
+    @Test
     fun `the browser's branch argument decides what is visible`() = runBlocking {
         // Switching branch is the feature's whole point: the same listing call must show the file on
         // the branch that has it and not on the default branch.

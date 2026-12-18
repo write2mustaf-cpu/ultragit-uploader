@@ -272,7 +272,8 @@ private fun RepoDetailDialog(
             onDeleteFolder = { vm.requestFolderDelete(it) },
             onConfirmFolderDelete = { vm.confirmFolderDelete() },
             onCancelFolderDelete = { vm.cancelFolderDelete() },
-            onRename = { entry, newPath -> vm.renameRepoEntry(entry, newPath) }
+            onRename = { entry, newPath -> vm.renameRepoEntry(entry, newPath) },
+            onMoveSelection = { picked, folder -> vm.moveRepoEntries(picked, folder) }
         )
     }
 

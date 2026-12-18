@@ -110,6 +110,16 @@
     <string name="repo_files">الملفات</string>
     <string name="repo_files_hint">تصفَّح فرعاً واحذف ملفاً دون مغادرة التطبيق</string>
     <string name="switch_branch">تبديل الفرع</string>
+    <string name="select_files">تحديد</string>
+    <string name="cancel_selection">إلغاء التحديد</string>
+    <string name="select_entry">تحديد %1$s</string>
+    <string name="move_selected">نقل %1$d…</string>
+    <string name="move_items_title">نقل %1$d عناصر</string>
+    <string name="move_to_folder">النقل إلى مجلد</string>
+    <string name="destination_folder">المجلد الهدف</string>
+    <string name="commit_move_many">نقل %1$d عناصر إلى %2$s</string>
+    <string name="moved_count">تم نقل %1$d عناصر إلى %2$s</string>
+    <string name="moved_count_root">تم نقل %1$d عناصر إلى جذر المستودع</string>
     <string name="row_actions">مزيد من الإجراءات</string>
     <string name="rename_move">إعادة تسمية أو نقل…</string>
     <string name="new_path">المسار الجديد</string>

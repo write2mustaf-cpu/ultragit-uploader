@@ -28,6 +28,7 @@ import dev.ultragit.uploader.net.GhAsset
 import dev.ultragit.uploader.net.GhBranch
 import dev.ultragit.uploader.core.LocalizedException
 import dev.ultragit.uploader.net.GhContentEntry
+import dev.ultragit.uploader.net.MovePlan
 import dev.ultragit.uploader.ui.components.FolderDeletion
 import dev.ultragit.uploader.net.GhRateResource
 import dev.ultragit.uploader.net.GhRelease
@@ -738,6 +739,43 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     val rejected = failure is GitHubException && failure.status == 422
                     detailError.value = if (rejected) {
                         container.context.getString(R.string.target_exists, target)
+                    } else {
+                        friendly(failure)
+                    }
+                }
+            filesBusy.value = false
+        }
+    }
+
+    /**
+     * Moves the picked entries into one folder in a single commit. Nothing is uploaded, so picking
+     * forty files costs one tree write, not forty.
+     */
+    fun moveRepoEntries(entries: List<GhContentEntry>, folder: String) {
+        val repo = filesRepo.value ?: return
+        val branch = filesBranch.value
+        val moves = MovePlan.targets(entries, folder)
+        if (moves.isEmpty()) {
+            detailError.value = container.context.getString(R.string.same_path)
+            return
+        }
+        val dest = folder.trim().trim('/')
+        val message = if (dest.isEmpty()) {
+            container.context.getString(R.string.commit_move_many, moves.size, "/")
+        } else {
+            container.context.getString(R.string.commit_move_many, moves.size, dest)
+        }
+        filesBusy.value = true
+        safeLaunch {
+            runCatching { container.api.movePaths(ownerOf(repo), repo.name, branch, moves, message) }
+                .onSuccess {
+                    detailMessage.value = "MOVED:${moves.size}|$dest"
+                    loadFiles()
+                }
+                .onFailure { failure ->
+                    val rejected = failure is GitHubException && failure.status == 422
+                    detailError.value = if (rejected) {
+                        container.context.getString(R.string.target_exists, dest.ifBlank { "/" })
                     } else {
                         friendly(failure)
                     }

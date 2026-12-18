@@ -224,6 +224,65 @@ class FolderDeleteApiTest {
     }
 
     @Test
+    fun `several entries move in one tree write and one commit`() = runBlocking {
+        server.enqueue(json("""{"name":"main","commit":{"sha":"head1"}}"""))
+        server.enqueue(
+            json(
+                """{"sha":"root-tree","truncated":false,"tree":[
+                  {"path":"one/a.bin","type":"blob","sha":"a1","mode":"100644"},
+                  {"path":"two/b.bin","type":"blob","sha":"b1","mode":"100755"},
+                  {"path":"keep.txt","type":"blob","sha":"k1","mode":"100644"}
+                ]}"""
+            )
+        )
+        server.enqueue(json("""{"sha":"moved-tree"}"""))
+        server.enqueue(json("""{"sha":"commit2"}"""))
+        server.enqueue(json("""{"ref":"refs/heads/main","object":{"sha":"commit2"}}"""))
+
+        api.movePaths(
+            "owner", "repo", "main",
+            listOf("one/a.bin" to "archive/a.bin", "two/b.bin" to "archive/b.bin"),
+            "Move two files"
+        )
+
+        server.takeRequest()
+        server.takeRequest()
+        val treeBody = server.takeRequest().body.readUtf8()
+        assertTrue(treeBody.contains("{\"path\":\"archive/a.bin\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"a1\"}"))
+        assertTrue(treeBody.contains("{\"path\":\"archive/b.bin\",\"mode\":\"100755\",\"type\":\"blob\",\"sha\":\"b1\"}"))
+        assertTrue(treeBody.contains("{\"path\":\"one/a.bin\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":null}"))
+        assertTrue(treeBody.contains("{\"path\":\"two/b.bin\",\"mode\":\"100755\",\"type\":\"blob\",\"sha\":null}"))
+        assertFalse("a file outside the move is untouched", treeBody.contains("keep.txt"))
+        assertTrue("one commit for the batch", server.takeRequest().body.readUtf8().contains("\"parents\":[\"head1\"]"))
+        assertEquals("branch, tree, tree write, commit, ref", 5, server.requestCount)
+    }
+
+    @Test
+    fun `two moves cannot land on the same path`() = runBlocking {
+        val failure = runCatching {
+            api.movePaths("o", "r", "main", listOf("a/x" to "z/y", "b/x" to "z/y"), "Move")
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalArgumentException)
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `a batch whose destination exists is refused before the branch is touched`() = runBlocking {
+        server.enqueue(json("""{"name":"main","commit":{"sha":"head1"}}"""))
+        server.enqueue(
+            json("""{"sha":"root","truncated":false,"tree":[{"path":"a.bin","type":"blob","sha":"a1"},{"path":"taken/b.bin","type":"blob","sha":"b1"},{"path":"c.bin","type":"blob","sha":"c1"}]}""")
+        )
+
+        val failure = runCatching {
+            api.movePaths("o", "r", "main", listOf("a.bin" to "taken/b.bin", "c.bin" to "ok.bin"), "Move")
+        }.exceptionOrNull()
+
+        assertEquals(422, (failure as GitHubException).status)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
     fun `a truncated tree is reported instead of being trusted`() = runBlocking {
         server.enqueue(
             json("""{"sha":"root","truncated":true,"tree":[{"path":"a","type":"blob","sha":"1"}]}""")

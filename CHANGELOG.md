@@ -4,6 +4,37 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.0] — 2026-12-18
+
+Moving forty files used to mean forty commits — or forty taps in a file browser that could only
+move one row at a time.
+
+### Added
+- **Pick several rows and move them into one folder in a single commit.** The tree write carries
+  every re-pointed blob and every dropped path at once, so a batch costs the same five calls as a
+  single move. Each entry keeps its own name, the destination is typed once (blank means the
+  repository root), and the header of the dialog says how many items are going.
+- Selection mode: a checkmark in the header turns rows into tick boxes; the folder chevron and the
+  row menu step aside so a tap is unambiguous. Cancelling, or confirming a move, clears the picks.
+- `MovePlan` — the rules behind the batch (name kept, blank folder = root, slashes trimmed, an entry
+  already in the folder dropped, one destination never claimed twice) — is a pure function with its
+  own tests.
+
+### Fixed
+- A deletion in a tree write now carries the mode it actually had. It used to be hard-coded to
+  `100644`, which was invisible for plain files and wrong for an executable one.
+
+### Verified
+- `FolderDeleteApiTest` (12): the batch body re-points two blobs and nulls two paths in one write,
+  leaves an unrelated file alone, and stops after two requests when a destination is taken.
+- `MovePlanTest` (5): the five rules above.
+- `RepoFilesLiveTest` (5, ran against github.com): three files moved in one commit, all three shas
+  preserved, source folder empty, one parent.
+- `RepoFilesDialogTest` (17): picking two rows offers one action for both, unpicking removes it,
+  leaving selection mode clears it, and picking a folder does not navigate into it.
+- Screenshots: `29-repo-files-selected.png`, `30-move-batch-dialog.png`.
+- Full suite: 339 tests, 0 failures.
+
 ## [2.5.0] — 2026-12-18
 
 A file in the wrong folder could only be fixed by deleting it and uploading it again — the whole

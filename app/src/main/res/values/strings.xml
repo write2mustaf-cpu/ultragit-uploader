@@ -115,6 +115,16 @@
     <string name="repo_files">Files</string>
     <string name="repo_files_hint">Browse a branch and delete a file without leaving the app</string>
     <string name="switch_branch">Switch branch</string>
+    <string name="select_files">Select</string>
+    <string name="cancel_selection">Cancel selection</string>
+    <string name="select_entry">Select %1$s</string>
+    <string name="move_selected">Move %1$d…</string>
+    <string name="move_items_title">Move %1$d items</string>
+    <string name="move_to_folder">Move to folder</string>
+    <string name="destination_folder">Destination folder</string>
+    <string name="commit_move_many">Move %1$d items to %2$s</string>
+    <string name="moved_count">Moved %1$d items to %2$s</string>
+    <string name="moved_count_root">Moved %1$d items to the repository root</string>
     <string name="row_actions">More actions</string>
     <string name="rename_move">Rename or move…</string>
     <string name="new_path">New path</string>
