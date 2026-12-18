@@ -7,6 +7,7 @@
 **Move multi-gigabyte files from an Android phone to GitHub — chunked, resumable and verifiable.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c4df5.svg)](LICENSE)
+[![Appteka](https://img.shields.io/badge/Appteka-3.1.2-2f6f4e.svg)](https://appteka.store/app/59er350831)
 ![minSdk 24](https://img.shields.io/badge/minSdk-24%20(Android%207)-3ddc84.svg)
 ![targetSdk 35](https://img.shields.io/badge/targetSdk-35-3ddc84.svg)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7f52ff.svg)
@@ -497,20 +498,21 @@ the PNGs. Regenerate them with `./gradlew :app:testDebugUnitTest -Pscreenshots=1
 
 ## Download
 
-Latest signed build: **[v1.0.14](https://github.com/write2mustaf-cpu/ultragit-uploader/releases/latest)**
+Latest signed build: **[v3.1.2](https://github.com/write2mustaf-cpu/ultragit-uploader/releases/latest)** ·
+also on **[Appteka](https://appteka.store/app/59er350831)** (same bytes, 13,487,014 of them, same SHA-256).
 
 | File | Purpose |
 | --- | --- |
-| `UltraGit-Uploader-1.0.14-release.apk` | signed, installable on Android 7+ |
-| `UltraGit-Uploader-1.0.14-debug.apk` | debug-signed, for logcat |
-| `ultragit-uploader-1.0.14-source.tar.gz` | source snapshot |
-| `SHA256SUMS` | checksums for all of the above |
+| `UltraGit-Uploader-3.1.2-release.apk` | signed, installable on Android 7+ |
+| `UltraGit-Uploader-3.1.2-debug.apk` | debug-signed, for logcat |
+| `ultragit-uploader-3.1.2-source.tar.gz` | source snapshot |
+| `SHA256SUMS-3.1.2` | checksums for all of the above |
 
 Verify before installing:
 
 ```bash
-sha256sum -c SHA256SUMS --ignore-missing
-apksigner verify --print-certs UltraGit-Uploader-1.0.14-release.apk
+sha256sum -c SHA256SUMS-3.1.2 --ignore-missing
+apksigner verify --print-certs UltraGit-Uploader-3.1.2-release.apk
 ```
 
 ## Build and install
