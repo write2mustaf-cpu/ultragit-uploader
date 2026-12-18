@@ -34,7 +34,7 @@ Repo: https://github.com/write2mustaf-cpu/ultragit-uploader.git
 Builds:
   - versionName: 3.1.2
     versionCode: 51
-    commit: 9793dc63cf4890f49c388f01cd42d1a6b823cdbd
+    commit: becf6fb12b04a7ae6ffeb393358fa03ac65499f6
     subdir: app
     gradle:
       - yes
