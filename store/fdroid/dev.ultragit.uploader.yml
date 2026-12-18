@@ -1,0 +1,48 @@
+Categories:
+  - Internet
+License: MIT
+AuthorName: UltraGit Uploader contributors
+WebSite: https://github.com/write2mustaf-cpu/ultragit-uploader
+SourceCode: https://github.com/write2mustaf-cpu/ultragit-uploader
+IssueTracker: https://github.com/write2mustaf-cpu/ultragit-uploader/issues
+Changelog: https://github.com/write2mustaf-cpu/ultragit-uploader/blob/HEAD/CHANGELOG.md
+Summary: Push large files to GitHub, chunked and verifiable
+Description: |
+  UltraGit Uploader moves archives, APKs, ISO images and project bundles from an
+  Android phone to GitHub without unpacking or modifying them. Files larger than a
+  single GitHub asset are split into parts with a SHA-256 manifest and can be
+  reassembled byte-for-byte later, on the phone or with any script that reads the
+  manifest.
+
+  The app is a queue manager rather than a single upload button: the upload
+  strategy (repository commit, release asset, Git LFS, or split parts), part size,
+  parallelism, retries, bandwidth caps and verification are all explicit and
+  visible before a byte leaves the device.
+
+  Files are chosen through the system file picker, including whole folders, and
+  are streamed from disk — a 50 GB archive never sits in memory.
+
+  Everything talks to api.github.com directly. Tokens are encrypted with the
+  Android Keystore (AES-256/GCM), never written to logs, and never sent to a
+  middle server. There is no analytics and no advertising.
+
+  Interface: English, Arabic with full RTL layout, and Russian; light and dark
+  themes; Android 7.0 and newer.
+RepoType: git
+Repo: https://github.com/write2mustaf-cpu/ultragit-uploader.git
+
+Builds:
+  - versionName: 3.1.2
+    versionCode: 51
+    commit: 9793dc63cf4890f49c388f01cd42d1a6b823cdbd
+    subdir: app
+    gradle:
+      - yes
+    scandelete:
+      - dist
+      - store
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 3.1.2
+CurrentVersionCode: 51

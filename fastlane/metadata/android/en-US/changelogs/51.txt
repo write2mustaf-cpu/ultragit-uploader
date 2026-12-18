@@ -1,0 +1,1 @@
+The transfer card no longer draws its sparkline over its own text; the sign-in confirmation names the account instead of printing a format placeholder; the launcher icon now uses the app palette (brown gradient) instead of the old purple one.

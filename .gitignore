@@ -24,3 +24,13 @@
 # Agent scratch space
 /.openhands/
 /dist/*.tar.gz
+
+# F-Droid repository build state — the keystore and its password must stay local.
+/fdroid/config.yml
+/fdroid/keystore.p12
+/fdroid/repo/
+/fdroid/icons/
+/fdroid/archive/
+/fdroid/tmp/
+/fdroid/srclibs/
+/fdroid/.fdroidserver/

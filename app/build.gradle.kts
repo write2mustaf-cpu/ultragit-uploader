@@ -31,13 +31,20 @@ android {
         buildConfigField("String", "OAUTH_CLIENT_ID", "\"$oauthClient\"")
     }
 
+    // Repositories that build the source themselves (F-Droid, IzzyOnDroid) have no keystore and
+    // expect an unsigned APK, so the release config only exists when the key is actually present.
+    val releaseKeystore = rootProject.file(
+        keystoreProperties.getProperty("storeFile") ?: "signing/ultragit-release.jks"
+    )
+
     signingConfigs {
-        create("release") {
-            val storePath = keystoreProperties.getProperty("storeFile") ?: "signing/ultragit-release.jks"
-            storeFile = rootProject.file(storePath)
-            storePassword = keystoreProperties.getProperty("storePassword") ?: System.getenv("ULTRAGIT_STORE_PASSWORD")
-            keyAlias = keystoreProperties.getProperty("keyAlias") ?: "ultragit"
-            keyPassword = keystoreProperties.getProperty("keyPassword") ?: System.getenv("ULTRAGIT_KEY_PASSWORD")
+        if (releaseKeystore.exists()) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = keystoreProperties.getProperty("storePassword") ?: System.getenv("ULTRAGIT_STORE_PASSWORD")
+                keyAlias = keystoreProperties.getProperty("keyAlias") ?: "ultragit"
+                keyPassword = keystoreProperties.getProperty("keyPassword") ?: System.getenv("ULTRAGIT_KEY_PASSWORD")
+            }
         }
     }
 
@@ -46,7 +53,7 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
         }
         debug {
             applicationIdSuffix = ".debug"

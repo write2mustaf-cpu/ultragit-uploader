@@ -501,6 +501,21 @@ the PNGs. Regenerate them with `./gradlew :app:testDebugUnitTest -Pscreenshots=1
 Latest signed build: **[v3.1.2](https://github.com/write2mustaf-cpu/ultragit-uploader/releases/latest)** ·
 also on **[Appteka](https://appteka.store/app/59er350831)** (same bytes, 13,487,014 of them, same SHA-256).
 
+### Install and update through an F-Droid client
+
+The project publishes its own signed repository, so F-Droid, Droid-ify and Neo Store can install and
+update the app like any other:
+
+```
+https://raw.githubusercontent.com/write2mustaf-cpu/ultragit-uploader/fdroid/repo
+```
+
+Add it under **Settings → Repositories → +**. The index is signed with the repository key
+`F2:FA:46:51:B3:5B:91:87:AF:43:CC:42:38:59:C4:C8:60:62:5C:B3:74:4B:89:34:FB:01:47:BC:FC:CB:DA:D3`;
+the APKs inside are the same signed builds as the GitHub release. How the repository is built and
+signed is in [`fdroid/README.md`](fdroid/README.md), and the ready-to-send kits for the remaining
+stores are in [`store/SUBMISSION-KIT.md`](store/SUBMISSION-KIT.md).
+
 | File | Purpose |
 | --- | --- |
 | `UltraGit-Uploader-3.1.2-release.apk` | signed, installable on Android 7+ |
