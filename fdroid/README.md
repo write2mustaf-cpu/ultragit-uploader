@@ -32,6 +32,13 @@ scripts/build-fdroid-repo.sh dist/UltraGit-Uploader-3.1.2-release.apk
 The script copies the APK into `repo/`, runs `fdroid update`, restores the 512 px repository icon and
 commits the result to the `fdroid` branch.
 
+Then check the published result the way a client reads it — index hash chain, APK size and SHA-256,
+and the signing certificate the index pins:
+
+```bash
+scripts/verify-fdroid-repo.py
+```
+
 ## What is in the index
 
 `metadata/dev.ultragit.uploader.yml` in this directory is the *repository* metadata (description,
