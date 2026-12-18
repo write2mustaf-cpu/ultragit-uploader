@@ -19,7 +19,7 @@
 /dist/*.apk
 /dist/*.aab
 /dist/*.zip
-/dist/SHA256SUMS
+/dist/SHA256SUMS*
 
 # Agent scratch space
 /.openhands/

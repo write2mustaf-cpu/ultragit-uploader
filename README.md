@@ -454,15 +454,20 @@ the PNGs. Regenerate them with `./gradlew :app:testDebugUnitTest -Pscreenshots=1
 | --- | --- |
 | ![Dark sign-in sheet](docs/screenshots/35-sign-in-dark.png) | ![The sign-in sheet in Arabic](docs/screenshots/36-sign-in-arabic.png) |
 
+| The code sheet while GitHub waits for the approval | The same sheet in Arabic |
+| --- | --- |
+| ![The device code sheet: the code, the link, Copy code and Open browser, and a waiting spinner](docs/screenshots/39-device-code.png) | ![The device code sheet in Arabic](docs/screenshots/40-device-code-arabic.png) |
+
 | Account card: fingerprint and granted permissions | An App token, whose scopes GitHub does not report |
 | --- | --- |
 | ![The account card showing ghp_…aaaa · classic with both scopes Granted](docs/screenshots/37-account-card.png) | ![The account card for a ghu_ token, scopes unknown rather than denied](docs/screenshots/38-account-card-app-token.png) |
 
 ## Security and privacy
 
-- Tokens live in `EncryptedSharedPreferences` backed by the Android Keystore (AES-256-GCM), and are
-  never written to logs, the database or crash messages. The account card shows a fingerprint
-  (`ghp_…a1b2`), never the value.
+- The token is stored as an AES-256/GCM blob in a private preferences file, under a key generated
+  inside the Android Keystore (hardware-backed where available) and never exported; a failed
+  encryption stores nothing and says so. Tokens never reach logs, the database or crash messages, and
+  the account card shows a fingerprint (`ghp_…a1b2`), never the value.
 - The OAuth device flow uses a public client id only: no client secret is embedded, stored or sent.
 - The app talks **only** to `api.github.com` / `uploads.github.com` (or the GitHub Enterprise host
   you configure). There is no proxy, analytics or telemetry endpoint.

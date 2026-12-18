@@ -288,6 +288,7 @@
 
     <string name="err_network">Ошибка сети: %1$s</string>
     <string name="err_auth">GitHub отклонил токен (401 Bad credentials). Он истёк, отозван или скопирован не полностью — создайте новый с правом repo и вставьте целиком.</string>
+    <string name="err_vault_unavailable">Устройство отказалось зашифровать токен, поэтому он не сохранён. Проверьте системное хранилище ключей (обычно помогает перезагрузка) и войдите снова.</string>
     <string name="err_rate_limit">Достигнут лимит GitHub. Повтор через %1$d с</string>
     <string name="err_restore_no_space">Недостаточно свободного места: для восстановления нужно %1$s, доступно только %2$s</string>
     <string name="err_storage">Недостаточно места для временных частей</string>

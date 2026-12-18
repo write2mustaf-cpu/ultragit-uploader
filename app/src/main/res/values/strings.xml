@@ -301,6 +301,7 @@
     <!-- Errors -->
     <string name="err_network">Network error: %1$s</string>
     <string name="err_auth">GitHub rejected the token (401 Bad credentials). It is expired, revoked or mistyped — create a new one with the repo scope and paste it whole.</string>
+    <string name="err_vault_unavailable">This device refused to encrypt the token, so it was not stored. Check that the system KeyStore is healthy (a reboot usually restores it), then sign in again.</string>
     <string name="err_rate_limit">GitHub rate limit reached. Retrying in %1$d s</string>
     <string name="err_restore_no_space">Not enough free space: this restore needs %1$s and only %2$s is available</string>
     <string name="err_storage">Not enough storage for temporary parts</string>

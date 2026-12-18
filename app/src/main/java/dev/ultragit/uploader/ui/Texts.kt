@@ -189,6 +189,7 @@ fun messageText(context: android.content.Context, code: String?): String {
         key == "AUTH_NO_ACCESS" || key == "TOKEN_SCOPE" ->
             withDetail(context.getString(R.string.err_no_access), detail)
         key == "AUTH_REQUIRED" -> context.getString(R.string.auth_required)
+        key == "VAULT_UNAVAILABLE" -> context.getString(R.string.err_vault_unavailable)
         key == "SSO_REQUIRED" -> withDetail(context.getString(R.string.err_sso), detail)
         key == "RATE_LIMIT" -> context.getString(R.string.err_rate_limit)
         key == "ERR_OOM" -> context.getString(R.string.err_out_of_memory)

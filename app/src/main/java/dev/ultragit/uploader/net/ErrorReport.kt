@@ -41,11 +41,15 @@ object ErrorReport {
     const val REPO_NOT_FOUND = "REPO_NOT_FOUND"
     const val NO_FILE_ACCESS = "NO_FILE_ACCESS"
 
+    /** The device refused to encrypt, so no token could be stored. */
+    const val VAULT_UNAVAILABLE = "VAULT_UNAVAILABLE"
+
     /** The detail is already the user-facing sentence; the UI must not add anything to it. */
     const val LOCALIZED = "LOCALIZED"
 
     fun from(t: Throwable): Diagnosis = when (t) {
         is OutOfMemoryError -> Diagnosis(OUT_OF_MEMORY)
+        is dev.ultragit.uploader.data.VaultUnavailableException -> Diagnosis(VAULT_UNAVAILABLE)
         is ThrottleException -> Diagnosis(RATE_LIMIT, t.waitSeconds.toString())
         is LocalizedException -> Diagnosis(LOCALIZED, t.message)
         is RetryExhaustedException -> t.cause?.let { from(it) } ?: Diagnosis(NETWORK, t.message)

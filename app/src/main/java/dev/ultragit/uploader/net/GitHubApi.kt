@@ -54,20 +54,23 @@ data class ApiConfig(
                 return ApiConfig()
             }
             val withScheme = if (trimmed.startsWith("http")) trimmed else "https://$trimmed"
+            // An explicit http:// is honoured: a GHES behind a local proxy (and the test server) is
+            // reachable over plain http, and silently upgrading it would break every call.
+            val scheme = if (withScheme.startsWith("http://")) "http" else "https"
             val host = withScheme.removePrefix("https://").removePrefix("http://").substringBefore('/')
             return if (withScheme.contains("/api/v3")) {
                 ApiConfig(
                     apiBaseUrl = withScheme.substringBefore("/api/v3") + "/api/v3",
-                    uploadsBaseUrl = "https://$host/api/uploads",
-                    webBaseUrl = "https://$host",
-                    oauthBaseUrl = "https://$host"
+                    uploadsBaseUrl = "$scheme://$host/api/uploads",
+                    webBaseUrl = "$scheme://$host",
+                    oauthBaseUrl = "$scheme://$host"
                 )
             } else {
                 ApiConfig(
-                    apiBaseUrl = "https://$host/api/v3",
-                    uploadsBaseUrl = "https://$host/api/uploads",
-                    webBaseUrl = "https://$host",
-                    oauthBaseUrl = "https://$host"
+                    apiBaseUrl = "$scheme://$host/api/v3",
+                    uploadsBaseUrl = "$scheme://$host/api/uploads",
+                    webBaseUrl = "$scheme://$host",
+                    oauthBaseUrl = "$scheme://$host"
                 )
             }
         }

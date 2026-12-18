@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -527,74 +528,99 @@ fun DeviceCodeDialog(
     onDismiss: () -> Unit
 ) {
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(Radius.sheet),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 0.dp,
-            modifier = Modifier.imePadding()
+        DeviceCodeSheet(code, verificationUri, waiting, expiresInSeconds, onCopy, onOpenBrowser, onDismiss)
+    }
+}
+
+/** The sheet on its own, so it can be measured and photographed without a dialog window. */
+@Composable
+fun DeviceCodeSheet(
+    code: String,
+    verificationUri: String,
+    waiting: Boolean,
+    expiresInSeconds: Int = 0,
+    onCopy: () -> Unit,
+    onOpenBrowser: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(Radius.sheet),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        modifier = Modifier.imePadding()
+    ) {
+        Column(
+            Modifier.padding(20.dp).verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                Modifier.padding(20.dp).verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(stringResource(R.string.device_code_title), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.device_code_title), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+            // Body copy stays start-aligned: centred paragraphs are hard to read at this width.
+            Text(
+                stringResource(R.string.device_code_instructions),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Start,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.device_code_auto),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Start,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (expiresInSeconds > 0) {
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    stringResource(R.string.device_code_instructions),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.device_code_auto),
+                    stringResource(R.string.device_code_expires, expiresInSeconds / 60),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth()
                 )
-                if (expiresInSeconds > 0) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        stringResource(R.string.device_code_expires, expiresInSeconds / 60),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .card(shape = RoundedCornerShape(16.dp))
-                        .padding(vertical = 14.dp),
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = code,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = verificationUri,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton(onClick = onCopy) { Text(stringResource(R.string.copy_code)) }
-                    PrimaryButton(onClick = onOpenBrowser) { Text(stringResource(R.string.open_browser)) }
-                }
-                if (waiting) {
-                    Spacer(Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.waiting), style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
             }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .card(shape = RoundedCornerShape(16.dp))
+                    .padding(vertical = 14.dp),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = code,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = verificationUri,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenBrowser)
+                    .padding(vertical = 4.dp)
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton(onClick = onCopy) { Text(stringResource(R.string.copy_code)) }
+                PrimaryButton(onClick = onOpenBrowser) { Text(stringResource(R.string.open_browser)) }
+            }
+            if (waiting) {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.waiting), style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
         }
     }
 }

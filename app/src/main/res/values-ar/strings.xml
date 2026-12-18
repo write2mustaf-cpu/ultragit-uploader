@@ -288,6 +288,7 @@
 
     <string name="err_network">خطأ في الشبكة: %1$s</string>
     <string name="err_auth">GitHub رفض الرمز (401 Bad credentials). الرمز منتهٍ أو أُلغي أو ناقص — أنشئ رمزاً جديداً بصلاحية repo والصقه كاملاً.</string>
+    <string name="err_vault_unavailable">رفض الجهاز تشفير الرمز، لذلك لم يُحفظ. تأكد من سلامة مخزن مفاتيح النظام (إعادة التشغيل تُصلحه عادةً) ثم سجّل الدخول مجدداً.</string>
     <string name="err_rate_limit">بلغت حد GitHub. إعادة المحاولة بعد %1$d ث</string>
     <string name="err_restore_no_space">لا توجد مساحة كافية: الاستعادة تحتاج %1$s والمتاح %2$s فقط</string>
     <string name="err_storage">لا توجد مساحة كافية للأجزاء المؤقتة</string>

@@ -4,6 +4,39 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.1] — 2026-12-18
+
+A hardening pass on the sign-in flow: the token store can no longer claim something it did not save,
+and the whole one-tap flow is now proven end to end.
+
+### Added
+- **`SignInEndToEndUiTest`**: one tap on the account pill, a real `MockWebServer` playing GitHub, the
+  real Compose tree and view model. It asserts the device code is requested once with
+  `scope=repo,workflow`, the code appears on screen, a first `authorization_pending` is survived, the
+  sheet closes itself, the chip shows the login and the report says `repo` and `workflow` are granted.
+- **`CredentialVaultTest`** (5) over a real `SharedPreferences` file with AES-256/GCM, including a
+  cipher that refuses and a corrupt payload.
+- `TokenCrypto` / `KeystoreCrypto` (`data/TokenCrypto.kt`): the vault's encryption is now an interface
+  with the Keystore implementation behind it, so the storage format is tested on a JVM and a
+  hardware-backed implementation can replace it later.
+- `DeviceCodeSheet`, the code sheet without its dialog window, plus screenshots `39-device-code` and
+  `40-device-code-arabic`.
+- `err_vault_unavailable` in English, Arabic and Russian.
+
+### Fixed
+- **A failed encryption no longer looks like a stored token.** `saveToken` used to set the in-memory
+  token *before* encrypting, so a device whose KeyStore refuses (a corrupted keystore after a restore
+  is the common case) reported `hasToken() = true` with nothing on disk: the app looked signed in and
+  forgot the login on the next launch. It now encrypts first, throws `VaultUnavailableException`, and
+  the UI says so in the user's language instead of failing silently.
+- An explicit `http://` GitHub Enterprise address is honoured. It was silently upgraded to `https://`,
+  which broke every call to a GHES behind a local proxy.
+- The device-code sheet's body copy is start-aligned instead of centred, and the verification URL is
+  now tappable.
+
+### Tests
+- **397 JVM tests, 0 failures** (49 skipped: live, large-file and screenshot suites are opt-in).
+
 ## [3.1.0] — 2026-12-18
 
 Signing in is now one tap, and the app says exactly what it is asking GitHub for.

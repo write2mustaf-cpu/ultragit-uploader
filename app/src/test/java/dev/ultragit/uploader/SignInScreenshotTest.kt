@@ -4,13 +4,17 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import dev.ultragit.uploader.core.TokenInspector
+import dev.ultragit.uploader.ui.components.DeviceCodeSheet
 import dev.ultragit.uploader.ui.components.SignInSheet
 import dev.ultragit.uploader.ui.theme.UltraGitTheme
 import org.junit.Assume.assumeTrue
@@ -112,6 +116,52 @@ class SignInScreenshotTest {
         }
         rule.waitForIdle()
         save("38-account-card-app-token")
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1200dp-mdpi")
+    fun deviceCodeSheet() {
+        assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
+        rule.setContent {
+            UltraGitTheme(darkTheme = false) {
+                Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.TopCenter) {
+                    DeviceCodeSheet(
+                        code = "ABCD-1234",
+                        verificationUri = "https://github.com/login/device?user_code=ABCD-1234",
+                        waiting = true,
+                        expiresInSeconds = 900,
+                        onCopy = {},
+                        onOpenBrowser = {},
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+        save("39-device-code")
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w411dp-h1200dp-mdpi")
+    fun deviceCodeSheetArabic() {
+        assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
+        rule.setContent {
+            UltraGitTheme(darkTheme = false) {
+                Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.TopCenter) {
+                    DeviceCodeSheet(
+                        code = "ABCD-1234",
+                        verificationUri = "https://github.com/login/device?user_code=ABCD-1234",
+                        waiting = true,
+                        expiresInSeconds = 900,
+                        onCopy = {},
+                        onOpenBrowser = {},
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+        save("40-device-code-arabic")
     }
 
     @Test
