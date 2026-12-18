@@ -45,3 +45,20 @@ scripts/verify-fdroid-repo.py
 categories, screenshot list, allowed signing key). The store-facing text lives in
 `fastlane/metadata/android/`, which is what F-Droid.org and IzzyOnDroid read; the file
 `store/fdroid/dev.ultragit.uploader.yml` is the draft for an upstream `fdroiddata` merge request.
+
+## When a client refuses the repository
+
+- **A browser shows 404 at the bare URL.** That is expected: `raw.githubusercontent.com` has no
+  directory listing. A client appends `/entry.jar` and `/index-v2.json` itself. To see that the
+  repository is alive in a browser, open
+  <https://raw.githubusercontent.com/write2mustaf-cpu/ultragit-uploader/fdroid/repo/entry.json>,
+  or browse the files at
+  <https://github.com/write2mustaf-cpu/ultragit-uploader/tree/fdroid/repo>.
+- **Paste the URL without a trailing slash** — `.../fdroid/repo`, not `.../fdroid/repo/`.
+- **Right after a republish, raw.githubusercontent.com keeps serving the previous index for about
+  five minutes**, which a client reports as a hash mismatch or "no apps". Wait, then refresh the
+  repository in the client.
+- **Weak signatures.** `fdroid update` signs `index-v1.jar` and `index.jar` with SHA-1 so that
+  Android 4.3 can read them; strict verifiers treat such a jar as unsigned. The publish script
+  re-signs both with SHA-256 after every build, and `scripts/verify-fdroid-repo.py` fails the run if
+  `entry.jar` does not verify.

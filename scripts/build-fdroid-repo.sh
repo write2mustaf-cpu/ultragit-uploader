@@ -30,6 +30,28 @@ export PATH="$JAVA_HOME/bin:$ANDROID_HOME/build-tools/35.0.0:$PATH"
 
 cp "$APK" fdroid/repo/
 (cd fdroid && "$FDROID" update)
+
+# fdroidserver signs index-v1.jar and index.jar with SHA-1 for Android < 4.3. Strict verifiers
+# (JDK 17, and clients that follow it) treat such a jar as unsigned, so re-sign both with SHA-256.
+python3 - <<'PY'
+import os, subprocess, yaml
+os.chdir("fdroid")
+cfg = yaml.safe_load(open("config.yml"))
+for jar in ("repo/index-v1.jar", "repo/index.jar"):
+    subprocess.run(
+        [
+            "apksigner", "sign", "--min-sdk-version", "23", "--max-sdk-version", "24",
+            "--v1-signing-enabled", "true", "--v2-signing-enabled", "false",
+            "--v3-signing-enabled", "false", "--v4-signing-enabled", "false",
+            "--ks", cfg["keystore"], "--ks-pass", "pass:" + cfg["keystorepass"],
+            "--ks-key-alias", cfg["repo_keyalias"], "--key-pass", "pass:" + cfg.get("keypass", ""),
+            jar,
+        ],
+        check=True,
+        stdout=subprocess.DEVNULL,
+    )
+PY
+
 cp store/appteka/icon-512.png fdroid/repo/icons/ultragit.png
 
 worktree=$(mktemp -d)

@@ -8,9 +8,12 @@ and compares its size, SHA-256 and signing certificate with what the index claim
 the first mismatch, so it can run in CI after every publish.
 """
 import hashlib
+import io
 import json
 import os
 import subprocess
+import time
+import zipfile
 import sys
 import tempfile
 import urllib.request
@@ -20,7 +23,9 @@ DEFAULT_URL = (
 )
 
 
-def fetch(url: str) -> bytes:
+def fetch(url: str, bust_cache: bool = False) -> bytes:
+    if bust_cache:
+        url = f"{url}?cb={os.urandom(6).hex()}"
     with urllib.request.urlopen(url, timeout=120) as r:
         return r.read()
 
@@ -28,10 +33,41 @@ def fetch(url: str) -> bytes:
 def main() -> int:
     base = (sys.argv[1] if len(sys.argv) > 1 else DEFAULT_URL).rstrip("/")
 
-    entry = json.loads(fetch(f"{base}/entry.json"))
-    index = fetch(f"{base}/{entry['index']['name'].lstrip('/')}")
-    digest = hashlib.sha256(index).hexdigest()
-    if digest != entry["index"]["sha256"]:
+    # Clients fetch entry.jar first and check its signature, so start there rather than at
+    # entry.json: an unsigned or weakly signed entry.jar is a repository no client will accept.
+    entry_jar = fetch(f"{base}/entry.jar")
+    if fetch(f"{base}/entry.json", True) != zipfile.ZipFile(io.BytesIO(entry_jar)).read("entry.json"):
+        print("..   entry.jar was cached; refetching past the CDN")
+        entry_jar = fetch(f"{base}/entry.jar", True)
+    with tempfile.NamedTemporaryFile(suffix=".jar", delete=False) as tmp:
+        tmp.write(entry_jar)
+        entry_path = tmp.name
+    try:
+        signed = subprocess.run(
+            ["jarsigner", "-verify", entry_path], capture_output=True, text=True
+        )
+    except FileNotFoundError:
+        print("skip entry.jar signature check: jarsigner not on PATH")
+        signed = None
+    finally:
+        os.unlink(entry_path)
+    if signed is not None and "jar verified" not in signed.stdout:
+        print(f"FAIL entry.jar signature: {signed.stdout.strip() or signed.stderr.strip()}")
+        return 1
+    if signed is not None:
+        print(f"ok   entry.jar signature verified ({len(entry_jar)} bytes)")
+
+    entry = json.loads(zipfile.ZipFile(io.BytesIO(entry_jar)).read("entry.json"))
+    index_url = f"{base}/{entry['index']['name'].lstrip('/')}"
+    # raw.githubusercontent.com serves the previous index for a few minutes after a publish.
+    for attempt in range(6):
+        index = fetch(index_url, bust_cache=attempt > 1)
+        digest = hashlib.sha256(index).hexdigest()
+        if digest == entry["index"]["sha256"]:
+            break
+        print(f"..   index not refreshed yet ({attempt + 1}/6), waiting")
+        time.sleep(30)
+    else:
         print(f"FAIL index hash {digest} != {entry['index']['sha256']}")
         return 1
     if len(index) != entry["index"]["size"]:
