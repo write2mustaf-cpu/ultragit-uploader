@@ -85,6 +85,61 @@ class RepoFilesLiveTest {
     }
 
     @Test
+    fun `a move re-points the same blob and costs one commit`() = runBlocking {
+        val (owner, repo) = slug!!.split("/")
+        val api = GitHubApi(ApiConfig(), { token }, OkHttpClient(), SpeedLimiter(0))
+        val repoInfo = api.getRepo(owner, repo)
+        val base = api.getBranch(owner, repo, repoInfo.defaultBranch)?.commit?.sha
+            ?: error("no default branch")
+        val branch = "ultragit-move-${System.currentTimeMillis()}"
+        api.createRef(owner, repo, branch, base)
+        val stamp = System.currentTimeMillis()
+        try {
+            val source = "ultragit-src-$stamp/a.bin"
+            api.putFile(owner, repo, source, Base64Codec.encode(ByteArray(2048) { 7 }), "Add $source", branch)
+            val blobSha = api.getFileSha(owner, repo, source, branch)
+            val before = api.getBranch(owner, repo, branch)!!.commit.sha
+
+            api.movePath(owner, repo, branch, source, "ultragit-dst-$stamp/b.bin", "Move it")
+
+            assertEquals(
+                "the same blob must be re-pointed, not re-uploaded",
+                blobSha,
+                api.getFileSha(owner, repo, "ultragit-dst-$stamp/b.bin", branch)
+            )
+            assertTrue(
+                "the old folder must be empty: ${api.listContents(owner, repo, "ultragit-src-$stamp", branch)}",
+                api.listContents(owner, repo, "ultragit-src-$stamp", branch).isEmpty()
+            )
+            val head = api.getBranch(owner, repo, branch)!!.commit.sha
+            assertEquals(listOf(before), api.getCommit(owner, repo, head).parents.map { it.sha })
+
+            // A folder move has to carry every blob, modes included.
+            val folder = "ultragit-fold-$stamp"
+            listOf("$folder/x.txt", "$folder/deep/y.txt").forEach { path ->
+                api.putFile(owner, repo, path, Base64Codec.encode(path.toByteArray()), "Add $path", branch)
+            }
+            val xSha = api.getFileSha(owner, repo, "$folder/x.txt", branch)
+            val ySha = api.getFileSha(owner, repo, "$folder/deep/y.txt", branch)
+            api.movePath(owner, repo, branch, folder, "ultragit-fold-moved-$stamp", "Move the folder")
+
+            assertEquals(
+                "every blob follows the folder",
+                xSha,
+                api.getFileSha(owner, repo, "ultragit-fold-moved-$stamp/x.txt", branch)
+            )
+            assertEquals(
+                "the nested file keeps its bytes",
+                ySha,
+                api.getFileSha(owner, repo, "ultragit-fold-moved-$stamp/deep/y.txt", branch)
+            )
+            assertTrue(api.listContents(owner, repo, folder, branch).isEmpty())
+        } finally {
+            runCatching { api.deleteRef(owner, repo, branch) }
+        }
+    }
+
+    @Test
     fun `the browser's branch argument decides what is visible`() = runBlocking {
         // Switching branch is the feature's whole point: the same listing call must show the file on
         // the branch that has it and not on the default branch.

@@ -292,12 +292,65 @@ class GitHubApi(
     }
 
     /** `sha: null` in a tree entry is how the Git Data API removes a path. */
-    suspend fun createTreeRemoving(owner: String, repo: String, baseTree: String?, paths: List<String>): GhTree {
-        val payload = json.encodeToString(
-            TreeDeletionRequest.serializer(),
-            TreeDeletionRequest(baseTree, paths.map { TreeDeletion(path = it) })
-        )
+    suspend fun createTreeRemoving(owner: String, repo: String, baseTree: String?, paths: List<String>): GhTree =
+        createTreeChanging(owner, repo, baseTree, paths.map { TreeChange(path = it) })
+
+    suspend fun createTreeChanging(
+        owner: String,
+        repo: String,
+        baseTree: String?,
+        changes: List<TreeChange>
+    ): GhTree {
+        val payload = json.encodeToString(TreeChangeRequest.serializer(), TreeChangeRequest(baseTree, changes))
         return sendJson("/repos/$owner/$repo/git/trees", "POST", payload, GhTree.serializer())
+    }
+
+    /**
+     * Moves [from] to [to] in one commit without transferring a single byte: git keeps the blobs and
+     * only the paths change, so a renamed 2 GB file costs the same five calls as a 2 KB one.
+     *
+     * Refused when [to] is already taken, when a folder is moved inside itself, and when [from] is
+     * not in the tree — all before the branch is touched.
+     */
+    suspend fun movePath(
+        owner: String,
+        repo: String,
+        branch: String,
+        from: String,
+        to: String,
+        message: String
+    ): GhCommit {
+        val source = from.trim('/')
+        val target = to.trim('/')
+        require(source.isNotEmpty() && target.isNotEmpty()) { "empty path" }
+        require(target != source) { "source and target are the same path" }
+        require(!target.startsWith("$source/")) { "a folder cannot be moved inside itself" }
+
+        val head = getBranch(owner, repo, branch)?.commit?.sha
+            ?: throw GitHubException(404, "Branch $branch not found")
+        val root = listTree(owner, repo, branch)
+        val blobs = root.tree.filter { it.type == "blob" }
+
+        val moved = blobs.filter { it.path == source || it.path.startsWith("$source/") }
+        if (moved.isEmpty()) throw GitHubException(404, "Nothing at $source")
+
+        val taken = blobs.any { it.path == target || it.path.startsWith("$target/") } ||
+            root.tree.any { it.type == "tree" && it.path == target }
+        if (taken) throw GitHubException(422, "$target already exists")
+
+        val changes = moved.map { blob ->
+            TreeChange(
+                path = if (blob.path == source) target else target + blob.path.removePrefix(source),
+                mode = blob.mode,
+                type = "blob",
+                sha = blob.sha
+            )
+        } + moved.map { TreeChange(path = it.path) }
+
+        val tree = createTreeChanging(owner, repo, root.sha, changes)
+        val commit = createCommit(owner, repo, message, tree.sha, head)
+        updateRef(owner, repo, branch, commit.sha)
+        return commit
     }
 
     suspend fun createTree(
@@ -658,9 +711,12 @@ data class GhTreeEntry(
     val sha: String
 )
 
-/** A tree entry with no blob: the path disappears from the new tree. */
+/**
+ * One change to a tree: a null [sha] removes the path, a sha re-points it at an existing blob, which
+ * is how a move avoids uploading anything.
+ */
 @kotlinx.serialization.Serializable
-data class TreeDeletion(
+data class TreeChange(
     val path: String,
     val mode: String = "100644",
     val type: String = "blob",
@@ -668,9 +724,9 @@ data class TreeDeletion(
 )
 
 @kotlinx.serialization.Serializable
-data class TreeDeletionRequest(
+data class TreeChangeRequest(
     @kotlinx.serialization.SerialName("base_tree") val baseTree: String? = null,
-    val tree: List<TreeDeletion>
+    val tree: List<TreeChange>
 )
 
 @kotlinx.serialization.Serializable

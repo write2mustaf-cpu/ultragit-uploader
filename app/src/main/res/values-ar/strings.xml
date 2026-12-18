@@ -110,6 +110,15 @@
     <string name="repo_files">الملفات</string>
     <string name="repo_files_hint">تصفَّح فرعاً واحذف ملفاً دون مغادرة التطبيق</string>
     <string name="switch_branch">تبديل الفرع</string>
+    <string name="row_actions">مزيد من الإجراءات</string>
+    <string name="rename_move">إعادة تسمية أو نقل…</string>
+    <string name="new_path">المسار الجديد</string>
+    <string name="rename">نقل</string>
+    <string name="commit_move">نقل %1$s إلى %2$s</string>
+    <string name="renamed">تم النقل إلى %1$s</string>
+    <string name="new_path_required">أدخل مساراً للنقل إليه.</string>
+    <string name="same_path">هذا هو المسار الحالي نفسه.</string>
+    <string name="target_exists">يوجد شيء بالفعل في %1$s.</string>
     <string name="delete_folder">حذف المجلد</string>
     <string name="delete_folder_confirm">حذف كل الملفات (%1$d) داخل «%2$s» في %3$s؟\nهذا التزام واحد ولا يمكن التراجع عنه.</string>
     <string name="commit_delete_folder">حذف %1$s</string>

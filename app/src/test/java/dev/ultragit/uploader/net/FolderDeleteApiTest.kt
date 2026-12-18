@@ -141,6 +141,88 @@ class FolderDeleteApiTest {
         assertEquals(0, server.requestCount)
     }
 
+    private fun enqueueMovePath() {
+        server.enqueue(json("""{"name":"main","commit":{"sha":"head1"}}"""))
+        server.enqueue(
+            json(
+                """
+                {"sha":"root-tree","truncated":false,"tree":[
+                  {"path":"docs","type":"tree","sha":"t1"},
+                  {"path":"docs/a.txt","type":"blob","sha":"a1","mode":"100644"},
+                  {"path":"docs/deep/b.txt","type":"blob","sha":"b1","mode":"100755"},
+                  {"path":"keep.txt","type":"blob","sha":"k1","mode":"100644"}
+                ]}
+                """.trimIndent()
+            )
+        )
+        server.enqueue(json("""{"sha":"moved-tree"}"""))
+        server.enqueue(json("""{"sha":"commit2"}"""))
+        server.enqueue(json("""{"ref":"refs/heads/main","object":{"sha":"commit2"}}"""))
+    }
+
+    @Test
+    fun `moving a file re-points the same blob and drops the old path`() = runBlocking {
+        enqueueMovePath()
+
+        api.movePath("owner", "repo", "main", "docs/a.txt", "docs/renamed.txt", "Move it")
+
+        server.takeRequest() // branch
+        server.takeRequest() // tree
+        val treeBody = server.takeRequest().body.readUtf8()
+        assertTrue(treeBody.contains("\"base_tree\":\"root-tree\""))
+        assertTrue(
+            "the blob must be reused, not re-uploaded: $treeBody",
+            treeBody.contains("{\"path\":\"docs/renamed.txt\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"a1\"}")
+        )
+        assertTrue("the old path must go: $treeBody", treeBody.contains("{\"path\":\"docs/a.txt\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":null}"))
+        assertFalse("nothing else may be touched", treeBody.contains("keep.txt"))
+        val commitBody = server.takeRequest().body.readUtf8()
+        assertTrue(commitBody.contains("\"parents\":[\"head1\"]"))
+        val refBody = server.takeRequest().body.readUtf8()
+        assertTrue(refBody.contains("\"force\":false"))
+    }
+
+    @Test
+    fun `moving a folder keeps every blob and its mode`() = runBlocking {
+        enqueueMovePath()
+
+        api.movePath("owner", "repo", "main", "docs", "archive/docs", "Move folder")
+
+        server.takeRequest()
+        server.takeRequest()
+        val treeBody = server.takeRequest().body.readUtf8()
+        assertTrue(treeBody.contains("\"path\":\"archive/docs/a.txt\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"a1\""))
+        assertTrue(
+            "an executable bit must survive the move: $treeBody",
+            treeBody.contains("\"path\":\"archive/docs/deep/b.txt\",\"mode\":\"100755\",\"type\":\"blob\",\"sha\":\"b1\"")
+        )
+        assertTrue(treeBody.contains("\"path\":\"docs/a.txt\"") && treeBody.contains("\"sha\":null"))
+        assertFalse("the sibling outside the folder stays", treeBody.contains("keep.txt"))
+    }
+
+    @Test
+    fun `a move onto an existing path is refused before the branch is touched`() = runBlocking {
+        server.enqueue(json("""{"name":"main","commit":{"sha":"head1"}}"""))
+        server.enqueue(
+            json("""{"sha":"root","truncated":false,"tree":[{"path":"a.txt","type":"blob","sha":"a1"},{"path":"b.txt","type":"blob","sha":"b1"}]}""")
+        )
+
+        val failure = runCatching { api.movePath("owner", "repo", "main", "a.txt", "b.txt", "Move") }
+            .exceptionOrNull()
+
+        assertEquals(422, (failure as GitHubException).status)
+        assertEquals("no tree write may follow a refused move", 2, server.requestCount)
+    }
+
+    @Test
+    fun `a move that would land inside itself is refused without a request`() = runBlocking {
+        val failure = runCatching { api.movePath("owner", "repo", "main", "docs", "docs/inner", "Move") }
+            .exceptionOrNull()
+
+        assertTrue(failure is IllegalArgumentException)
+        assertEquals(0, server.requestCount)
+    }
+
     @Test
     fun `a truncated tree is reported instead of being trusted`() = runBlocking {
         server.enqueue(

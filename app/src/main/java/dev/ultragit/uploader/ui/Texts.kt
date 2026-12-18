@@ -115,6 +115,9 @@ fun errorText(code: String?): String {
         key == "RELEASE_DELETED" -> stringResource(R.string.release_deleted)
         key == "ASSET_DELETED" -> stringResource(R.string.asset_deleted)
         key.startsWith("FILE_DELETED:") -> stringResource(R.string.file_deleted, key.substringAfter(':'))
+        key.startsWith("FOLDER_DELETED:") ->
+            stringResource(R.string.folder_deleted, key.substringAfter(':').toIntOrNull() ?: 0)
+        key.startsWith("RENAMED:") -> stringResource(R.string.renamed, key.substringAfterLast(':'))
         key.startsWith("RATE_LIMIT:") -> stringResource(R.string.err_rate_limit)
         else -> code
     }
@@ -200,6 +203,9 @@ fun messageText(context: android.content.Context, code: String?): String {
         key == "RELEASE_DELETED" -> context.getString(R.string.release_deleted)
         key == "ASSET_DELETED" -> context.getString(R.string.asset_deleted)
         key.startsWith("FILE_DELETED:") -> context.getString(R.string.file_deleted, key.substringAfter(':'))
+        key.startsWith("FOLDER_DELETED:") ->
+            context.getString(R.string.folder_deleted, key.substringAfter(':').toIntOrNull() ?: 0)
+        key.startsWith("RENAMED:") -> context.getString(R.string.renamed, key.substringAfterLast(':'))
         key.startsWith("VERIFIED:") -> context.getString(R.string.verify_ok)
         key.startsWith("QUEUED:") -> context.getString(
             R.string.upload_started,

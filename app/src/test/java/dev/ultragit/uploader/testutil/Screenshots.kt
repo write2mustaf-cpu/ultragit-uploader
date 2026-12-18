@@ -15,7 +15,7 @@ fun capture(activity: Activity, name: String) {
         View.MeasureSpec.makeMeasureSpec(view.height, View.MeasureSpec.EXACTLY)
     )
     view.layout(0, 0, view.width, view.height)
-    val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+    val bitmap = Bitmap.createBitmap(view.measuredWidth, view.measuredHeight, Bitmap.Config.ARGB_8888)
     view.draw(Canvas(bitmap))
     val dir = File("build/screenshots").apply { mkdirs() }
     FileOutputStream(File(dir, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -30,12 +30,21 @@ fun captureDialog(name: String) {
     val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
         ?: error("no dialog has been shown")
     val view = dialog.window?.decorView ?: error("dialog has no window")
-    view.measure(
-        View.MeasureSpec.makeMeasureSpec(view.width, View.MeasureSpec.EXACTLY),
-        View.MeasureSpec.makeMeasureSpec(view.height, View.MeasureSpec.EXACTLY)
-    )
-    view.layout(0, 0, view.width, view.height)
-    val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+    if (view.width == 0 || view.height == 0) {
+        // A window that has not been through a layout pass yet still has content to measure.
+        val metrics = view.resources.displayMetrics
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(metrics.widthPixels, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(metrics.heightPixels, View.MeasureSpec.AT_MOST)
+        )
+    } else {
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(view.width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(view.height, View.MeasureSpec.EXACTLY)
+        )
+    }
+    view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+    val bitmap = Bitmap.createBitmap(view.measuredWidth, view.measuredHeight, Bitmap.Config.ARGB_8888)
     view.draw(Canvas(bitmap))
     val dir = File("build/screenshots").apply { mkdirs() }
     FileOutputStream(File(dir, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }

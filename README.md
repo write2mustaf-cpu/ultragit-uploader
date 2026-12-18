@@ -68,6 +68,7 @@ Being explicit here is more useful than a feature list:
 | **The real engine unpacks an archive into a real branch** | `EngineLiveTest` (opt-in): ZIP with a text file and a 64 KiB binary → `REPO_TREE`, both files read back byte for byte from the new branch, branch deleted afterwards |
 | A socket that times out mid-upload | `NetworkRetryTest`: first lookup hangs until the read timeout, the engine marks the task as waiting, the network comes back and the same task completes; `NetworkGateTest` keeps a 403/422 from being treated as a connection problem |
 | **A repository file is listed and deleted for real** | `RepoFilesLiveTest` runs against github.com: a file is committed to a throw-away branch, found by the listing (size and blob sha checked), deleted through the same call the UI makes, and the listing is checked again to prove it is gone; the branch is removed afterwards. `RepoFilesApiTest` pins the two shapes the Contents API returns, the path/branch encoding, and that a 409 surfaces instead of being swallowed. A second live case proves the browser's branch argument decides what is visible: a file committed to a feature branch appears there and never in the default branch listing |
+| **A file and a folder are moved for real, and the blob is not re-uploaded** | `RepoFilesLiveTest` on github.com: a 2 KB blob is committed, moved to another folder, and the file at the new path reports **the same blob sha** — proof the bytes never left the machine; the old folder reads back empty and the new head has one parent. A folder with a nested file is moved the same way and both blobs keep their shas. `FolderDeleteApiTest` pins the tree body (`sha` re-pointed, old path `null`, `mode` carried) and the two refusals |
 | **A folder is deleted in one commit, and its siblings survive** | `RepoFilesLiveTest` on github.com: three files are committed across a nested folder plus one sibling, the folder is removed through `deletePathsInOneCommit`, then the folder reads back empty, the sibling keeps its exact blob sha, and the new head has exactly one parent — the commit that was there before. `FolderDeleteApiTest` pins the five-call sequence, the `"sha":null` tree entries, the `base_tree`, and `"force":false`; a missing branch stops after one request |
 | **A file shared from another app reaches the queue** | `ShareIntentUiTest`: a real `ACTION_SEND` into the real activity, the content resolver serving the bytes, the name appearing on the Files screen; `ShareAdoptTest` re-reads the adopted file after the grant is revoked; `InboxPurgeTest` pins what the sweeper keeps and deletes |
 | A path with stray slashes lands where the user meant | `RemotePathTest`, plus an engine test committing `/dist//` as `dist/archive.zip` |
@@ -131,6 +132,10 @@ Not verified here, because it needs hardware or a special repository:
   file with one confirmation that names the file and the branch. The branch name in the header is
   the branch picker — switching starts at the root, because a path from one branch rarely exists on
   another — and the current path gets its own line so a deep folder stays readable at 320dp.
+- **Rename or move a file or a folder — in one commit, without uploading a byte.** Git keeps the
+  blobs; only the paths change, so moving a 2 GB asset costs the same five calls as moving a 2 KB
+  one, and the executable bit survives. Refused when the target path is taken, when a folder would
+  land inside itself, and when the source is not in the tree — all before the branch is touched.
 - **Delete a whole folder in one commit.** The count is read first and the confirmation names it
   ("Delete all 12 files under “build/outputs/apk” in main?"), then the tree is rebuilt without those
   blobs, committed on top of the branch head and the ref is moved with `force: false` — five calls
@@ -384,9 +389,9 @@ the PNGs. Regenerate them with `./gradlew :app:testDebugUnitTest -Pscreenshots=1
 | --- |
 | ![A long branch name with the dropdown, and the path on its own line](docs/screenshots/26-repo-files-branch-chip.png) |
 
-| Deleting a folder: the count is in the question |
-| --- |
-| ![The folder deletion confirmation naming the folder and the number of files](docs/screenshots/27-delete-folder-confirm.png) |
+| Deleting a folder: the count is in the question | Moving a file: the current path is the starting point |
+| --- | --- |
+| ![The folder deletion confirmation naming the folder and the number of files](docs/screenshots/27-delete-folder-confirm.png) | ![The move dialog, prefilled with the file's current path](docs/screenshots/28-move-dialog.png) |
 
 | Dark theme |
 | --- |

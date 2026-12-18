@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import dev.ultragit.uploader.net.GhContentEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,6 +32,12 @@ class RepoFilesDialogTest {
     val rule = createComposeRule()
 
     private val folder = GhContentEntry(name = "docs", path = "docs", sha = "dirsha", type = "dir")
+    /** Rows expose one menu, so a destructive or moving action is two taps: open, then choose. */
+    private fun openRowMenu(index: Int, item: String) {
+        rule.onAllNodesWithContentDescription("More actions")[index].performClick()
+        rule.onNodeWithText(item).performClick()
+    }
+
     private val file = GhContentEntry(
         name = "app-release.apk",
         path = "build/app-release.apk",
@@ -50,7 +57,8 @@ class RepoFilesDialogTest {
         folderDeletion: FolderDeletion? = null,
         onDeleteFolder: (GhContentEntry) -> Unit = {},
         onConfirmFolderDelete: () -> Unit = {},
-        onCancelFolderDelete: () -> Unit = {}
+        onCancelFolderDelete: () -> Unit = {},
+        onRename: (GhContentEntry, String) -> Unit = { _, _ -> }
     ) {
         rule.setContent {
             RepoFilesDialog(
@@ -70,7 +78,8 @@ class RepoFilesDialogTest {
                 folderDeletion = folderDeletion,
                 onDeleteFolder = onDeleteFolder,
                 onConfirmFolderDelete = onConfirmFolderDelete,
-                onCancelFolderDelete = onCancelFolderDelete
+                onCancelFolderDelete = onCancelFolderDelete,
+                onRename = onRename
             )
         }
     }
@@ -92,7 +101,7 @@ class RepoFilesDialogTest {
         var deleted: GhContentEntry? = null
         render(onDelete = { deleted = it })
 
-        rule.onNodeWithContentDescription("Delete file").performClick()
+        openRowMenu(1, "Delete file")
 
         // The confirmation names the exact file and branch, not a generic "are you sure".
         rule.onNodeWithText("Delete “build/app-release.apk” from main? This creates a commit on the branch.")
@@ -105,8 +114,8 @@ class RepoFilesDialogTest {
         var deleted: GhContentEntry? = null
         render(onDelete = { deleted = it })
 
-        rule.onNodeWithContentDescription("Delete file").performClick()
-        rule.onNodeWithText("Delete").performClick()
+        openRowMenu(1, "Delete file")
+        rule.onNode(hasText("Delete") and hasClickAction()).performClick()
 
         assertEquals("build/app-release.apk", deleted?.path)
         assertEquals("blobsha", deleted?.sha)
@@ -117,7 +126,7 @@ class RepoFilesDialogTest {
         var deleted: GhContentEntry? = null
         render(onDelete = { deleted = it })
 
-        rule.onNodeWithContentDescription("Delete file").performClick()
+        openRowMenu(1, "Delete file")
         rule.onNodeWithText("Cancel").performClick()
 
         assertNull(deleted)
@@ -161,10 +170,35 @@ class RepoFilesDialogTest {
         var asked: GhContentEntry? = null
         render(onDeleteFolder = { asked = it })
 
-        rule.onAllNodesWithContentDescription("Delete folder")[0].performClick()
+        openRowMenu(0, "Delete folder")
 
         assertEquals("docs", asked?.path)
         assertTrue("the folder must be flagged as a folder", asked?.isDirectory == true)
+    }
+
+    /**
+     * The menu is asserted, not driven: choosing "Rename or move…" opens a text field, and a text
+     * field never lets Robolectric's idling settle (it repaints forever), so the dialog itself is
+     * covered by `RepoRenameScreenshotTest` and by the live test instead.
+     */
+    @Test
+    fun `every row offers the same two actions`() {
+        render()
+
+        assertEquals("one menu per row", 2, rule.onAllNodesWithContentDescription("More actions").fetchSemanticsNodes().size)
+
+        rule.onAllNodesWithContentDescription("More actions")[0].performClick()
+        rule.onNodeWithText("Rename or move…").assertExists()
+        rule.onNodeWithText("Delete folder").assertExists()
+    }
+
+    @Test
+    fun `a file row offers its own delete wording`() {
+        render()
+
+        openRowMenu(1, "Delete file")
+
+        rule.onNodeWithText("Delete “build/app-release.apk” from main?", substring = true).assertExists()
     }
 
     @Test

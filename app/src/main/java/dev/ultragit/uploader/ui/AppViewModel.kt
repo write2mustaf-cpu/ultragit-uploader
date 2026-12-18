@@ -709,6 +709,43 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /**
+     * Moves a file or a folder in one commit. Nothing is uploaded: git re-points the existing blobs at
+     * the new paths, so renaming a 2 GB asset costs the same five calls as renaming a 2 KB one.
+     */
+    fun renameRepoEntry(entry: GhContentEntry, newPath: String) {
+        val repo = filesRepo.value ?: return
+        val branch = filesBranch.value
+        val target = newPath.trim().trim('/')
+        val message = container.context.getString(R.string.commit_move, entry.path, target)
+        if (target.isEmpty()) {
+            detailError.value = container.context.getString(R.string.new_path_required)
+            return
+        }
+        if (target == entry.path) {
+            detailError.value = container.context.getString(R.string.same_path)
+            return
+        }
+        filesBusy.value = true
+        safeLaunch {
+            runCatching { container.api.movePath(ownerOf(repo), repo.name, branch, entry.path, target, message) }
+                .onSuccess {
+                    detailMessage.value = "RENAMED:${entry.name}:$target"
+                    // A move can land in the folder being shown or outside it; re-read rather than guess.
+                    loadFiles()
+                }
+                .onFailure { failure ->
+                    val rejected = failure is GitHubException && failure.status == 422
+                    detailError.value = if (rejected) {
+                        container.context.getString(R.string.target_exists, target)
+                    } else {
+                        friendly(failure)
+                    }
+                }
+            filesBusy.value = false
+        }
+    }
+
     fun createRelease(tag: String, title: String, notes: String) {
         val repo = detailRepo.value ?: return
         if (tag.isBlank()) {

@@ -115,6 +115,15 @@
     <string name="repo_files">Files</string>
     <string name="repo_files_hint">Browse a branch and delete a file without leaving the app</string>
     <string name="switch_branch">Switch branch</string>
+    <string name="row_actions">More actions</string>
+    <string name="rename_move">Rename or move…</string>
+    <string name="new_path">New path</string>
+    <string name="rename">Move</string>
+    <string name="commit_move">Move %1$s to %2$s</string>
+    <string name="renamed">Moved to %1$s</string>
+    <string name="new_path_required">Enter a path to move to.</string>
+    <string name="same_path">That is the path it already has.</string>
+    <string name="target_exists">Something already exists at %1$s.</string>
     <string name="delete_folder">Delete folder</string>
     <string name="delete_folder_confirm">Delete all %1$d files under “%2$s” in %3$s?\nThis is one commit and it cannot be undone.</string>
     <string name="commit_delete_folder">Delete %1$s</string>

@@ -4,6 +4,41 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0] — 2026-12-18
+
+A file in the wrong folder could only be fixed by deleting it and uploading it again — the whole
+file, over mobile data, a second time.
+
+### Added
+- **Rename or move a file or a folder in one commit, uploading nothing.** The tree is rebuilt with
+  the same blob shas at new paths, committed on the branch head and the ref moved with
+  `force: false`. A 2 GB asset and a 2 KB one cost the same five calls; the executable bit is
+  carried over; a folder takes its nested files with it. Refused before the branch is touched when
+  the target is taken, when a folder would be moved inside itself, or when the source is gone.
+- The move dialog starts at the path the entry already has, so renaming a file means editing one
+  segment instead of retyping the whole path.
+
+### Changed
+- **One menu per row** (⋮) instead of a bare trash icon: it now holds "Rename or move…" and
+  "Delete", and it leaves the file name more width at the 320dp floor.
+
+### Fixed
+- The folder-delete confirmation banner showed the raw code `FOLDER_DELETED:12` instead of a
+  sentence — shipped in 2.4.2 and caught by rendering the string, not by reading the code. Both it
+  and the new move banner are now worded in all three languages, and `TextsTest` fails if a code
+  ever leaks into the banner again.
+
+### Verified
+- `FolderDeleteApiTest` (9): the move body re-points the blob, nulls the old path and carries the
+  mode; a taken target stops after two requests; a move inside itself never reaches the network.
+- `RepoFilesLiveTest` (4, ran against github.com): the moved file keeps its blob sha, the folder
+  move keeps both nested shas, each move is exactly one commit.
+- `RepoFilesDialogTest` (14): every row exposes both actions, and the file question names the file
+  and the branch.
+- `RepoRenameScreenshotTest`: the move dialog, captured. A Compose text field never lets
+  Robolectric's idling settle, so the capture freezes the clock and advances it by hand.
+- Full suite: 324 tests, 0 failures.
+
 ## [2.4.2] — 2026-12-18
 
 A folder uploaded to the wrong branch could only be removed one file at a time, one commit each.

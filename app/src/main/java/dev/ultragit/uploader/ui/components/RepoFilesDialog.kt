@@ -22,6 +22,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -83,6 +85,7 @@ fun RepoFilesDialog(
     onSelectBranch: (String) -> Unit = {},
     folderDeletion: FolderDeletion? = null,
     onDeleteFolder: (GhContentEntry) -> Unit = {},
+    onRename: (GhContentEntry, String) -> Unit = { _, _ -> },
     onConfirmFolderDelete: () -> Unit = {},
     onCancelFolderDelete: () -> Unit = {}
 ) {
@@ -104,7 +107,8 @@ fun RepoFilesDialog(
             folderDeletion = folderDeletion,
             onDeleteFolder = onDeleteFolder,
             onConfirmFolderDelete = onConfirmFolderDelete,
-            onCancelFolderDelete = onCancelFolderDelete
+            onCancelFolderDelete = onCancelFolderDelete,
+            onRename = onRename
         )
     }
 }
@@ -128,9 +132,11 @@ fun RepoFilesCard(
     folderDeletion: FolderDeletion? = null,
     onDeleteFolder: (GhContentEntry) -> Unit = {},
     onConfirmFolderDelete: () -> Unit = {},
-    onCancelFolderDelete: () -> Unit = {}
+    onCancelFolderDelete: () -> Unit = {},
+    onRename: (GhContentEntry, String) -> Unit = { _, _ -> }
 ) {
     var deleteTarget by remember { mutableStateOf<GhContentEntry?>(null) }
+    var renameTarget by remember { mutableStateOf<GhContentEntry?>(null) }
     var branchMenu by remember { mutableStateOf(false) }
     val branchPickerLabel = stringResource(R.string.switch_branch)
 
@@ -145,6 +151,17 @@ fun RepoFilesCard(
             ),
             onConfirm = onConfirmFolderDelete,
             onDismiss = onCancelFolderDelete
+        )
+    }
+
+    renameTarget?.let { target ->
+        InputDialog(
+            title = stringResource(R.string.rename_move),
+            label = stringResource(R.string.new_path),
+            initial = target.path,
+            confirmLabel = stringResource(R.string.rename),
+            onConfirm = { newPath -> onRename(target, newPath) },
+            onDismiss = { renameTarget = null }
         )
     }
 
@@ -274,10 +291,16 @@ fun RepoFilesCard(
                                 entry = entry,
                                 enabled = !busy,
                                 onOpen = { onOpenFolder(entry) },
-                                onDelete = { onDeleteFolder(entry) }
+                                onDelete = { onDeleteFolder(entry) },
+                                onRename = { renameTarget = entry }
                             )
                         } else {
-                            FileRow(entry, enabled = !busy) { deleteTarget = entry }
+                            FileRow(
+                                entry = entry,
+                                enabled = !busy,
+                                onDelete = { deleteTarget = entry },
+                                onRename = { renameTarget = entry }
+                            )
                         }
                     }
                 }
@@ -291,7 +314,8 @@ private fun FolderRow(
     entry: GhContentEntry,
     enabled: Boolean,
     onOpen: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onRename: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -310,13 +334,7 @@ private fun FolderRow(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        IconButton(onClick = onDelete, enabled = enabled, modifier = Modifier.size(Sizes.touch)) {
-            Icon(
-                Icons.Filled.Delete,
-                contentDescription = stringResource(R.string.delete_folder),
-                modifier = Modifier.size(18.dp)
-            )
-        }
+        RowActions(enabled, R.string.delete_folder, onRename, onDelete)
         Icon(
             Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
@@ -325,8 +343,56 @@ private fun FolderRow(
     }
 }
 
+/**
+ * One affordance per row instead of a trash can plus a second icon: at 320dp a row cannot hold a
+ * name, two buttons and a chevron without squeezing the name.
+ */
 @Composable
-private fun FileRow(entry: GhContentEntry, enabled: Boolean, onDelete: () -> Unit) {
+private fun RowActions(
+    enabled: Boolean,
+    deleteLabel: Int,
+    onRename: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.size(Sizes.touch)) {
+            Icon(
+                Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.row_actions),
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.rename_move)) },
+                leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onRename()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(deleteLabel)) },
+                leadingIcon = {
+                    Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                },
+                onClick = {
+                    open = false
+                    onDelete()
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun FileRow(
+    entry: GhContentEntry,
+    enabled: Boolean,
+    onDelete: () -> Unit,
+    onRename: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -349,16 +415,6 @@ private fun FileRow(entry: GhContentEntry, enabled: Boolean, onDelete: () -> Uni
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        IconButton(onClick = onDelete, enabled = enabled, modifier = Modifier.size(Sizes.touch)) {
-            if (!enabled) {
-                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            } else {
-                Icon(
-                    Icons.Filled.Delete,
-                    contentDescription = stringResource(R.string.delete_file),
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
+        RowActions(enabled, R.string.delete_file, onRename, onDelete)
     }
 }

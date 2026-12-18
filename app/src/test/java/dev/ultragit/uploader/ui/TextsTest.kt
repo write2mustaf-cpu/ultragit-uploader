@@ -44,6 +44,17 @@ class TextsTest {
     }
 
     @Test
+    fun `a folder delete and a move are worded, not shown as raw codes`() {
+        val deleted = messageText(context, "FOLDER_DELETED:12")
+        assertTrue(deleted, deleted.contains("12"))
+        assertFalse("the code must not leak into the banner", deleted.contains("FOLDER_DELETED"))
+
+        val moved = messageText(context, "RENAMED:app-release.apk:archive/app-release.apk")
+        assertTrue(moved, moved.contains("archive/app-release.apk"))
+        assertFalse(moved, moved.contains("RENAMED"))
+    }
+
+    @Test
     fun `arabic wording is used when the locale is arabic`() {
         inArabic { localized ->
             val text = messageText(localized, "TOKEN_SCOPE|Resource not accessible by personal access token")
