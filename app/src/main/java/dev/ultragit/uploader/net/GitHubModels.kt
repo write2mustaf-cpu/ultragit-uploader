@@ -59,6 +59,14 @@ data class GhTree(val sha: String = "")
 @Serializable
 data class GhBlob(val sha: String = "", val size: Long = 0)
 
+/** A recursive tree: every blob under a ref in one response. `sha` is the root tree's own id. */
+@Serializable
+data class GhTreeListing(
+    val sha: String = "",
+    val tree: List<GhTreeEntry> = emptyList(),
+    val truncated: Boolean = false
+)
+
 @Serializable
 data class GhAsset(
     val id: Long = 0,

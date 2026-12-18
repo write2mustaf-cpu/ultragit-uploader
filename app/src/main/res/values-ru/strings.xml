@@ -110,6 +110,11 @@
     <string name="repo_files">Файлы</string>
     <string name="repo_files_hint">Просмотр ветки и удаление файла, не покидая приложение</string>
     <string name="switch_branch">Сменить ветку</string>
+    <string name="delete_folder">Удалить папку</string>
+    <string name="delete_folder_confirm">Удалить все файлы (%1$d) в «%2$s» ветки %3$s?\nЭто один коммит, отменить его нельзя.</string>
+    <string name="commit_delete_folder">Удалить %1$s</string>
+    <string name="folder_deleted">Удалено файлов: %1$d</string>
+    <string name="tree_truncated">GitHub обрезал дерево файлов репозитория, поэтому папку здесь нельзя удалить одним шагом.</string>
     <string name="folder_up">На уровень выше</string>
     <string name="empty_folder_repo">Эта папка пуста.</string>
     <string name="delete_file">Удалить файл</string>

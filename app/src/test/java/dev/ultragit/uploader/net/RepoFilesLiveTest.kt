@@ -36,6 +36,55 @@ class RepoFilesLiveTest {
     }
 
     @Test
+    fun `a folder goes in one commit and its siblings survive`() = runBlocking {
+        val (owner, repo) = slug!!.split("/")
+        val api = GitHubApi(ApiConfig(), { token }, OkHttpClient(), SpeedLimiter(0))
+        val repoInfo = api.getRepo(owner, repo)
+        val base = api.getBranch(owner, repo, repoInfo.defaultBranch)?.commit?.sha
+            ?: error("no default branch")
+        val branch = "ultragit-folder-${System.currentTimeMillis()}"
+        api.createRef(owner, repo, branch, base)
+        val stamp = System.currentTimeMillis()
+        val folder = "ultragit-tmp-$stamp"
+        val keep = "ultragit-keep-$stamp.txt"
+        try {
+            listOf("$folder/a.txt", "$folder/deep/b.txt", "$folder/deep/er/c.txt").forEach { path ->
+                api.putFile(owner, repo, path, Base64Codec.encode("x".toByteArray()), "Add $path", branch)
+            }
+            api.putFile(owner, repo, keep, Base64Codec.encode("keep me".toByteArray()), "Add $keep", branch)
+            val keepSha = api.getFileSha(owner, repo, keep, branch)
+            val before = api.getBranch(owner, repo, branch)!!.commit.sha
+
+            val paths = api.listTree(owner, repo, branch).tree
+                .filter { it.type == "blob" && it.path.startsWith("$folder/") }
+                .map { it.path }
+            assertEquals("the tree must see all three files: $paths", 3, paths.size)
+
+            api.deletePathsInOneCommit(owner, repo, branch, paths, "Delete $folder")
+
+            assertTrue(
+                "the folder must be gone: ${api.listContents(owner, repo, folder, branch)}",
+                api.listContents(owner, repo, folder, branch).isEmpty()
+            )
+            assertEquals(
+                "a sibling must keep its exact bytes",
+                keepSha,
+                api.getFileSha(owner, repo, keep, branch)
+            )
+            val head = api.getBranch(owner, repo, branch)!!.commit.sha
+            val commit = api.getCommit(owner, repo, head)
+            assertEquals("Delete $folder", commit.message)
+            assertEquals(
+                "three files must cost exactly one commit",
+                listOf(before),
+                commit.parents.map { it.sha }
+            )
+        } finally {
+            runCatching { api.deleteRef(owner, repo, branch) }
+        }
+    }
+
+    @Test
     fun `the browser's branch argument decides what is visible`() = runBlocking {
         // Switching branch is the feature's whole point: the same listing call must show the file on
         // the branch that has it and not on the default branch.

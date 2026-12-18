@@ -115,6 +115,11 @@
     <string name="repo_files">Files</string>
     <string name="repo_files_hint">Browse a branch and delete a file without leaving the app</string>
     <string name="switch_branch">Switch branch</string>
+    <string name="delete_folder">Delete folder</string>
+    <string name="delete_folder_confirm">Delete all %1$d files under “%2$s” in %3$s?\nThis is one commit and it cannot be undone.</string>
+    <string name="commit_delete_folder">Delete %1$s</string>
+    <string name="folder_deleted">Deleted %1$d files</string>
+    <string name="tree_truncated">GitHub truncated this repository\'s file tree, so a folder cannot be removed in one step here.</string>
     <string name="folder_up">Up one level</string>
     <string name="empty_folder_repo">This folder is empty.</string>
     <string name="delete_file">Delete file</string>

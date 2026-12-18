@@ -4,6 +4,38 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.2] — 2026-12-18
+
+A folder uploaded to the wrong branch could only be removed one file at a time, one commit each.
+
+### Added
+- **Delete a folder in a single commit.** The browser reads the folder's file count first and asks
+  with it — "Delete all 12 files under “build/outputs/apk” in main? This is one commit and it cannot
+  be undone." Then it rebuilds the tree without those blobs, commits on top of the branch head and
+  moves the ref with `force: false`. Five API calls whether the folder holds 3 files or 3,000, all
+  of them or none. A branch that moved while the confirmation was open fails loudly instead of
+  overwriting the commits that landed.
+- **A tree GitHub truncated is refused.** Above GitHub's recursive-tree limit the folder delete says
+  so in the user's language instead of deleting a subset and calling it done.
+
+### Fixed
+- **The opt-in test switches are project properties now** (`-Plive=1 -Prepo=owner/repo
+  -Pscreenshots=1`). They used to be read from the environment the Gradle daemon happened to start
+  with, which once ran the whole live suite — against a real repository — during an ordinary test
+  run. `GITHUB_TOKEN` stays in the environment on purpose so it never appears in a command line.
+- Screenshot capture can now photograph a dialog: `captureDialog` draws the dialog's own window,
+  which the activity's decor view never contains.
+
+### Verified
+- `FolderDeleteApiTest` (5): the recursive tree, the exact deletion body (`"sha":null`,
+  `base_tree`, nothing else touched), the parent of the new commit, `force:false`, a missing branch
+  stopping after one request, and an empty list never reaching the network.
+- `RepoFilesDialogTest` (11): a folder row carries its own delete action, the question names the
+  count, confirming reports exactly once.
+- `RepoFilesLiveTest` (3, ran against github.com): a nested folder of three files disappears in one
+  commit, the sibling keeps its blob sha, and the new head has a single parent.
+- Full suite: 315 tests, 0 failures; 33 opt-in tests skip unless their switch is passed.
+
 ## [2.4.1] — 2026-12-17
 
 2.4.0 could only open the repository's default branch. A file that lives on a feature branch was

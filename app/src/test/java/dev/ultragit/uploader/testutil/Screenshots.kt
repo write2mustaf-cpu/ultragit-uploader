@@ -21,3 +21,23 @@ fun capture(activity: Activity, name: String) {
     FileOutputStream(File(dir, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     println("screenshot $name ${bitmap.width}x${bitmap.height}")
 }
+
+/**
+ * Draws the newest dialog window. A Compose `Dialog` lives in its own window, so the activity's
+ * decor view never contains it.
+ */
+fun captureDialog(name: String) {
+    val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        ?: error("no dialog has been shown")
+    val view = dialog.window?.decorView ?: error("dialog has no window")
+    view.measure(
+        View.MeasureSpec.makeMeasureSpec(view.width, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(view.height, View.MeasureSpec.EXACTLY)
+    )
+    view.layout(0, 0, view.width, view.height)
+    val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+    view.draw(Canvas(bitmap))
+    val dir = File("build/screenshots").apply { mkdirs() }
+    FileOutputStream(File(dir, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    println("screenshot $name ${bitmap.width}x${bitmap.height}")
+}

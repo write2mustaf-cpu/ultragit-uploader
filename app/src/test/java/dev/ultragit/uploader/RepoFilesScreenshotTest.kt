@@ -11,9 +11,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import dev.ultragit.uploader.net.GhContentEntry
+import dev.ultragit.uploader.ui.components.FolderDeletion
 import dev.ultragit.uploader.ui.components.RepoFilesCard
 import dev.ultragit.uploader.ui.theme.UltraGitTheme
 import dev.ultragit.uploader.testutil.capture
+import dev.ultragit.uploader.testutil.captureDialog
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -92,6 +94,38 @@ class RepoFilesScreenshotTest {
     @Test
     @Config(qualifiers = "w320dp-h640dp-mdpi")
     fun `capture the repository browser on a small screen`() = render("24-repo-files-320")
+
+    @Test
+    fun `capture the folder delete confirmation`() {
+        assumeTrue("screenshots are opt-in", System.getenv("ULTRAGIT_SCREENSHOTS") == "1")
+        rule.setContent {
+            UltraGitTheme(darkTheme = false) {
+                Box(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    RepoFilesCard(
+                        repoName = "write2mustaf-cpu/ultragit-uploader",
+                        branch = "main",
+                        path = "",
+                        entries = entries,
+                        busy = false,
+                        error = null,
+                        onOpenFolder = {},
+                        onUp = {},
+                        onRefresh = {},
+                        onDelete = {},
+                        onDismiss = {},
+                        folderDeletion = FolderDeletion("build/outputs/apk", 12),
+                        onConfirmFolderDelete = {},
+                        onCancelFolderDelete = {}
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+        captureDialog("27-delete-folder-confirm")
+    }
 
     @Test
     @Config(qualifiers = "w320dp-h640dp-mdpi")

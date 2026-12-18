@@ -57,6 +57,9 @@ import dev.ultragit.uploader.ui.theme.Sizes
 import dev.ultragit.uploader.ui.theme.Sky
 import dev.ultragit.uploader.ui.theme.glass
 
+/** A folder the user asked to delete, with the exact paths that will go in one commit. */
+data class FolderDeletion(val path: String, val count: Int, val paths: List<String> = emptyList())
+
 /**
  * One directory of a branch, with a delete action per file.
  *
@@ -77,7 +80,11 @@ fun RepoFilesDialog(
     onDelete: (GhContentEntry) -> Unit,
     onDismiss: () -> Unit,
     branches: List<String> = listOf(branch),
-    onSelectBranch: (String) -> Unit = {}
+    onSelectBranch: (String) -> Unit = {},
+    folderDeletion: FolderDeletion? = null,
+    onDeleteFolder: (GhContentEntry) -> Unit = {},
+    onConfirmFolderDelete: () -> Unit = {},
+    onCancelFolderDelete: () -> Unit = {}
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         RepoFilesCard(
@@ -93,7 +100,11 @@ fun RepoFilesDialog(
             onDelete = onDelete,
             onDismiss = onDismiss,
             branches = branches,
-            onSelectBranch = onSelectBranch
+            onSelectBranch = onSelectBranch,
+            folderDeletion = folderDeletion,
+            onDeleteFolder = onDeleteFolder,
+            onConfirmFolderDelete = onConfirmFolderDelete,
+            onCancelFolderDelete = onCancelFolderDelete
         )
     }
 }
@@ -113,11 +124,29 @@ fun RepoFilesCard(
     onDelete: (GhContentEntry) -> Unit,
     onDismiss: () -> Unit,
     branches: List<String> = listOf(branch),
-    onSelectBranch: (String) -> Unit = {}
+    onSelectBranch: (String) -> Unit = {},
+    folderDeletion: FolderDeletion? = null,
+    onDeleteFolder: (GhContentEntry) -> Unit = {},
+    onConfirmFolderDelete: () -> Unit = {},
+    onCancelFolderDelete: () -> Unit = {}
 ) {
     var deleteTarget by remember { mutableStateOf<GhContentEntry?>(null) }
     var branchMenu by remember { mutableStateOf(false) }
     val branchPickerLabel = stringResource(R.string.switch_branch)
+
+    folderDeletion?.let { pending ->
+        ConfirmDialog(
+            title = stringResource(R.string.delete_folder),
+            text = stringResource(
+                R.string.delete_folder_confirm,
+                pending.count,
+                pending.path,
+                branch
+            ),
+            onConfirm = onConfirmFolderDelete,
+            onDismiss = onCancelFolderDelete
+        )
+    }
 
     deleteTarget?.let { target ->
         ConfirmDialog(
@@ -241,7 +270,12 @@ fun RepoFilesCard(
                     }
                     items(entries, key = { it.path }) { entry ->
                         if (entry.isDirectory) {
-                            FolderRow(entry) { onOpenFolder(entry) }
+                            FolderRow(
+                                entry = entry,
+                                enabled = !busy,
+                                onOpen = { onOpenFolder(entry) },
+                                onDelete = { onDeleteFolder(entry) }
+                            )
                         } else {
                             FileRow(entry, enabled = !busy) { deleteTarget = entry }
                         }
@@ -253,13 +287,18 @@ fun RepoFilesCard(
 }
 
 @Composable
-private fun FolderRow(entry: GhContentEntry, onClick: () -> Unit) {
+private fun FolderRow(
+    entry: GhContentEntry,
+    enabled: Boolean,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .glass(shape = RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .clickable(onClick = onOpen)
+            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(Icons.Filled.Folder, contentDescription = null, tint = Sky, modifier = Modifier.size(20.dp))
@@ -271,6 +310,13 @@ private fun FolderRow(entry: GhContentEntry, onClick: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
+        IconButton(onClick = onDelete, enabled = enabled, modifier = Modifier.size(Sizes.touch)) {
+            Icon(
+                Icons.Filled.Delete,
+                contentDescription = stringResource(R.string.delete_folder),
+                modifier = Modifier.size(18.dp)
+            )
+        }
         Icon(
             Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,

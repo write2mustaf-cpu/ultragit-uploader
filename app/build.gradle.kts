@@ -21,8 +21,8 @@ android {
         applicationId = "dev.ultragit.uploader"
         minSdk = 24
         targetSdk = 35
-        versionCode = 43
-        versionName = "2.4.1"
+        versionCode = 44
+        versionName = "2.4.2"
         resourceConfigurations += listOf("en", "ar", "ru")
         vectorDrawables.useSupportLibrary = true
 
@@ -86,6 +86,22 @@ android {
         // gradle :app:testDebugUnitTest -PtestMaxHeap=256m --tests '*LargeFileStreamingTest*'
         unitTests.all {
             it.maxHeapSize = (project.findProperty("testMaxHeap") as String?) ?: "2g"
+            // Opt-in switches come from -P flags and are always set explicitly, empty included: a
+            // test JVM that inherits a stale daemon environment once ran the live suite by accident.
+            fun prop(name: String) = (project.findProperty(name) as String?)?.takeIf { it.isNotBlank() }
+            listOf("ULTRAGIT_LIVE_TESTS", "ULTRAGIT_TEST_REPO", "ULTRAGIT_SCREENSHOTS",
+                "ULTRAGIT_LIVE_BYTES", "ULTRAGIT_LIVE_PART", "ULTRAGIT_LARGE_TESTS",
+                "ULTRAGIT_LARGE_BYTES").forEach { key ->
+                val value = when (key) {
+                    "ULTRAGIT_LIVE_TESTS" -> prop("live")
+                    "ULTRAGIT_TEST_REPO" -> prop("repo")
+                    "ULTRAGIT_SCREENSHOTS" -> prop("screenshots")
+                    else -> prop(key)
+                }
+                it.environment(key, value ?: "")
+            }
+            // The token stays in the environment: a secret must not sit in a command line.
+            System.getenv("GITHUB_TOKEN")?.let { token -> it.environment("GITHUB_TOKEN", token) }
         }
     }
 

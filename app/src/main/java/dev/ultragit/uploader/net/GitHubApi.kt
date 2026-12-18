@@ -264,6 +264,42 @@ class GitHubApi(
         }
     }
 
+    /** One request for the whole repository tree, however deep it is. */
+    suspend fun listTree(owner: String, repo: String, ref: String): GhTreeListing =
+        getJson("/repos/$owner/$repo/git/trees/${encPath(ref)}?recursive=1", GhTreeListing.serializer())
+
+    /**
+     * Deletes [paths] in a single commit: the tree is rebuilt without those blobs, committed on top
+     * of the branch head, and the ref is moved with `force: false`. Either the whole folder goes or
+     * nothing does, and a branch that moved while the user was deciding fails instead of losing the
+     * commits that landed meanwhile. Costs five calls no matter how many files are removed.
+     */
+    suspend fun deletePathsInOneCommit(
+        owner: String,
+        repo: String,
+        branch: String,
+        paths: List<String>,
+        message: String
+    ): GhCommit {
+        require(paths.isNotEmpty()) { "nothing to delete" }
+        val head = getBranch(owner, repo, branch)?.commit?.sha
+            ?: throw GitHubException(404, "Branch $branch not found")
+        val root = listTree(owner, repo, branch)
+        val pruned = createTreeRemoving(owner, repo, root.sha, paths)
+        val commit = createCommit(owner, repo, message, pruned.sha, head)
+        updateRef(owner, repo, branch, commit.sha)
+        return commit
+    }
+
+    /** `sha: null` in a tree entry is how the Git Data API removes a path. */
+    suspend fun createTreeRemoving(owner: String, repo: String, baseTree: String?, paths: List<String>): GhTree {
+        val payload = json.encodeToString(
+            TreeDeletionRequest.serializer(),
+            TreeDeletionRequest(baseTree, paths.map { TreeDeletion(path = it) })
+        )
+        return sendJson("/repos/$owner/$repo/git/trees", "POST", payload, GhTree.serializer())
+    }
+
     suspend fun createTree(
         owner: String,
         repo: String,
@@ -620,6 +656,21 @@ data class GhTreeEntry(
     val mode: String = "100644",
     val type: String = "blob",
     val sha: String
+)
+
+/** A tree entry with no blob: the path disappears from the new tree. */
+@kotlinx.serialization.Serializable
+data class TreeDeletion(
+    val path: String,
+    val mode: String = "100644",
+    val type: String = "blob",
+    val sha: String? = null
+)
+
+@kotlinx.serialization.Serializable
+data class TreeDeletionRequest(
+    @kotlinx.serialization.SerialName("base_tree") val baseTree: String? = null,
+    val tree: List<TreeDeletion>
 )
 
 @kotlinx.serialization.Serializable

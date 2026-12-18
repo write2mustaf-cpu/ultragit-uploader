@@ -26,7 +26,9 @@ import dev.ultragit.uploader.net.Diagnosis
 import dev.ultragit.uploader.net.ErrorReport
 import dev.ultragit.uploader.net.GhAsset
 import dev.ultragit.uploader.net.GhBranch
+import dev.ultragit.uploader.core.LocalizedException
 import dev.ultragit.uploader.net.GhContentEntry
+import dev.ultragit.uploader.ui.components.FolderDeletion
 import dev.ultragit.uploader.net.GhRateResource
 import dev.ultragit.uploader.net.GhRelease
 import dev.ultragit.uploader.net.GhRepo
@@ -133,6 +135,8 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     val filesBranches = MutableStateFlow<List<String>>(emptyList())
     val filesBusy = MutableStateFlow(false)
     val filesError = MutableStateFlow<String?>(null)
+    /** A folder waiting for the user's confirmation, with the number of files it will remove. */
+    val folderDeletion = MutableStateFlow<FolderDeletion?>(null)
 
     val restoreState = MutableStateFlow(RestoreState())
     val verifyingReleaseId = MutableStateFlow<Long?>(null)
@@ -649,6 +653,58 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     filesError.value = null
                 }
                 .onFailure { filesError.value = friendly(it) }
+            filesBusy.value = false
+        }
+    }
+
+    /**
+     * Counts the folder's files before asking: the confirmation has to say how much will go, and the
+     * count is only known after one tree request.
+     */
+    fun requestFolderDelete(entry: GhContentEntry) {
+        val repo = filesRepo.value ?: return
+        val branch = filesBranch.value
+        filesBusy.value = true
+        safeLaunch {
+            runCatching {
+                val tree = container.api.listTree(ownerOf(repo), repo.name, branch)
+                if (tree.truncated) {
+                    throw LocalizedException(container.context.getString(R.string.tree_truncated))
+                }
+                tree.tree.filter { it.type == "blob" && it.path.startsWith(entry.path + "/") }.map { it.path }
+            }.onSuccess { paths ->
+                if (paths.isEmpty()) {
+                    // Git keeps no empty folders, so this only happens when the folder just vanished.
+                    filesError.value = null
+                    loadFiles()
+                } else {
+                    folderDeletion.value = FolderDeletion(entry.path, paths.size, paths)
+                }
+            }.onFailure { filesError.value = friendly(it) }
+            filesBusy.value = false
+        }
+    }
+
+    fun cancelFolderDelete() {
+        folderDeletion.value = null
+    }
+
+    /** One commit for the whole folder: a partial delete is not a state this app can produce. */
+    fun confirmFolderDelete() {
+        val pending = folderDeletion.value ?: return
+        folderDeletion.value = null
+        val repo = filesRepo.value ?: return
+        val branch = filesBranch.value
+        val message = container.context.getString(R.string.commit_delete_folder, pending.path)
+        filesBusy.value = true
+        safeLaunch {
+            runCatching {
+                container.api.deletePathsInOneCommit(ownerOf(repo), repo.name, branch, pending.paths, message)
+            }.onSuccess {
+                detailMessage.value = "FOLDER_DELETED:${pending.count}"
+                filesEntries.value = filesEntries.value.filterNot { it.path == pending.path }
+                filesError.value = null
+            }.onFailure { filesError.value = friendly(it) }
             filesBusy.value = false
         }
     }

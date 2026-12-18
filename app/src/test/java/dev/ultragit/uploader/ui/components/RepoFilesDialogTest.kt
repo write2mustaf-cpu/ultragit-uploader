@@ -2,11 +2,16 @@ package dev.ultragit.uploader.ui.components
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.ultragit.uploader.net.GhContentEntry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -41,7 +46,11 @@ class RepoFilesDialogTest {
         onOpen: (GhContentEntry) -> Unit = {},
         onUp: () -> Unit = {},
         onDelete: (GhContentEntry) -> Unit = {},
-        onSelectBranch: (String) -> Unit = {}
+        onSelectBranch: (String) -> Unit = {},
+        folderDeletion: FolderDeletion? = null,
+        onDeleteFolder: (GhContentEntry) -> Unit = {},
+        onConfirmFolderDelete: () -> Unit = {},
+        onCancelFolderDelete: () -> Unit = {}
     ) {
         rule.setContent {
             RepoFilesDialog(
@@ -57,7 +66,11 @@ class RepoFilesDialogTest {
                 onDelete = onDelete,
                 onDismiss = {},
                 branches = branches,
-                onSelectBranch = onSelectBranch
+                onSelectBranch = onSelectBranch,
+                folderDeletion = folderDeletion,
+                onDeleteFolder = onDeleteFolder,
+                onConfirmFolderDelete = onConfirmFolderDelete,
+                onCancelFolderDelete = onCancelFolderDelete
             )
         }
     }
@@ -141,6 +154,43 @@ class RepoFilesDialogTest {
         rule.onNodeWithText("build/outputs/apk").assertExists()
         // The branch keeps the header line to itself, so it is never cut to make room for the path.
         rule.onNodeWithText("main").assertExists()
+    }
+
+    @Test
+    fun `a folder carries its own delete action`() {
+        var asked: GhContentEntry? = null
+        render(onDeleteFolder = { asked = it })
+
+        rule.onAllNodesWithContentDescription("Delete folder")[0].performClick()
+
+        assertEquals("docs", asked?.path)
+        assertTrue("the folder must be flagged as a folder", asked?.isDirectory == true)
+    }
+
+    @Test
+    fun `deleting a folder asks with the number of files it will remove`() {
+        var confirmed = false
+        var cancelled = false
+        render(
+            folderDeletion = FolderDeletion("docs", 37),
+            onConfirmFolderDelete = { confirmed = true },
+            onCancelFolderDelete = { cancelled = true }
+        )
+
+        rule.onNodeWithText("Delete all 37 files under “docs” in main?", substring = true).assertExists()
+        assertFalse(confirmed)
+        assertFalse(cancelled)
+    }
+
+    @Test
+    fun `a folder deletion that is confirmed reports once`() {
+        var confirmed = 0
+        render(folderDeletion = FolderDeletion("docs", 3), onConfirmFolderDelete = { confirmed++ })
+
+        // The title and the body also contain "Delete": aim at the button itself.
+        rule.onNode(hasText("Delete") and hasClickAction()).performClick()
+
+        assertEquals(1, confirmed)
     }
 
     @Test

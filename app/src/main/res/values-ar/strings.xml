@@ -110,6 +110,11 @@
     <string name="repo_files">الملفات</string>
     <string name="repo_files_hint">تصفَّح فرعاً واحذف ملفاً دون مغادرة التطبيق</string>
     <string name="switch_branch">تبديل الفرع</string>
+    <string name="delete_folder">حذف المجلد</string>
+    <string name="delete_folder_confirm">حذف كل الملفات (%1$d) داخل «%2$s» في %3$s؟\nهذا التزام واحد ولا يمكن التراجع عنه.</string>
+    <string name="commit_delete_folder">حذف %1$s</string>
+    <string name="folder_deleted">تم حذف %1$d ملفاً</string>
+    <string name="tree_truncated">شجرة ملفات هذا المستودع مبتورة من GitHub، لذا لا يمكن حذف المجلد في خطوة واحدة هنا.</string>
     <string name="folder_up">مستوى أعلى</string>
     <string name="empty_folder_repo">هذا المجلد فارغ.</string>
     <string name="delete_file">حذف الملف</string>
