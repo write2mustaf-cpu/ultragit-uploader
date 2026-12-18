@@ -468,26 +468,28 @@ fun HeroTransfer(
                 }
             }
 
-            if (stacked) {
-                Column(
-                    Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    ring()
-                    Spacer(Modifier.height(Space.md))
-                    Box(Modifier.fillMaxWidth()) { texts() }
+            Column(Modifier.fillMaxWidth()) {
+                if (stacked) {
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        ring()
+                        Spacer(Modifier.height(Space.md))
+                        Box(Modifier.fillMaxWidth()) { texts() }
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        ring()
+                        Spacer(Modifier.width(Space.lg))
+                        Box(Modifier.weight(1f)) { texts() }
+                    }
                 }
-            } else {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    ring()
-                    Spacer(Modifier.width(Space.lg))
-                    Box(Modifier.weight(1f)) { texts() }
-                }
-            }
 
-            if (active || fraction > 0f) {
-                Spacer(Modifier.height(Space.md))
-                sparkline()
+                if (active || fraction > 0f) {
+                    Spacer(Modifier.height(Space.md))
+                    sparkline()
+                }
             }
         }
     }

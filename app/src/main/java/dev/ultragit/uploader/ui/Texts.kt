@@ -101,7 +101,10 @@ fun errorText(code: String?): String {
         key == "NO_FILES" -> stringResource(R.string.no_files)
         key == "NO_DESTINATION" -> stringResource(R.string.destination_required)
         key == "TAG_REQUIRED" -> stringResource(R.string.tag_required)
-        key == "SIGNED_IN" -> stringResource(R.string.auth_ok)
+        key.startsWith("SIGNED_IN") -> {
+            val login = key.substringAfter(':', "").ifBlank { null }
+            if (login != null) stringResource(R.string.auth_ok, login) else stringResource(R.string.auth_required)
+        }
         key == "AI_APPLIED" -> stringResource(R.string.ai_applied)
         key == "RESTORED" -> stringResource(R.string.restored)
         key.startsWith("VERIFIED:") -> stringResource(R.string.verify_ok)
@@ -207,7 +210,10 @@ fun messageText(context: android.content.Context, code: String?): String {
         key == "NO_FILES" -> context.getString(R.string.no_files)
         key == "NO_DESTINATION" -> context.getString(R.string.destination_required)
         key == "TAG_REQUIRED" -> context.getString(R.string.tag_required)
-        key == "SIGNED_IN" -> context.getString(R.string.auth_ok)
+        key.startsWith("SIGNED_IN") -> {
+            val login = key.substringAfter(':', "").ifBlank { null }
+            if (login != null) context.getString(R.string.auth_ok, login) else context.getString(R.string.auth_required)
+        }
         key == "AI_APPLIED" -> context.getString(R.string.ai_applied)
         key == "RESTORED" -> context.getString(R.string.restored)
         key == "SHIZUKU_DENIED" -> context.getString(R.string.shizuku_denied)

@@ -215,7 +215,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             busy.value = true
             runCatching { container.auth.signInWithToken(token) }
                 .onSuccess {
-                    message.value = "SIGNED_IN"
+                    message.value = signedInEvent()
                     refreshRepos()
                 }
                 .onFailure { message.value = friendly(it) }
@@ -229,12 +229,16 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             runCatching {
                 container.auth.signInWithDeviceFlow(clientId) { code -> onCode(code) }
             }.onSuccess {
-                message.value = "SIGNED_IN"
+                message.value = signedInEvent()
                 refreshRepos()
             }.onFailure { message.value = friendly(it) }
             busy.value = false
         }
     }
+
+    /** `SIGNED_IN:<login>` so the toast can name the account instead of printing a format placeholder. */
+    private fun signedInEvent(): String =
+        "SIGNED_IN:" + (container.auth.state.value.login ?: "")
 
     fun signOut() {
         container.auth.signOut()

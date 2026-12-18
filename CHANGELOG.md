@@ -4,6 +4,23 @@ All notable changes to UltraGit Uploader. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.2] — 2026-12-19
+
+Two things the store screenshots made obvious, plus a brand mark that finally matches the app.
+
+### Fixed
+- **The transfer card drew the sparkline on top of its own text.** `HeroTransfer` put the ring, the
+  speed and the sparkline in the same `BoxWithConstraints` as siblings, so the "no traffic yet" label
+  landed across "0 B/s". They now share one `Column`.
+- **The sign-in confirmation printed a format placeholder.** The `SIGNED_IN` event carried no login, so
+  the snackbar rendered the raw `Connected as %1$s`. The event now carries the login and the text
+  resolves the format argument, falling back to the connect prompt when it is empty.
+
+### Changed
+- **Launcher icon on brand.** The adaptive background gradient was still `#4C4DF5 → #A855F7` from 2.x
+  while the app itself is cream and brown; it is now `#8B5220 → #C08A4E` and the mipmaps were
+  regenerated from the same foreground.
+
 ## [3.1.1] — 2026-12-18
 
 A hardening pass on the sign-in flow: the token store can no longer claim something it did not save,
