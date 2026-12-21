@@ -745,3 +745,14 @@ Two tools make this concrete on a phone:
 ## License
 
 [MIT](LICENSE) © 2026 UltraGit Uploader contributors.
+
+---
+
+## حقوق الملكية / Copyright
+
+© 2026 **مصطفى أبو محمد** — جميع الحقوق محفوظة. / All rights reserved.
+
+المطور والمالك الأصلي: **مصطفى أبو محمد**. يُمنع انتحال هوية المطور الأصلي أو إزالة إشعارات
+حقوق الملكية أو الادعاء بأن هذا المشروع من تطوير شخص آخر.
+الاستخدام يخضع لشروط ملف الترخيص في هذا المستودع. التفاصيل الكاملة في
+[COPYRIGHT.md](COPYRIGHT.md).
